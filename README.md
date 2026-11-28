@@ -513,6 +513,7 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`get`](docs/vf_function_get.md) - Get function
 * [`update`](docs/vf_function_update.md) - Update function
 * [`delete`](docs/vf_function_delete.md) - Delete function
+* [`patch-code`](docs/vf_function_patch-code.md) - Patch function code
 * [`get-schema`](docs/vf_function_get-schema.md) - Get function schema
 * [`execute`](docs/vf_function_execute.md) - Execute function
 * [`check`](docs/vf_function_check.md) - Check function

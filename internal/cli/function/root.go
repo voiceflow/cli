@@ -50,6 +50,10 @@ func InitFunctionRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initPatchCodeCmd(FunctionCmd); err != nil {
+		return err
+	}
+
 	if err := initGetSchemaCmd(FunctionCmd); err != nil {
 		return err
 	}

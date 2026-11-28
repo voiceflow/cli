@@ -407,7 +407,7 @@ paths:
             BEFORE — voiceflow_agent.read_instructions or voiceflow_agent.search_instructions, and copy oldString verbatim from what came back.
             AFTER — voiceflow_environment.compile, then voiceflow_conversation.send.
             The WHOLE document is re-resolved on every patch, so unresolvedReferences and unresolvedMentions report the misses already in the text as well as any the patch introduced. The diff shows the text as saved.
-            DO NOT — Include line numbers in oldString or newString; the read adds them, the document does not carry them, and a newString with them is refused. Do not resend the same call after a 409; read that region again and copy oldString from the read. Do not add a routing rule for a target that is not registered in playbooks or workflows — register a playbook with voiceflow_agent.update or a workflow with voiceflow_agent.add_workflow first, or the backticked name stays plain text and comes back in unresolvedMentions.
+            DO NOT — Include line numbers in oldString or newString; the read adds them, the document does not carry them, and a newString with them is refused. Do not resend the same call after a 409: copy oldString from the text its message quotes, patch the document it names, or read that region again. Do not add a routing rule for a target that is not registered in playbooks or workflows — register a playbook with voiceflow_agent.update or a workflow with voiceflow_agent.add_workflow first, or the backticked name stays plain text and comes back in unresolvedMentions.
         cli:
           command: agent patch-instructions
       x-speakeasy-group: agent
@@ -595,7 +595,7 @@ paths:
             BEFORE — voiceflow_agent.read_prompt or voiceflow_agent.search_prompt, and copy oldString verbatim from what came back.
             AFTER — voiceflow_environment.compile, then voiceflow_conversation.send with at least one adversarial probe.
             The WHOLE document is re-resolved on every patch, so unresolvedReferences and unresolvedMentions report the misses already in the text as well as any the patch introduced. The diff shows the text as saved.
-            DO NOT — Include line numbers in oldString or newString; the read adds them, the document does not carry them, and a newString with them is refused. Do not resend the same call after a 409; read that region again and copy oldString from the read. Do not put task-specific instructions here; those belong in a playbook.
+            DO NOT — Include line numbers in oldString or newString; the read adds them, the document does not carry them, and a newString with them is refused. Do not resend the same call after a 409: copy oldString from the text its message quotes, patch the document it names, or read that region again. Do not put task-specific instructions here; those belong in a playbook.
         cli:
           command: agent patch-prompt
       x-speakeasy-group: agent
@@ -3331,7 +3331,7 @@ paths:
             BEFORE — voiceflow_playbook.read_instructions or voiceflow_playbook.search_instructions, and copy oldString verbatim from what came back.
             AFTER — voiceflow_environment.compile, then voiceflow_conversation.send.
             The WHOLE document is re-resolved on every patch, so unresolvedReferences and unresolvedMentions report the misses already in the text as well as any the patch introduced. The diff shows the text as saved.
-            DO NOT — Include line numbers in oldString or newString; the read adds them, the document does not carry them, and a newString with them is refused. Do not resend the same call after a 409; read that region again and copy oldString from the read. Do not pass a whole rewritten document as newString; a full rewrite is what voiceflow_playbook.update is for.
+            DO NOT — Include line numbers in oldString or newString; the read adds them, the document does not carry them, and a newString with them is refused. Do not resend the same call after a 409: copy oldString from the text its message quotes, patch the document it names, or read that region again. Do not pass a whole rewritten document as newString; a full rewrite is what voiceflow_playbook.update is for.
         cli:
           command: playbook patch-instructions
       x-speakeasy-group: playbook
@@ -8020,10 +8020,10 @@ paths:
           operation: update
           operationDescription: |-
             WHAT — Patch a function's code or metadata. Partial PATCH — only fields you pass are changed.
-            USE WHEN — Fixing a bug in function logic, swapping endpoints, adjusting outputs.
+            USE WHEN — Renaming a function, changing its description, settings or path order, or replacing its whole code for a new body or a rewrite. To change part of the code, such as a bug fix, an endpoint or a constant, use voiceflow_function.patch_code.
             BEFORE — voiceflow_function.get to see current code.
             AFTER — voiceflow_environment.compile, then voiceflow_conversation.
-            DO NOT — Write `response.json()` as a method call — Voiceflow's fetch exposes `.json` as a property, not a method. Every cold-start LLM writes `response.json()` and breaks; use `response.json` instead.
+            DO NOT — Send the whole code to change part of it: retyping long code from memory changes lines you did not mean to change, so use voiceflow_function.patch_code. Write `response.json()` as a method call — Voiceflow's fetch exposes `.json` as a property, not a method. Every cold-start LLM writes `response.json()` and breaks; use `response.json` instead.
         cli:
           command: function update
       x-speakeasy-group: function
@@ -8112,6 +8112,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StableDeleteResponse'
+      tags:
+        - Function
+      security:
+        - token: []
+  /v1/stable/function/{functionID}/code:
+    patch:
+      operationId: StableFunctionController_patchCode
+      x-vf:
+        mcp:
+          tool: voiceflow_function
+          toolDescription: |-
+            Custom JavaScript code that runs as an agent tool. Sandboxed ES6 V8 runtime: no require/import, no timers, modified fetch API, built-in btoa/atob for base64. Functions can also emit traces (text for chat, speak/audio for voice, cardV2/carousel/choice for visual). When the user gives you a plain REST endpoint, prefer an API tool; reach for a Function when you need transforms, parsing, multi-call chains, or conditional logic on responses.
+            The function's description is LLM-facing — the LLM reads it when deciding whether to call the function. Write it in WHAT/WHEN format: WHAT the function does AND WHEN the LLM should call it. A pure WHAT ("Looks up postal code") routes badly; the WHEN ("Use when the user provides a postal code or asks to verify service availability for their address") is what gives the LLM the signal to pick correctly.
+            Predecessor: select the project and environment first; create any project variables the function reads or writes.
+            Successor: run the function once with the execute operation (get_schema lists its inputs) to check its outputs and path, then attach it at agent level, recompile the environment, and run a test conversation to verify the declared outputs populate.
+          operation: patch_code
+          operationDescription: |-
+            WHAT — Replace one exact piece of a function's code and save the result. Matching is literal: whitespace, indentation, quotes and case must match. The rest of the code is kept exactly as saved.
+            USE WHEN — Changing part of an existing function: a bug fix, an endpoint, a constant, one branch. Prefer this over voiceflow_function.update for anything short of a rewrite, because update re-sends the whole code.
+            BEFORE — voiceflow_function.get, and copy oldString verbatim from the code it returned.
+            AFTER — voiceflow_function.check to run the changed code, then voiceflow_environment.compile before a test conversation.
+            DO NOT — Write oldString from memory; copy it from a read, with enough neighbouring code that it occurs once. Do not resend the same call after a 409; read the function again and copy oldString from the read. Do not pass the whole rewritten code as newString; a full rewrite is what voiceflow_function.update is for. Write `response.json()` as a method call; Voiceflow's fetch exposes `.json` as a property.
+        cli:
+          command: function patch-code
+      x-speakeasy-group: function
+      x-speakeasy-name-override: patch-code
+      summary: Patch function code
+      description: Replace an exact string in a function's code.
+      parameters:
+        - name: functionID
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: projectID
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The ID of the project to operate on.
+        - name: environmentAlias
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The alias of the environment to operate on (e.g. `main`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableFunctionCodePatchRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableFunctionCodePatchResponse'
       tags:
         - Function
       security:
@@ -43897,6 +43956,50 @@ components:
           nullable: true
           description: A human-readable description of what the function does.
           type: string
+      additionalProperties: false
+    StableFunctionCodePatchResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: A summary naming the lines that changed.
+        replacements:
+          type: integer
+          minimum: -9.007199254740991e+15
+          maximum: 9.007199254740991e+15
+          description: How many occurrences were replaced.
+        diff:
+          type: string
+          description: A unified diff of the changed lines, with 1-based hunk headers.
+        totalLines:
+          type: integer
+          minimum: -9.007199254740991e+15
+          maximum: 9.007199254740991e+15
+          description: How many lines the code has AFTER the write.
+      required:
+        - message
+        - replacements
+        - diff
+        - totalLines
+    StableFunctionCodePatchRequest:
+      type: object
+      properties:
+        oldString:
+          type: string
+          minLength: 1
+          maxLength: 1048576
+          description: 'The exact code to replace, copied verbatim from the function''s code as a get returned it. Matching is literal: whitespace, indentation, quotes and case must match. Include enough neighbouring code that it occurs once.'
+        newString:
+          type: string
+          maxLength: 1048576
+          description: The code to put in its place. May be empty to delete.
+        replaceAll:
+          default: false
+          description: Replace every occurrence. When false, more than one match is an error rather than a guess.
+          type: boolean
+      required:
+        - oldString
+        - newString
       additionalProperties: false
     StableFunctionSchemaOutput:
       type: object
