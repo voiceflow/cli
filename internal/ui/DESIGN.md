@@ -164,7 +164,9 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
 - **The menu** follows the word being typed: commands while the line names a
   command (prefix matches, then names containing it, then, from three letters,
   deeper commands: `publ` offers `environment publish`), then that command's
-  flags, required first. Global flags appear once a `-` is typed. Eight rows
+  flags, required first. When nothing matches, the word is read as an
+  abbreviation, its letters in order and the first starting a word: `envpub`
+  offers `environment publish`, `--pid` offers `--project-id`. Global flags appear once a `-` is typed. Eight rows
   at most, scrolling with the selection, with a `↓ N more` row.
 - **Every command, from an empty line:** `/` (as in Claude Code) or Tab opens
   the menu with all of them, then `exit` and `clear`; typing narrows it. The

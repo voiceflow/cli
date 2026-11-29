@@ -29,6 +29,14 @@ type Completer func(line string) []Suggestion
 // searches below the top level, e.g. "publish" finding "environment publish".
 const deepSearchMin = 3
 
+// fuzzyMin is how many characters a word needs before the menu tries
+// abbreviations, once nothing starts with or contains it: "envpub" finding
+// "environment publish", "--pid" finding "--project-id".
+const fuzzyMin = 2
+
+// fuzzyMax is how many abbreviation matches the menu offers at most.
+const fuzzyMax = 20
+
 // Commands returns a Completer for root's command tree: subcommands while the
 // line is still naming a command, then that command's flags, required first.
 // extra are top-level entries that are not commands, such as the prompt's own
@@ -158,14 +166,107 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 		sortByLabel(deep)
 		out = append(out, deep...)
 	}
+
+	// Nothing starts with, contains or deeply names the word: try it as an
+	// abbreviation of a command here, or, at the top level, of any command.
+	if len(out) == 0 && len(p) >= fuzzyMin {
+		var cands []fuzzyCand
+		for _, child := range visibleChildren(cmd) {
+			cands = append(cands, fuzzyCand{Suggestion{Label: child.Name(), Detail: child.Short, Group: hasSubcommands(child), From: partial.start}, 0})
+		}
+		if cmd == root && len(p) >= deepSearchMin {
+			walk(root, func(c *cobra.Command, path string) {
+				if strings.Contains(path, " ") {
+					cands = append(cands, fuzzyCand{Suggestion{Label: path, Detail: c.Short, Group: hasSubcommands(c), From: cmdStart}, 0})
+				}
+			})
+		}
+		out = fuzzyRank(cands, p)
+	}
 	return out
+}
+
+type fuzzyCand struct {
+	s     Suggestion
+	score int
+}
+
+// fuzzyRank keeps the candidates whose label p abbreviates, best first.
+func fuzzyRank(cands []fuzzyCand, p string) []Suggestion {
+	var kept []fuzzyCand
+	for _, c := range cands {
+		if score, ok := fuzzyScore(strings.TrimLeft(c.s.Label, "-"), p); ok {
+			c.score = score
+			kept = append(kept, c)
+		}
+	}
+	sort.SliceStable(kept, func(i, j int) bool { return kept[i].score > kept[j].score })
+	var out []Suggestion
+	for _, c := range kept[:min(len(kept), fuzzyMax)] {
+		out = append(out, c.s)
+	}
+	return out
+}
+
+// fuzzyScore reports whether every letter of p appears in s, in order, and
+// how well: a letter that starts a word (after a space or a dash) counts
+// most, then a letter right after the last one matched, and a shorter s wins
+// a tie. The first letter must start a word, so "envpub" matches
+// "environment publish" and "nment" matches nothing: without that rule a
+// few letters match half the commands by chance.
+func fuzzyScore(s, p string) (int, bool) {
+	s, p = strings.ToLower(s), strings.ToLower(p)
+	wordStart := func(i int) bool { return i == 0 || s[i-1] == ' ' || s[i-1] == '-' }
+	i := -1
+	for k := 0; k < len(s); k++ {
+		if s[k] == p[0] && wordStart(k) {
+			i = k
+			break
+		}
+	}
+	if i < 0 {
+		return 0, false
+	}
+	score, last := 4, i
+	for j := 1; j < len(p); j++ {
+		k := strings.IndexByte(s[last+1:], p[j])
+		if k < 0 {
+			return 0, false
+		}
+		at := last + 1 + k
+		score++
+		if wordStart(at) {
+			score += 3
+		}
+		if at == last+1 {
+			score += 2
+		}
+		last = at
+	}
+	return score*16 - len(s), true
 }
 
 func flags(cmd *cobra.Command, partial token, used map[string]bool) []Suggestion {
 	p := strings.TrimLeft(partial.text, "-")
+	out := flagsWhere(cmd, partial, used, func(name string) bool { return strings.HasPrefix(name, p) })
+	if len(out) == 0 && len(p) >= fuzzyMin {
+		// No flag starts with it: try it as an abbreviation, "--pid" for
+		// "--project-id".
+		var cands []fuzzyCand
+		for _, s := range flagsWhere(cmd, partial, used, func(string) bool { return true }) {
+			cands = append(cands, fuzzyCand{s, 0})
+		}
+		out = fuzzyRank(cands, p)
+	}
+	return out
+}
+
+// flagsWhere is cmd's flags whose names pass keep: required, then optional,
+// then, once a dash is typed, the global ones.
+func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, keep func(name string) bool) []Suggestion {
 	var required, optional, global []Suggestion
 	add := func(f *pflag.Flag, inherited bool) {
-		if f.Hidden || used[f.Name] || f.Name == "help" || !strings.HasPrefix(f.Name, p) {
+		if f.Hidden || used[f.Name] || f.Name == "help" || !keep(f.Name) {
 			return
 		}
 		s := Suggestion{Label: "--" + f.Name, Detail: flagDetail(f.Usage), From: partial.start}

@@ -207,3 +207,45 @@ func TestSplitArgs(t *testing.T) {
 		t.Errorf("open double quote: %v", err)
 	}
 }
+
+// When nothing starts with, contains or deeply names the word, the menu reads
+// it as an abbreviation, as Claude Code's does.
+func TestCompleteAbbreviations(t *testing.T) {
+	complete := Commands(tree(), extras)
+	cases := []struct {
+		line string
+		want []string
+	}{
+		{"envpub", []string{"environment publish"}},
+		{"prjl", []string{"project list"}},
+		{"project lst", []string{"list"}},
+		{"project get --pid", []string{"--project-id"}},
+		{"environment publish --eid", []string{"--environment-id"}},
+		{"nmnt", nil},                // the first letter must start a word
+		{"pro", []string{"project"}}, // a prefix match still wins alone
+		{"vx", nil},                  // every letter must appear
+	}
+	for _, c := range cases {
+		got := labels(complete(c.line))
+		if len(c.want) == 0 && len(got) == 0 {
+			continue
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q: got %q, want %q", c.line, got, c.want)
+		}
+	}
+}
+
+func TestFuzzyScorePrefersWordStartsAndRuns(t *testing.T) {
+	better, ok1 := fuzzyScore("environment publish", "envpub")
+	worse, ok2 := fuzzyScore("environment-update-publish-settings", "envpub")
+	if !ok1 || !ok2 || better <= worse {
+		t.Errorf("a shorter label with the same matches should rank first: %d vs %d", better, worse)
+	}
+	if _, ok := fuzzyScore("project", "pjx"); ok {
+		t.Error("every letter must appear")
+	}
+	if _, ok := fuzzyScore("project", "jec"); ok {
+		t.Error("the first letter must start a word")
+	}
+}
