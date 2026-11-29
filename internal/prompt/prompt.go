@@ -64,6 +64,10 @@ type model struct {
 	help        bool // ? on an empty line opened the shortcuts
 	armed       bool // Ctrl-C on an empty line; a second one exits
 
+	searching bool   // ctrl-r: searching history, as a shell does
+	query     string // what the search looks for
+	hit       int    // the history line it found, or -1
+
 	done, exited bool
 	line         string
 }
@@ -114,6 +118,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.searching {
+		return m.searchKey(k)
+	}
 	key := k.String()
 	if key != "ctrl+c" {
 		m.armed = false
@@ -151,6 +158,10 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case "esc":
 		m.dismissed = true
+		return m, nil
+	case "ctrl+r":
+		m.searching, m.query, m.draft = true, "", m.input.Value()
+		m.hit = m.find(len(m.history)-1, "")
 		return m, nil
 	case "tab":
 		switch {
@@ -310,6 +321,88 @@ func (m *model) recall(d int) {
 	m.dismissed = true
 }
 
+// searchKey handles a key while ctrl-r searches history. Typing narrows the
+// search to the newest line containing what was typed; ctrl-r again steps
+// to an older one. Enter runs the line found, Tab puts it on the line to
+// edit, and Esc goes back to what was there before.
+func (m *model) searchKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch k.String() {
+	case "ctrl+r":
+		if m.hit >= 0 {
+			if older := m.find(m.hit-1, m.history[m.hit]); older >= 0 {
+				m.hit = older
+			}
+		}
+	case "enter":
+		m.searching = false
+		if m.hit >= 0 {
+			m.line = m.history[m.hit]
+			return m.quit(false)
+		}
+		m.setLine(m.draft)
+	case "tab", "right":
+		m.searching = false
+		if m.hit >= 0 {
+			m.setLine(m.history[m.hit])
+			m.dismissed = true
+		} else {
+			m.setLine(m.draft)
+		}
+	case "esc", "ctrl+c", "ctrl+g":
+		m.searching = false
+		m.setLine(m.draft)
+	case "backspace":
+		if r := []rune(m.query); len(r) > 0 {
+			m.query = string(r[:len(r)-1])
+			m.hit = m.find(len(m.history)-1, "")
+		}
+	default:
+		if k.Type == tea.KeyRunes || k.Type == tea.KeySpace {
+			m.query += string(k.Runes)
+			m.hit = m.find(len(m.history)-1, "")
+		}
+	}
+	return m, nil
+}
+
+// find is the newest history line at or before index from that contains the
+// query, ignoring case, and is not skip; -1 when there is none.
+func (m *model) find(from int, skip string) int {
+	q := strings.ToLower(m.query)
+	for i := min(from, len(m.history)-1); i >= 0; i-- {
+		if m.history[i] != skip && strings.Contains(strings.ToLower(m.history[i]), q) {
+			return i
+		}
+	}
+	return -1
+}
+
+// searchRow is the line the search found, with the part that matched in
+// bold; the box shows it in place of the line being edited.
+func (m *model) searchRow() string {
+	if m.hit < 0 {
+		return ""
+	}
+	line := m.history[m.hit]
+	at := strings.Index(strings.ToLower(line), strings.ToLower(m.query))
+	if m.query == "" || at < 0 {
+		return line
+	}
+	end := at + len(m.query)
+	return line[:at] + m.ui.Bold(line[at:end]) + line[end:]
+}
+
+// searchFooter replaces the footer while ctrl-r searches: what is being
+// looked for, then what the keys do, or that nothing matches.
+func (m *model) searchFooter() string {
+	sep := " " + ui.Separator.Symbol() + " "
+	hint := sep + "ctrl-r older" + sep + "tab to edit" + sep + "esc to cancel"
+	if m.hit < 0 {
+		hint = sep + "no match" + sep + "esc to cancel"
+	}
+	return "search history: " + m.query + m.ui.Muted(hint)
+}
+
 func (m *model) View() string {
 	u := m.ui
 	pointer := ui.Pointer.Symbol()
@@ -327,6 +420,9 @@ func (m *model) View() string {
 	w := m.boxWidth()
 	inner := w - 4
 	row := u.Accent(pointer) + " " + m.input.View()
+	if m.searching {
+		row = u.Accent(pointer) + " " + m.searchRow()
+	}
 	if pad := inner - lipgloss.Width(row); pad > 0 {
 		row += strings.Repeat(" ", pad)
 	}
@@ -337,6 +433,8 @@ func (m *model) View() string {
 	}
 
 	switch {
+	case m.searching:
+		lines = append(lines, "  "+ansi.Truncate(m.searchFooter(), max(w-2, 0), "…"))
 	case m.menuVisible():
 		lines = append(lines, m.menu(w)...)
 	case m.help:
@@ -360,10 +458,11 @@ func (m *model) footer() string {
 	return "enter to run" + sep + "ctrl-c to clear"
 }
 
-// shortcutKeys are the rows of the ? panel, in two columns of four.
+// shortcutKeys are the rows of the ? panel, in two columns.
 var shortcutKeys = [][2]string{
 	{"/ or tab", "all commands"},
 	{"↑ ↓", "menu or history"},
+	{"ctrl-r", "search history"},
 	{"enter", "run, or finish a word"},
 	{"esc", "hide the menu"},
 	{"ctrl-c", "clear; twice exits"},

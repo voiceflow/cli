@@ -45,6 +45,8 @@ var (
 	ctrlD = tea.KeyMsg{Type: tea.KeyCtrlD}
 	slash = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")}
 	quest = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")}
+	ctrlR = tea.KeyMsg{Type: tea.KeyCtrlR}
+	bksp  = tea.KeyMsg{Type: tea.KeyBackspace}
 )
 
 func TestTabCompletesAndOpensWhatComesNext(t *testing.T) {
@@ -385,7 +387,7 @@ func TestQuestionMarkTogglesShortcuts(t *testing.T) {
 				t.Errorf("width %d: %q is %d wide", width, l, lipgloss.Width(l))
 			}
 		}
-		if rows := len(lines) - 3; (width >= 80) != (rows == 4) {
+		if rows := len(lines) - 3; (width >= 80) != (rows == (len(shortcutKeys)+1)/2) {
 			t.Errorf("width %d: %d rows", width, rows)
 		}
 	}
@@ -395,5 +397,55 @@ func TestFooterOnceTheLineHasText(t *testing.T) {
 	m := testModel().typed("project get --project-id ")
 	if !strings.HasSuffix(m.View(), "  enter to run · ctrl-c to clear") {
 		t.Errorf("got:\n%s", m.View())
+	}
+}
+
+func TestCtrlRSearchesHistoryNewestFirst(t *testing.T) {
+	m := testModel("project list", "environment publish --project-id p1", "version", "environment publish --project-id p2", "environment publish --project-id p2")
+	m.typed("half typed").press(ctrlR)
+	if !m.searching || m.history[m.hit] != "environment publish --project-id p2" {
+		t.Fatalf("ctrl-r should start at the newest line, got %d", m.hit)
+	}
+	m.typed("PUBL")
+	if got := m.history[m.hit]; got != "environment publish --project-id p2" {
+		t.Errorf("typing narrows to the newest match, ignoring case: %q", got)
+	}
+	if view := m.View(); !strings.Contains(view, "environment publish --project-id p2") || !strings.Contains(view, "search history: PUBL") {
+		t.Errorf("the box shows the match and the footer the search:\n%s", view)
+	}
+	m.press(ctrlR)
+	if got := m.history[m.hit]; got != "environment publish --project-id p1" {
+		t.Errorf("ctrl-r again steps to an older line, past repeats: %q", got)
+	}
+	m.press(ctrlR)
+	if got := m.history[m.hit]; got != "environment publish --project-id p1" {
+		t.Errorf("at the oldest match it stays put: %q", got)
+	}
+	m.press(enter)
+	if !m.done || m.line != "environment publish --project-id p1" {
+		t.Errorf("enter runs the line found: done=%v %q", m.done, m.line)
+	}
+}
+
+func TestCtrlRTabEditsAndEscRestores(t *testing.T) {
+	m := testModel("project list", "version").typed("draft").press(ctrlR).typed("proj").press(tab)
+	if m.searching || m.done || m.input.Value() != "project list" {
+		t.Errorf("tab puts the match on the line to edit: searching=%v done=%v %q", m.searching, m.done, m.input.Value())
+	}
+	m = testModel("project list").typed("draft").press(ctrlR).typed("proj").press(esc)
+	if m.searching || m.input.Value() != "draft" {
+		t.Errorf("esc goes back to what was typed: %q", m.input.Value())
+	}
+	m = testModel("project list").press(ctrlR).typed("zzz")
+	if m.hit != -1 || !strings.Contains(m.View(), "no match") {
+		t.Errorf("a search with no match says so:\n%s", m.View())
+	}
+	m.press(bksp, bksp, bksp)
+	if m.hit != 0 {
+		t.Errorf("backspace widens the search again: %d", m.hit)
+	}
+	m.typed("zzz").press(enter)
+	if m.done || m.searching {
+		t.Errorf("enter with no match leaves the search without running anything")
 	}
 }

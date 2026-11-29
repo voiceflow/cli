@@ -182,6 +182,12 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   history; Esc hides the menu; Ctrl-C clears the line, and twice on an empty
   line exits, as does Ctrl-D or `exit`. `clear` clears the screen. A leading
   `vf` is ignored.
+- **History** outlives the session, as a shell's does: the newest 1,000
+  lines in `~/.config/vf/history`, readable by its owner only. A line that
+  may hold a credential (a token, `vfp_`, a secret, a password, an API key)
+  is never written there. Ctrl-R searches it, newest first, showing the match
+  in the box and `search history: publ` under it; Ctrl-R again steps older,
+  Enter runs the match, Tab puts it on the line to edit, Esc goes back.
 - **The footer** is one muted line: `/ for commands · ? for shortcuts` on an
   empty line, `enter to run · ctrl-c to clear` once there is text. `?` on an
   empty line swaps it for the shortcuts, in two columns where they fit; any
@@ -190,8 +196,9 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
 ```
   / or tab  all commands             ctrl-c      clear; twice exits
   ↑ ↓       menu or history          ctrl-d      exit
-  enter     run, or finish a word    clear       clear the screen
-  esc       hide the menu            vf explore  full-screen explorer
+  ctrl-r    search history           clear       clear the screen
+  enter     run, or finish a word    vf explore  full-screen explorer
+  esc       hide the menu
 ```
 
 - **Group descriptions** are what the `/` menu and help list, so each group
