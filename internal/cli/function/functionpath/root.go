@@ -11,8 +11,8 @@ import (
 func InitFunctionPathRoot(parent *cobra.Command) error {
 	var FunctionPathCmd = &cobra.Command{
 		Use:   "path",
-		Short: "Operations for function-path",
-		Long:  "Operations for function-path",
+		Short: "Manage a function's paths",
+		Long:  "Manage a function's paths",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

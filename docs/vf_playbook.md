@@ -1,10 +1,10 @@
 ## vf playbook
 
-Operations for playbook
+Build playbooks: instructions, tools and exit paths
 
 ### Synopsis
 
-Operations for playbook
+Build playbooks: instructions, tools and exit paths
 
 ```
 vf playbook [flags]
@@ -36,7 +36,7 @@ vf playbook [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf playbook create](vf_playbook_create.md)	 - Create playbook
 * [vf playbook delete](vf_playbook_delete.md)	 - Delete playbook
 * [vf playbook get](vf_playbook_get.md)	 - Get playbook

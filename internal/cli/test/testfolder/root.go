@@ -11,8 +11,8 @@ import (
 func InitTestFolderRoot(parent *cobra.Command) error {
 	var TestFolderCmd = &cobra.Command{
 		Use:   "folder",
-		Short: "Operations for test-folder",
-		Long:  "Operations for test-folder",
+		Short: "List the folders tests are kept in",
+		Long:  "List the folders tests are kept in",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

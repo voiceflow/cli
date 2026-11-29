@@ -49,4 +49,4 @@ vf conversation send [flags]
 
 ### SEE ALSO
 
-* [vf conversation](vf_conversation.md)	 - Operations for conversation
+* [vf conversation](vf_conversation.md)	 - Talk to an agent: send messages, run scripts

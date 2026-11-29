@@ -11,8 +11,8 @@ import (
 func InitPersonaRoot(parent *cobra.Command) error {
 	var PersonaCmd = &cobra.Command{
 		Use:   "persona",
-		Short: "Operations for persona",
-		Long:  "Operations for persona",
+		Short: "Manage personas, sets of preset variable values",
+		Long:  "Manage personas, sets of preset variable values",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

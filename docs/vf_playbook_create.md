@@ -57,4 +57,4 @@ vf playbook create [flags]
 
 ### SEE ALSO
 
-* [vf playbook](vf_playbook.md)	 - Operations for playbook
+* [vf playbook](vf_playbook.md)	 - Build playbooks: instructions, tools and exit paths

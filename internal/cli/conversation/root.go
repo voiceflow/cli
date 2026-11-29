@@ -12,8 +12,8 @@ import (
 func InitConversationRoot(parent *cobra.Command) error {
 	var ConversationCmd = &cobra.Command{
 		Use:   "conversation",
-		Short: "Operations for conversation",
-		Long:  "Operations for conversation",
+		Short: "Talk to an agent: send messages, run scripts",
+		Long:  "Talk to an agent: send messages, run scripts",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

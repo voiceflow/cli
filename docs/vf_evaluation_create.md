@@ -67,4 +67,4 @@ vf evaluation create [flags]
 
 ### SEE ALSO
 
-* [vf evaluation](vf_evaluation.md)	 - Operations for evaluation
+* [vf evaluation](vf_evaluation.md)	 - Create and run evaluations that score transcripts

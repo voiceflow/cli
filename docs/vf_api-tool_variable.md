@@ -1,10 +1,10 @@
 ## vf api-tool variable
 
-Operations for api-tool-variable
+Manage an API tool's variables
 
 ### Synopsis
 
-Operations for api-tool-variable
+Manage an API tool's variables
 
 ```
 vf api-tool variable [flags]
@@ -36,7 +36,7 @@ vf api-tool variable [flags]
 
 ### SEE ALSO
 
-* [vf api-tool](vf_api-tool.md)	 - Operations for api-tool
+* [vf api-tool](vf_api-tool.md)	 - Manage API tools: HTTP requests the agent can make
 * [vf api-tool variable create](vf_api-tool_variable_create.md)	 - Create variable
 * [vf api-tool variable delete](vf_api-tool_variable_delete.md)	 - Delete variable
 * [vf api-tool variable get](vf_api-tool_variable_get.md)	 - Get variable

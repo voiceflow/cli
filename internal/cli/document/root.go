@@ -12,8 +12,8 @@ import (
 func InitDocumentRoot(parent *cobra.Command) error {
 	var DocumentCmd = &cobra.Command{
 		Use:   "document",
-		Short: "Operations for document",
-		Long:  "Operations for document",
+		Short: "Manage knowledge base documents and sitemaps",
+		Long:  "Manage knowledge base documents and sitemaps",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

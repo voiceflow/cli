@@ -1,10 +1,10 @@
 ## vf function path
 
-Operations for path
+Manage a function's paths
 
 ### Synopsis
 
-Operations for path
+Manage a function's paths
 
 ```
 vf function path [flags]
@@ -36,7 +36,7 @@ vf function path [flags]
 
 ### SEE ALSO
 
-* [vf function](vf_function.md)	 - Operations for function
+* [vf function](vf_function.md)	 - Write, run and manage functions
 * [vf function path create](vf_function_path_create.md)	 - Create path
 * [vf function path delete](vf_function_path_delete.md)	 - Delete path
 * [vf function path get](vf_function_path_get.md)	 - Get path

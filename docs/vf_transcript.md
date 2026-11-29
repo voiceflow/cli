@@ -1,10 +1,10 @@
 ## vf transcript
 
-Operations for transcript
+Search and read conversation transcripts
 
 ### Synopsis
 
-Operations for transcript
+Search and read conversation transcripts
 
 ```
 vf transcript [flags]
@@ -36,7 +36,7 @@ vf transcript [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf transcript get](vf_transcript_get.md)	 - Get transcript
-* [vf transcript property](vf_transcript_property.md)	 - Operations for property
+* [vf transcript property](vf_transcript_property.md)	 - Manage the properties that tag transcripts
 * [vf transcript search](vf_transcript_search.md)	 - Search transcripts

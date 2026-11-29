@@ -44,4 +44,4 @@ vf agent get [flags]
 
 ### SEE ALSO
 
-* [vf agent](vf_agent.md)	 - Operations for agent
+* [vf agent](vf_agent.md)	 - Configure the agent's instructions, prompt and voice

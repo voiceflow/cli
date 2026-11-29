@@ -38,7 +38,7 @@ Subcommands:
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf auth login](vf_auth_login.md)	 - Sign in through the browser or configure credentials
 * [vf auth logout](vf_auth_logout.md)	 - Clear all stored authentication credentials
 * [vf auth signup](vf_auth_signup.md)	 - Create a Voiceflow account in the browser and sign in

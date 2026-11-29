@@ -55,8 +55,8 @@ func NewRootCommand() (*cobra.Command, error) {
 	cobra.AddTemplateFunc("groupedGlobalFlagUsages", groupedGlobalFlagUsages)
 	rootCmd := &cobra.Command{
 		Use:           "vf",
-		Short:         "Realtime: Realtime gateway API service",
-		Long:          "Realtime: Realtime gateway API service",
+		Short:         "Build, test, and operate Voiceflow AI agents from your terminal",
+		Long:          "vf is the Voiceflow CLI. Build, test, and operate AI agents on Voiceflow from your terminal, your CI, or your coding agent.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {

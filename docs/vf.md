@@ -1,10 +1,10 @@
 ## vf
 
-Realtime: Realtime gateway API service
+Build, test, and operate Voiceflow AI agents from your terminal
 
 ### Synopsis
 
-Realtime: Realtime gateway API service
+vf is the Voiceflow CLI. Build, test, and operate AI agents on Voiceflow from your terminal, your CI, or your coding agent.
 
 ```
 vf [flags]
@@ -31,25 +31,25 @@ vf [flags]
 
 ### SEE ALSO
 
-* [vf agent](vf_agent.md)	 - Operations for agent
-* [vf analytics](vf_analytics.md)	 - Operations for analytics
-* [vf api-tool](vf_api-tool.md)	 - Operations for api-tool
+* [vf agent](vf_agent.md)	 - Configure the agent's instructions, prompt and voice
+* [vf analytics](vf_analytics.md)	 - See how agents are used: calls, tokens, tools
+* [vf api-tool](vf_api-tool.md)	 - Manage API tools: HTTP requests the agent can make
 * [vf auth](vf_auth.md)	 - Manage authentication credentials
 * [vf configure](vf_configure.md)	 - Configure authentication credentials and preferences
-* [vf conversation](vf_conversation.md)	 - Operations for conversation
-* [vf document](vf_document.md)	 - Operations for document
-* [vf environment](vf_environment.md)	 - Operations for environment
-* [vf evaluation](vf_evaluation.md)	 - Operations for evaluation
+* [vf conversation](vf_conversation.md)	 - Talk to an agent: send messages, run scripts
+* [vf document](vf_document.md)	 - Manage knowledge base documents and sitemaps
+* [vf environment](vf_environment.md)	 - Publish, clone, merge and compare environments
+* [vf evaluation](vf_evaluation.md)	 - Create and run evaluations that score transcripts
 * [vf explore](vf_explore.md)	 - Interactively browse and run commands
-* [vf function](vf_function.md)	 - Operations for function
-* [vf knowledge-base](vf_knowledge-base.md)	 - Operations for knowledge-base
-* [vf mcp-server](vf_mcp-server.md)	 - Operations for mcp-server
-* [vf mcp-tool](vf_mcp-tool.md)	 - Operations for mcp-tool
-* [vf playbook](vf_playbook.md)	 - Operations for playbook
-* [vf project](vf_project.md)	 - Operations for project
-* [vf tool](vf_tool.md)	 - Operations for tool
-* [vf transcript](vf_transcript.md)	 - Operations for transcript
-* [vf variable](vf_variable.md)	 - Operations for variable
+* [vf function](vf_function.md)	 - Write, run and manage functions
+* [vf knowledge-base](vf_knowledge-base.md)	 - Query the knowledge base
+* [vf mcp-server](vf_mcp-server.md)	 - Manage the MCP servers an agent connects to
+* [vf mcp-tool](vf_mcp-tool.md)	 - List, inspect and run MCP server tools
+* [vf playbook](vf_playbook.md)	 - Build playbooks: instructions, tools and exit paths
+* [vf project](vf_project.md)	 - Create, list and manage projects
+* [vf tool](vf_tool.md)	 - Manage the tools an agent and its playbooks use
+* [vf transcript](vf_transcript.md)	 - Search and read conversation transcripts
+* [vf variable](vf_variable.md)	 - Manage the variables an agent reads and sets
 * [vf version](vf_version.md)	 - Print the CLI version
 * [vf whoami](vf_whoami.md)	 - Display current authentication configuration
-* [vf workspace](vf_workspace.md)	 - Operations for workspace
+* [vf workspace](vf_workspace.md)	 - Create, list and manage workspaces

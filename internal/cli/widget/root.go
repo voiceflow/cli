@@ -11,8 +11,8 @@ import (
 func InitWidgetRoot(parent *cobra.Command) error {
 	var WidgetCmd = &cobra.Command{
 		Use:   "widget",
-		Short: "Operations for widget",
-		Long:  "Operations for widget",
+		Short: "Configure the web chat widget and get its snippet",
+		Long:  "Configure the web chat widget and get its snippet",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

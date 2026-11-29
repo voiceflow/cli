@@ -45,4 +45,4 @@ vf workspace create [flags]
 
 ### SEE ALSO
 
-* [vf workspace](vf_workspace.md)	 - Operations for workspace
+* [vf workspace](vf_workspace.md)	 - Create, list and manage workspaces

@@ -45,4 +45,4 @@ vf api-tool variable delete [flags]
 
 ### SEE ALSO
 
-* [vf api-tool variable](vf_api-tool_variable.md)	 - Operations for api-tool-variable
+* [vf api-tool variable](vf_api-tool_variable.md)	 - Manage an API tool's variables

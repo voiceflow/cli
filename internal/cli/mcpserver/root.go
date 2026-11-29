@@ -11,8 +11,8 @@ import (
 func InitMcpServerRoot(parent *cobra.Command) error {
 	var McpServerCmd = &cobra.Command{
 		Use:   "mcp-server",
-		Short: "Operations for mcp-server",
-		Long:  "Operations for mcp-server",
+		Short: "Manage the MCP servers an agent connects to",
+		Long:  "Manage the MCP servers an agent connects to",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

@@ -57,4 +57,4 @@ vf api-tool update [flags]
 
 ### SEE ALSO
 
-* [vf api-tool](vf_api-tool.md)	 - Operations for api-tool
+* [vf api-tool](vf_api-tool.md)	 - Manage API tools: HTTP requests the agent can make

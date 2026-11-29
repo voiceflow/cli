@@ -1,10 +1,10 @@
 ## vf analytics
 
-Operations for analytics
+See how agents are used: calls, tokens, tools
 
 ### Synopsis
 
-Operations for analytics
+See how agents are used: calls, tokens, tools
 
 ```
 vf analytics [flags]
@@ -36,5 +36,5 @@ vf analytics [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
-* [vf analytics query](vf_analytics_query.md)	 - Operations for query
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf analytics query](vf_analytics_query.md)	 - Query calls, token use, and tool and document use

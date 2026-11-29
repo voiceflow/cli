@@ -11,8 +11,8 @@ import (
 func InitBillingCreditsRoot(parent *cobra.Command) error {
 	var BillingCreditsCmd = &cobra.Command{
 		Use:   "credits",
-		Short: "Operations for billing-credits",
-		Long:  "Operations for billing-credits",
+		Short: "Check credits used this billing period",
+		Long:  "Check credits used this billing period",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

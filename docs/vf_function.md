@@ -1,10 +1,10 @@
 ## vf function
 
-Operations for function
+Write, run and manage functions
 
 ### Synopsis
 
-Operations for function
+Write, run and manage functions
 
 ```
 vf function [flags]
@@ -36,11 +36,11 @@ vf function [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf function create](vf_function_create.md)	 - Create function
 * [vf function delete](vf_function_delete.md)	 - Delete function
 * [vf function get](vf_function_get.md)	 - Get function
 * [vf function list](vf_function_list.md)	 - List functions
-* [vf function path](vf_function_path.md)	 - Operations for path
+* [vf function path](vf_function_path.md)	 - Manage a function's paths
 * [vf function update](vf_function_update.md)	 - Update function
-* [vf function variable](vf_function_variable.md)	 - Operations for function-variable
+* [vf function variable](vf_function_variable.md)	 - Manage a function's variables

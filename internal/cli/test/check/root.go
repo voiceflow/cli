@@ -11,8 +11,8 @@ import (
 func InitCheckRoot(parent *cobra.Command) error {
 	var CheckCmd = &cobra.Command{
 		Use:   "check",
-		Short: "Operations for check",
-		Long:  "Operations for check",
+		Short: "Manage the checks a test makes",
+		Long:  "Manage the checks a test makes",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

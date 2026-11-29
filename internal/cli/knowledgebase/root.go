@@ -11,8 +11,8 @@ import (
 func InitKnowledgeBaseRoot(parent *cobra.Command) error {
 	var KnowledgeBaseCmd = &cobra.Command{
 		Use:   "knowledge-base",
-		Short: "Operations for knowledge-base",
-		Long:  "Operations for knowledge-base",
+		Short: "Query the knowledge base",
+		Long:  "Query the knowledge base",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

@@ -43,4 +43,4 @@ vf transcript property list [flags]
 
 ### SEE ALSO
 
-* [vf transcript property](vf_transcript_property.md)	 - Operations for property
+* [vf transcript property](vf_transcript_property.md)	 - Manage the properties that tag transcripts

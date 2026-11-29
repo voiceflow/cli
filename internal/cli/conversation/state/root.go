@@ -11,8 +11,8 @@ import (
 func InitStateRoot(parent *cobra.Command) error {
 	var StateCmd = &cobra.Command{
 		Use:   "state",
-		Short: "Operations for state",
-		Long:  "Operations for state",
+		Short: "Read and change a user's conversation state",
+		Long:  "Read and change a user's conversation state",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

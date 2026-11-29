@@ -12,8 +12,8 @@ import (
 func InitAnalyticsRoot(parent *cobra.Command) error {
 	var AnalyticsCmd = &cobra.Command{
 		Use:   "analytics",
-		Short: "Operations for analytics",
-		Long:  "Operations for analytics",
+		Short: "See how agents are used: calls, tokens, tools",
+		Long:  "See how agents are used: calls, tokens, tools",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
