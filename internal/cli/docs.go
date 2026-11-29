@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
 )
@@ -120,7 +121,9 @@ func runDocsSearchCmd(cmd *cobra.Command, args []string) error {
 	httpRequest.Header.Set("Content-Type", "application/json")
 	httpRequest.Header.Set("Accept", "application/json, text/event-stream")
 
+	stop := client.StartSpinner(cmd, "Searching the docs…")
 	body, err := doDocsRequest(httpRequest)
+	stop()
 	if err != nil {
 		return err
 	}
@@ -137,7 +140,8 @@ func runDocsSearchCmd(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	out := cmd.OutOrStdout()
+	out, done := output.ResultWriter(cmd) // folds inside the home prompt
+	defer done()
 	for i, result := range results {
 		if i > 0 {
 			fmt.Fprint(out, "\n---\n\n")
@@ -204,11 +208,15 @@ func runDocsGetCmd(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	stop := client.StartSpinner(cmd, "Fetching the page…")
 	body, err := doDocsRequest(httpRequest)
+	stop()
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(cmd.OutOrStdout(), strings.TrimSpace(string(body)))
+	out, done := output.ResultWriter(cmd) // folds inside the home prompt
+	defer done()
+	fmt.Fprintln(out, strings.TrimSpace(string(body)))
 	return nil
 }
 
