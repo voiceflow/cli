@@ -205,6 +205,27 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   and brings the prompt back; a second one exits.
 - **The scrollback** keeps a one-line echo, `❯ environment publish …` in Muted,
   above each command's output, so a session reads like a shell's.
+- **Help inside the prompt** (`internal/cli/prompt_help.go`) leaves out the
+  global flags, two dozen lines that are the same on every command. A group
+  lists its commands as the menu does, names in Accent and what they do in
+  Muted, then `workflow <command> --help shows a command's flags`. A command
+  keeps Cobra's Usage, Examples and Required/Optional Flags, then one Muted
+  line pointing at the global flags. `--help` on its own lists every group and
+  the global flags. Outside the prompt, and in agent mode, help is Cobra's,
+  unchanged: agents read it to learn `--output-format`, `--jq` and
+  `--dry-run`.
+
+```
+❯ workflow --help
+Build workflows: blocks, steps, branches and links
+
+  add-actions      Add port actions
+  add-blocks       Add workflow blocks
+  …
+  update-step      Update workflow step
+
+workflow <command> --help shows a command's flags
+```
 
 ## Aligning vfe
 

@@ -111,7 +111,8 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 
 // runLine runs one line as its own vf invocation: a fresh command tree, with
 // the agent mode and config of the last line cleared, so no flag or setting
-// leaks from one line into the next. Errors print as main prints them.
+// leaks from one line into the next. Errors print as main prints them, and
+// help is the prompt's shorter help (prompt_help.go).
 func runLine(u *ui.UI, args []string) {
 	output.ResetAgentMode()
 	config.Reset()
@@ -120,6 +121,7 @@ func runLine(u *ui.UI, args []string) {
 		fmt.Fprintln(os.Stderr, err)
 		return
 	}
+	setPromptHelp(root, u)
 	root.SetArgs(args)
 	ctx, stop := interruptible()
 	defer stop()
