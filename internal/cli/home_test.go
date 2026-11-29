@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
+	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 	"github.com/zalando/go-keyring"
 )
@@ -205,4 +206,29 @@ func TestEveryGroupHasADescription(t *testing.T) {
 		}
 	}
 	check(root)
+}
+
+// The empty prompt suggests the likely next command for what is current.
+func TestThePlaceholderFollowsTheContext(t *testing.T) {
+	session.Start()
+	t.Cleanup(session.Stop)
+	signed := signIn{signed: true}
+	if got := placeholderFor(signIn{}); got != `Try "auth login"` {
+		t.Errorf("signed out: %q", got)
+	}
+	if got := placeholderFor(signed); got != `Try "workspace list"` {
+		t.Errorf("nothing current: %q", got)
+	}
+	session.Set("workspace-id", "w1", "Acme")
+	if got := placeholderFor(signed); got != `Try "project list"` {
+		t.Errorf("a workspace: %q", got)
+	}
+	session.Set("project-id", "p1", "Help bot")
+	if got := placeholderFor(signed); got != `Try "agent read-instructions"` {
+		t.Errorf("a project: %q", got)
+	}
+	session.Set("project-id", "p1", "Help bot")
+	if got := placeholderFor(signIn{}); got != `Try "auth login"` {
+		t.Errorf("signed out wins over the context: %q", got)
+	}
 }

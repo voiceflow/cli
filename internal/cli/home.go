@@ -76,10 +76,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
 	for {
-		placeholder := `Try "workspace list"`
-		if !state.signed {
-			placeholder = `Try "auth login"`
-		}
+		placeholder := placeholderFor(state)
 		fmt.Fprintln(out)
 		line, ok, err := prompt.Read(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
@@ -169,6 +166,25 @@ func runLine(u *ui.UI, args []string) {
 	default:
 		_ = renderError(cmd, err) // errors.go, as in main
 	}
+}
+
+// placeholderFor is the faint suggestion in an empty prompt: the likely
+// next command for what is current, narrowest first, so after creating a
+// project it suggests working in it rather than listing workspaces again.
+// Each runs with nothing more typed: the context fills its IDs.
+func placeholderFor(state signIn) string {
+	if !state.signed {
+		return `Try "auth login"`
+	}
+	for _, s := range []struct{ flag, try string }{
+		{"project-id", "agent read-instructions"}, // the first of a new project's next steps
+		{"workspace-id", "project list"},
+	} {
+		if _, ok := session.Get(s.flag); ok {
+			return `Try "` + s.try + `"`
+		}
+	}
+	return `Try "workspace list"`
 }
 
 // useLevels are the words `use` takes, for the levels it can pick.

@@ -146,8 +146,10 @@ What bare `vf` prints at a terminal (`internal/cli/home.go`, drawn by
 Under the banner, when stdin is a terminal and `--no-interactive` is not set,
 bare `vf` opens a prompt (`internal/prompt`, run by `internal/cli/home.go`). It
 reads a line, runs it as a vf command with its output inline, and comes back,
-like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
-`auth login`.
+like Claude Code's and vfe's prompts. The placeholder suggests the likely
+next command: `auth login` signed out, then by what is current (below):
+`agent read-instructions` with a project, `project list` with a workspace,
+`workspace list` with nothing.
 
 ```
 ╭──────────────────────────────────────────────────────────────────────────────╮
