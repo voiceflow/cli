@@ -146,7 +146,7 @@ func ValidateGlobalServerName(cmd *cobra.Command, validNames map[string]string) 
 
 // Result formats and outputs the response based on the --output-format flag.
 func Result(cmd *cobra.Command, res interface{}) error {
-	out, done := resultWriter(cmd) // fold.go: folds a long result inside the home prompt
+	out, done := ResultWriter(cmd) // fold.go: folds a long result inside the home prompt
 	defer done()
 	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
 	colorize := ShouldColorize(colorFlag)

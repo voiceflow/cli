@@ -40,10 +40,11 @@ func TakeFolded() string {
 	return s
 }
 
-// resultWriter is where Result writes: stdout, through a folder while the
-// home prompt folds and stdout is a terminal vf decorates. done must run once
-// the result is written.
-func resultWriter(cmd *cobra.Command) (w io.Writer, done func()) {
+// ResultWriter is where a command writes its result: stdout, through a
+// folder while the home prompt folds and stdout is a terminal vf decorates.
+// Result uses it; so should a hand-written command that prints a result of
+// its own (vf docs). done must run once the result is written.
+func ResultWriter(cmd *cobra.Command) (w io.Writer, done func()) {
 	out := cmd.OutOrStdout()
 	if foldAt <= 0 {
 		return out, func() {}
