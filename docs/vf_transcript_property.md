@@ -1,10 +1,10 @@
 ## vf transcript property
 
-Operations for property
+Manage the properties that tag transcripts
 
 ### Synopsis
 
-Operations for property
+Manage the properties that tag transcripts
 
 ```
 vf transcript property [flags]
@@ -26,7 +26,7 @@ vf transcript property [flags]
   -H, --header stringArray     Set a custom HTTP request header (format: "Key: Value"). Can be specified multiple times.
       --include-headers        Include HTTP response headers in the output
   -q, --jq string              Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')
-      --no-interactive         Disable all interactive features (auto-prompting, explorer auto-launch, TUI forms)
+      --no-interactive         Disable all interactive features (auto-prompting, the home prompt, TUI forms)
   -o, --output-format string   Specify the output format. Options: pretty, json, yaml, table, toon. (default "pretty")
       --server-url string      Override the default server URL
       --timeout string         HTTP request timeout (e.g., 30s, 5m, 100ms)
@@ -36,7 +36,7 @@ vf transcript property [flags]
 
 ### SEE ALSO
 
-* [vf transcript](vf_transcript.md)	 - Operations for transcript
+* [vf transcript](vf_transcript.md)	 - Search and read conversation transcripts
 * [vf transcript property create](vf_transcript_property_create.md)	 - Create property
 * [vf transcript property delete](vf_transcript_property_delete.md)	 - Delete property
 * [vf transcript property get](vf_transcript_property_get.md)	 - Get property

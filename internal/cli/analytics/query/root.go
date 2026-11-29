@@ -11,8 +11,8 @@ import (
 func InitQueryRoot(parent *cobra.Command) error {
 	var QueryCmd = &cobra.Command{
 		Use:   "query",
-		Short: "Operations for query",
-		Long:  "Operations for query",
+		Short: "Query calls, token use, and tool and document use",
+		Long:  "Query calls, token use, and tool and document use",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

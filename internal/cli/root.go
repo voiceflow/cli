@@ -5,7 +5,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -43,7 +42,6 @@ import (
 	"github.com/voiceflow/cli/internal/explorer"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/usage"
-	"golang.org/x/term"
 )
 
 var rootCmd *cobra.Command
@@ -55,15 +53,15 @@ func NewRootCommand() (*cobra.Command, error) {
 	cobra.AddTemplateFunc("groupedGlobalFlagUsages", groupedGlobalFlagUsages)
 	rootCmd := &cobra.Command{
 		Use:           "vf",
-		Short:         "Realtime: Realtime gateway API service",
-		Long:          "Realtime: Realtime gateway API service",
+		Short:         "Build, test, and operate Voiceflow AI agents from your terminal",
+		Long:          "vf is the Voiceflow CLI. Build, test, and operate AI agents on Voiceflow from your terminal, your CI, or your coding agent.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
 			}
-			return cmd.Help()
+			return runHome(cmd) // the home banner at a terminal, help elsewhere; see home.go
 		},
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
@@ -203,7 +201,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	// Request timeout (always available)
 	rootCmd.PersistentFlags().String("timeout", "", "HTTP request timeout (e.g., 30s, 5m, 100ms)")
 	// Interactive mode control
-	rootCmd.PersistentFlags().Bool("no-interactive", false, "Disable all interactive features (auto-prompting, explorer auto-launch, TUI forms)")
+	rootCmd.PersistentFlags().Bool("no-interactive", false, "Disable all interactive features (auto-prompting, the home prompt, TUI forms)")
 
 	// Diagnostics flags
 	rootCmd.PersistentFlags().Bool("usage", false, "Print the CLI Usage schema in KDL format")
@@ -253,32 +251,14 @@ func Execute() error {
 		return err
 	}
 
-	// Early agent mode detection from env vars (flag parsing hasn't happened yet).
-	// This prevents the explorer TUI from launching when an AI agent is driving the CLI.
+	// Early agent mode detection from env vars (flag parsing hasn't happened yet),
+	// so an error from parsing the flags themselves is already in agent form.
 	output.InitAgentMode(rootCmd)
 
-	// Auto-launch explorer when invoked with no subcommand from a TTY
-	if shouldAutoExplore() {
-		return runExplorer(rootCmd)
-	}
-
+	// Bare `vf` no longer opens the explorer: the root command prints the home
+	// banner and opens the home prompt instead (home.go), and the explorer is
+	// `vf explore`.
 	return renderFlagValueError(rootCmd, rootCmd.Execute()) // see flagerrors.go
-}
-
-// shouldAutoExplore returns true when the CLI is invoked with no subcommand
-// from an interactive terminal and agent mode is not active.
-func shouldAutoExplore() bool {
-	if len(os.Args) > 1 {
-		return false
-	}
-	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
-		return false
-	}
-	// Agent mode: agents run in PTY terminals but should never get a TUI.
-	if output.IsAgentMode() {
-		return false
-	}
-	return true
 }
 
 // initExploreCmd registers the "explore" subcommand.

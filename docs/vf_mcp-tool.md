@@ -1,10 +1,10 @@
 ## vf mcp-tool
 
-Operations for mcp-tool
+List, inspect and run MCP server tools
 
 ### Synopsis
 
-Operations for mcp-tool
+List, inspect and run MCP server tools
 
 ```
 vf mcp-tool [flags]
@@ -26,7 +26,7 @@ vf mcp-tool [flags]
   -H, --header stringArray     Set a custom HTTP request header (format: "Key: Value"). Can be specified multiple times.
       --include-headers        Include HTTP response headers in the output
   -q, --jq string              Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')
-      --no-interactive         Disable all interactive features (auto-prompting, explorer auto-launch, TUI forms)
+      --no-interactive         Disable all interactive features (auto-prompting, the home prompt, TUI forms)
   -o, --output-format string   Specify the output format. Options: pretty, json, yaml, table, toon. (default "pretty")
       --server-url string      Override the default server URL
       --timeout string         HTTP request timeout (e.g., 30s, 5m, 100ms)
@@ -36,6 +36,6 @@ vf mcp-tool [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf mcp-tool get](vf_mcp-tool_get.md)	 - Get MCP tool
 * [vf mcp-tool list](vf_mcp-tool_list.md)	 - List MCP tools

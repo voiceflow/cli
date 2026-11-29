@@ -11,8 +11,8 @@ import (
 func InitApiToolVariableRoot(parent *cobra.Command) error {
 	var ApiToolVariableCmd = &cobra.Command{
 		Use:   "variable",
-		Short: "Operations for api-tool-variable",
-		Long:  "Operations for api-tool-variable",
+		Short: "Manage an API tool's variables",
+		Long:  "Manage an API tool's variables",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

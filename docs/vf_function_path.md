@@ -1,10 +1,10 @@
 ## vf function path
 
-Operations for path
+Manage a function's paths
 
 ### Synopsis
 
-Operations for path
+Manage a function's paths
 
 ```
 vf function path [flags]
@@ -26,7 +26,7 @@ vf function path [flags]
   -H, --header stringArray     Set a custom HTTP request header (format: "Key: Value"). Can be specified multiple times.
       --include-headers        Include HTTP response headers in the output
   -q, --jq string              Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')
-      --no-interactive         Disable all interactive features (auto-prompting, explorer auto-launch, TUI forms)
+      --no-interactive         Disable all interactive features (auto-prompting, the home prompt, TUI forms)
   -o, --output-format string   Specify the output format. Options: pretty, json, yaml, table, toon. (default "pretty")
       --server-url string      Override the default server URL
       --timeout string         HTTP request timeout (e.g., 30s, 5m, 100ms)
@@ -36,7 +36,7 @@ vf function path [flags]
 
 ### SEE ALSO
 
-* [vf function](vf_function.md)	 - Operations for function
+* [vf function](vf_function.md)	 - Write, run and manage functions
 * [vf function path create](vf_function_path_create.md)	 - Create path
 * [vf function path delete](vf_function_path_delete.md)	 - Delete path
 * [vf function path get](vf_function_path_get.md)	 - Get path

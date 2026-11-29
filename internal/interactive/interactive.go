@@ -102,7 +102,7 @@ func formWidth() int {
 func formTheme() *huh.Theme {
 	t := *huh.ThemeBase()
 
-	accent := lipgloss.Color("#38BDF8")
+	accent := lipgloss.Color("#397DFF")
 	dimmed := lipgloss.Color("#64748B")
 	subtle := lipgloss.Color("#475569")
 	errColor := lipgloss.Color("#F87171")
@@ -158,7 +158,7 @@ type fieldInfo struct {
 // printCommandHeader prints the command documentation header to the terminal
 // before the form starts. This avoids huh.Note rendering issues.
 func printCommandHeader(cmd *cobra.Command, totalRequired, totalOptional int) {
-	accent := lipgloss.Color("#38BDF8")
+	accent := lipgloss.Color("#397DFF")
 	dimmed := lipgloss.Color("#64748B")
 
 	titleStyle := lipgloss.NewStyle().Foreground(accent).Bold(true)

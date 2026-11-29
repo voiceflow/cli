@@ -26385,10 +26385,6 @@ components:
         overridden:
           description: Present when this link does not run, because the step is not the last of its block.
           type: boolean
-          enum:
-            - true
-          x-enumNames:
-            - "TRUE"
         effectiveTo:
           description: 'With overridden: the step that runs instead.'
           type: string
@@ -28858,10 +28854,6 @@ components:
         atStart:
           description: Insert as the first step of the block. Send this or afterStepID.
           type: boolean
-          enum:
-            - true
-          x-enumNames:
-            - "TRUE"
         step:
           $ref: '#/components/schemas/StableWorkflowStepInput'
         expectedSteps:
@@ -30491,10 +30483,6 @@ components:
         atStart:
           description: Add them before every other action on this exit.
           type: boolean
-          enum:
-            - true
-          x-enumNames:
-            - "TRUE"
         expectedActions:
           maxItems: 20
           type: array
@@ -42068,10 +42056,6 @@ components:
         incomplete:
           description: 'Present when the search did not read everything: it stopped at its time limit, or a regular expression read only the first 1,000 characters of a longer line. The counts cover only what it read.'
           type: boolean
-          enum:
-            - true
-          x-enumNames:
-            - "TRUE"
         notSearched:
           type: array
           items:
@@ -42423,10 +42407,6 @@ components:
         literalText:
           description: The pattern ran as plain text; `note` says why.
           type: boolean
-          enum:
-            - true
-          x-enumNames:
-            - "TRUE"
         hits:
           type: array
           items:

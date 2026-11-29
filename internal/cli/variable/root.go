@@ -11,8 +11,8 @@ import (
 func InitVariableRoot(parent *cobra.Command) error {
 	var VariableCmd = &cobra.Command{
 		Use:   "variable",
-		Short: "Operations for variable",
-		Long:  "Operations for variable",
+		Short: "Manage the variables an agent reads and sets",
+		Long:  "Manage the variables an agent reads and sets",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

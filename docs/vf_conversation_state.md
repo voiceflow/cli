@@ -1,10 +1,10 @@
 ## vf conversation state
 
-Operations for state
+Read and change a user's conversation state
 
 ### Synopsis
 
-Operations for state
+Read and change a user's conversation state
 
 ```
 vf conversation state [flags]
@@ -26,7 +26,7 @@ vf conversation state [flags]
   -H, --header stringArray     Set a custom HTTP request header (format: "Key: Value"). Can be specified multiple times.
       --include-headers        Include HTTP response headers in the output
   -q, --jq string              Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')
-      --no-interactive         Disable all interactive features (auto-prompting, explorer auto-launch, TUI forms)
+      --no-interactive         Disable all interactive features (auto-prompting, the home prompt, TUI forms)
   -o, --output-format string   Specify the output format. Options: pretty, json, yaml, table, toon. (default "pretty")
       --server-url string      Override the default server URL
       --timeout string         HTTP request timeout (e.g., 30s, 5m, 100ms)
@@ -36,7 +36,7 @@ vf conversation state [flags]
 
 ### SEE ALSO
 
-* [vf conversation](vf_conversation.md)	 - Operations for conversation
+* [vf conversation](vf_conversation.md)	 - Talk to an agent: send messages, run scripts
 * [vf conversation state delete](vf_conversation_state_delete.md)	 - Delete state
 * [vf conversation state get](vf_conversation_state_get.md)	 - Get state
 * [vf conversation state update](vf_conversation_state_update.md)	 - Update state

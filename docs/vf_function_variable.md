@@ -1,10 +1,10 @@
 ## vf function variable
 
-Operations for function-variable
+Manage a function's variables
 
 ### Synopsis
 
-Operations for function-variable
+Manage a function's variables
 
 ```
 vf function variable [flags]
@@ -26,7 +26,7 @@ vf function variable [flags]
   -H, --header stringArray     Set a custom HTTP request header (format: "Key: Value"). Can be specified multiple times.
       --include-headers        Include HTTP response headers in the output
   -q, --jq string              Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')
-      --no-interactive         Disable all interactive features (auto-prompting, explorer auto-launch, TUI forms)
+      --no-interactive         Disable all interactive features (auto-prompting, the home prompt, TUI forms)
   -o, --output-format string   Specify the output format. Options: pretty, json, yaml, table, toon. (default "pretty")
       --server-url string      Override the default server URL
       --timeout string         HTTP request timeout (e.g., 30s, 5m, 100ms)
@@ -36,7 +36,7 @@ vf function variable [flags]
 
 ### SEE ALSO
 
-* [vf function](vf_function.md)	 - Operations for function
+* [vf function](vf_function.md)	 - Write, run and manage functions
 * [vf function variable create](vf_function_variable_create.md)	 - Create variable
 * [vf function variable delete](vf_function_variable_delete.md)	 - Delete variable
 * [vf function variable get](vf_function_variable_get.md)	 - Get variable

@@ -10,7 +10,7 @@ The Voiceflow CLI. Build, test, and operate AI agents on [Voiceflow](https://www
 <!-- Start Summary [summary] -->
 ## Summary
 
-Realtime: Realtime gateway API service
+Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent.
 <!-- End Summary [summary] -->
 
 <!-- Start Table of Contents [toc] -->
