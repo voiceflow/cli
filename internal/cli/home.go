@@ -62,7 +62,8 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	defer func() { inPrompt = false }()
 
 	complete := prompt.Commands(cmd.Root(), homeWords)
-	var history []string
+	histFile := historyPath()
+	history := loadHistory(histFile) // history.go: kept across sessions
 	for {
 		placeholder := `Try "workspace list"`
 		if !state.signed {
@@ -103,6 +104,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)))
 			continue
 		}
+		saveHistory(histFile, line)
 		runLine(u, args)
 		state = signInState(cmd) // a line may have signed in or out
 	}
