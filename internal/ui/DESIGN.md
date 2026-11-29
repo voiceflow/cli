@@ -93,6 +93,9 @@ Only the glyph takes the state color; the message stays in the default color.
   elapsed time and how to cancel. Never in a pipe. `ui.Spin` draws it,
   animating Claude Code's frames (`· ✢ ✳ ✶ ✻ ✽`) on one line it erases when
   done: `✻ Waiting for you to sign in in your browser… 12s · ctrl-c to cancel`.
+  Every API call gets one on stderr once it has run for 300 ms, saying what
+  the command does (`✻ List projects… 2s · ctrl-c to cancel`); a quicker
+  call draws nothing (`internal/client/spinner.go`).
 - **Sign-in** (`vf auth login`, `signup`, `logout`, `whoami`) says who and
   where, then only what needs attention: a session that will not renew, a
   `VF_TOKEN` that outranks it, tokens in a file because there is no keychain.

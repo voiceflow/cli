@@ -53,6 +53,7 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	if testClient := testclient.NewTestHTTPClient(); testClient != nil {
 		httpClient = testClient
 	}
+	httpClient = WrapClientForSpinner(cmd, httpClient) // spinner.go: ✻ while a request is in flight
 	httpClient = WrapClientForDiagnostics(cmd, httpClient)
 	sdkOpts = append(sdkOpts, sdk.WithClient(httpClient))
 	return sdk.New(sdkOpts...), nil
