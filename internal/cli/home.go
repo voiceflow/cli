@@ -26,7 +26,11 @@ import (
 var homeWords = []prompt.Suggestion{
 	{Label: "exit", Detail: "Leave vf (or ctrl-d)"},
 	{Label: "clear", Detail: "Clear the screen"},
+	{Label: "more", Detail: "Show the rest of folded output (or ctrl-o)"},
 }
+
+// homeKeys are keys that run a prompt word on an empty line.
+var homeKeys = map[string]string{"ctrl+o": "more"}
 
 // inPrompt is set while the home prompt runs commands, so a line that runs
 // the root command itself (say "--debug") prints the banner instead of
@@ -74,6 +78,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		line, ok, err := prompt.Read(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
 			Complete: complete, History: history, Placeholder: placeholder,
+			Keys: homeKeys,
 		})
 		if err != nil || !ok {
 			return err
@@ -104,6 +109,13 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			fmt.Fprint(out, "\x1b[H\x1b[2J")
 			fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)))
 			continue
+		case "more":
+			if rest := output.TakeFolded(); rest != "" {
+				fmt.Fprint(out, rest)
+			} else {
+				fmt.Fprintln(out, u.Muted("Nothing is folded away"))
+			}
+			continue
 		}
 		saveHistory(histFile, line)
 		runLine(u, args)
@@ -117,6 +129,8 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 // help is the prompt's shorter help (prompt_help.go).
 func runLine(u *ui.UI, args []string) {
 	output.ResetAgentMode()
+	output.SetFold(foldLines()) // a result taller than the screen folds (output/fold.go)
+	defer output.SetFold(0)
 	config.Reset()
 	// The line's PersistentPreRunE loads config again, but a line that never
 	// reaches it (--help, a flag that does not parse) would leave it reset,
@@ -142,6 +156,11 @@ func runLine(u *ui.UI, args []string) {
 		fmt.Fprintln(os.Stderr, err.Error())
 	}
 }
+
+// foldLines is how many lines of a result show before the rest folds away:
+// the terminal's height, less room for the line's echo, the fold line and
+// the prompt box under them, and never fewer than ten.
+func foldLines() int { return max(ui.TerminalHeight(os.Stdout)-6, 10) }
 
 // interruptible is the context for one line. The first Ctrl-C cancels it, so
 // the command stops and the prompt comes back instead of vf exiting. A second

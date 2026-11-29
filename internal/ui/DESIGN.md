@@ -190,6 +190,12 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   is never written there. Ctrl-R searches it, newest first, showing the match
   in the box and `search history: publ` under it; Ctrl-R again steps older,
   Enter runs the match, Tab puts it on the line to edit, Esc goes back.
+- **Long output folds,** as Claude Code folds long tool output: a result
+  taller than the screen prints a screenful, then one Muted line,
+  `… +182 lines · ctrl-o to show them`. Ctrl-O on an empty line, or `more`,
+  prints the rest. A few lines over never fold. Only inside the prompt and
+  at a terminal (`internal/output/fold.go`); a shell, a pipe and agent mode
+  always get every line.
 - **The footer** is one muted line: `/ for commands · ? for shortcuts` on an
   empty line, `enter to run · ctrl-c to clear` once there is text. `?` on an
   empty line swaps it for the shortcuts, in two columns where they fit; any
@@ -198,9 +204,9 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
 ```
   / or tab  all commands             ctrl-c      clear; twice exits
   ↑ ↓       menu or history          ctrl-d      exit
-  ctrl-r    search history           clear       clear the screen
-  enter     run, or finish a word    vf explore  full-screen explorer
-  esc       hide the menu
+  ctrl-r    search history           ctrl-o      show folded output
+  enter     run, or finish a word    clear       clear the screen
+  esc       hide the menu            vf explore  full-screen explorer
 ```
 
 - **Group descriptions** are what the `/` menu and help list, so each group

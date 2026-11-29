@@ -42,3 +42,17 @@ func TerminalWidth(w io.Writer) int {
 	}
 	return 80
 }
+
+// TerminalHeight is w's height in rows: the terminal's own, then $LINES,
+// then 24.
+func TerminalHeight(w io.Writer) int {
+	if f, ok := w.(interface{ Fd() uintptr }); ok {
+		if _, rows, err := term.GetSize(int(f.Fd())); err == nil && rows > 0 {
+			return rows
+		}
+	}
+	if rows, err := strconv.Atoi(os.Getenv("LINES")); err == nil && rows > 0 {
+		return rows
+	}
+	return 24
+}
