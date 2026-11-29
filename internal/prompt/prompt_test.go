@@ -449,3 +449,10 @@ func TestCtrlRTabEditsAndEscRestores(t *testing.T) {
 		t.Errorf("enter with no match leaves the search without running anything")
 	}
 }
+
+func TestTabTakesAnAbbreviation(t *testing.T) {
+	m := testModel().typed("envpub").press(tab)
+	if got := m.input.Value(); got != "environment publish " {
+		t.Errorf("got %q", got)
+	}
+}
