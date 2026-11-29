@@ -22,6 +22,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -62,6 +63,10 @@ type picking struct {
 	out    io.Writer // status lines: stderr
 	bound  map[string]bool
 	picked map[string]string
+	names  map[string]string // what was picked is called, for the context
+	// purpose describes a list picked for its own sake (`use project`),
+	// rather than to fill a flag.
+	purpose string
 
 	// choose shows a list and ask an input, each in its own form; tests
 	// replace them.
@@ -72,9 +77,41 @@ type picking struct {
 // pickRequired fills the required fields vf can look up, each from a list,
 // and returns the rest for the form to ask as before.
 func pickRequired(cmd *cobra.Command, required []fieldInfo) ([]fieldInfo, error) {
-	p := &picking{cmd: cmd, u: output.UI(cmd, os.Stderr), out: os.Stderr,
-		bound: map[string]bool{}, picked: map[string]string{}, choose: chooseInForm, ask: askInForm}
-	return p.fill(required)
+	return newPicking(cmd).fill(required)
+}
+
+func newPicking(cmd *cobra.Command) *picking {
+	return &picking{cmd: cmd, u: output.UI(cmd, os.Stderr), out: os.Stderr,
+		bound: map[string]bool{}, picked: map[string]string{}, names: map[string]string{},
+		choose: chooseInForm, ask: askInForm}
+}
+
+// PickCurrent lists flag's values, lets the person choose one, and makes it
+// current in the home prompt's context (internal/session): `use project`.
+// What it needs comes from the context, or is picked first. The Item is
+// empty when nothing was picked.
+func PickCurrent(cmd *cobra.Command, flag string) (session.Item, error) {
+	picker, ok := pickers[flag]
+	if !ok {
+		return session.Item{}, fmt.Errorf("vf can't list %s values", flag)
+	}
+	p := newPicking(cmd)
+	p.purpose = "to make it current"
+	needs := map[string]string{}
+	for _, n := range picker.Needs {
+		v, ok, err := p.resolve(n)
+		if err != nil || !ok {
+			return session.Item{}, err
+		}
+		needs[n] = v
+	}
+	v, err := p.pick(flag, picker, needs)
+	if err != nil || v == "" {
+		return session.Item{}, err
+	}
+	session.Set(flag, v, p.names[flag])
+	it, _ := session.Get(flag)
+	return it, nil
 }
 
 func (p *picking) fill(required []fieldInfo) ([]fieldInfo, error) {
@@ -112,6 +149,12 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 		return f.Value.String(), true, nil
 	}
 	picker := pickers[flag]
+	// The home prompt's current one, unless the command changes or removes
+	// what it picks: then the list asks, with the current one first.
+	if cur, ok := session.Get(flag); ok && !(p.bound[flag] && changesWhatItPicks(p.cmd)) {
+		fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+describe(picker.Noun, cur)+", the current one"))
+		return p.set(flag, cur.Value)
+	}
 	needs := map[string]string{}
 	for _, n := range picker.Needs {
 		v, ok, err := p.resolve(n)
@@ -128,6 +171,12 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
+	session.Set(flag, v, p.names[flag]) // what you pick becomes current
+	return p.set(flag, v)
+}
+
+// set records v as flag's value, and sets the flag when the command has it.
+func (p *picking) set(flag, v string) (string, bool, error) {
 	p.picked[flag] = v
 	if v != "" && p.bound[flag] {
 		if err := p.cmd.Flags().Set(flag, v); err != nil {
@@ -137,16 +186,34 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	return v, v != "", nil
 }
 
+// describe is "project Help bot (p1)", or "project p1" when vf knows no name.
+func describe(noun string, it session.Item) string {
+	if it.Name == "" || it.Name == it.Value {
+		return noun + " " + it.Value
+	}
+	return noun + " " + it.Name + " (" + it.Value + ")"
+}
+
 // pick lists flag's values and lets the person choose one. A single value is
 // taken without asking, and said so, unless the command changes or removes
 // the thing picked: deleting your only project still asks which. A list that
 // fails or comes back empty falls back to typing the ID.
 func (p *picking) pick(flag string, picker Picker, needs map[string]string) (string, error) {
+	if p.names == nil {
+		p.names = map[string]string{}
+	}
 	ctx := p.cmd.Context()
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	choices, err := picker.List(ctx, p.cmd, needs)
+	if cur, ok := session.Get(flag); ok && cur.Name == cur.Value {
+		for _, c := range choices { // name a current one known only by ID
+			if c.Value == cur.Value {
+				session.Set(flag, c.Value, c.Name)
+			}
+		}
+	}
 	switch {
 	case err != nil:
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "Couldn't list your "+picker.Plural+": "+output.ShortReason(p.cmd, err)))
@@ -158,15 +225,23 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 		c := choices[0]
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+picker.Noun+" "+c.Name+" ("+c.Value+"), the only one"))
 		savePick(flag, c.Value)
+		p.names[flag] = c.Name
 		return c.Value, nil
 	}
 
-	choices = lastPickFirst(choices, lastPick(flag))
+	first := lastPick(flag)
+	if cur, ok := session.Get(flag); ok {
+		first = cur.Value // the current one, for a command that changes it
+	}
+	choices = lastPickFirst(choices, first)
 	value := choices[0].Value
 	desc := "/ to filter · enter to pick"
-	if p.bound[flag] {
+	switch {
+	case p.purpose != "":
+		desc = p.purpose + " · " + desc
+	case p.bound[flag]:
 		desc = "--" + flag + " · " + desc
-	} else {
+	default:
 		desc = "to find the " + strings.Join(boundNouns(p), " and ") + " · " + desc
 	}
 	if err := p.choose(title(picker.Noun), desc, optionsFor(choices), &value); err != nil {
@@ -176,6 +251,11 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 		return p.typeID(flag, picker)
 	}
 	savePick(flag, value)
+	for _, c := range choices {
+		if c.Value == value {
+			p.names[flag] = c.Name
+		}
+	}
 	return value, nil
 }
 
@@ -188,7 +268,8 @@ func (p *picking) typeID(flag string, picker Picker) (string, error) {
 	return strings.TrimSpace(value), nil
 }
 
-func chooseInForm(title, desc string, options []huh.Option[string], value *string) error {
+// chooseInForm is a var so tests can answer it.
+var chooseInForm = func(title, desc string, options []huh.Option[string], value *string) error {
 	return runField(huh.NewSelect[string]().
 		Title(title).
 		Description(desc).

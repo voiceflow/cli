@@ -245,6 +245,48 @@ Build workflows: blocks, steps, branches and links
 workflow <command> --help shows a command's flags
 ```
 
+### Current workspace and project
+
+The prompt keeps you at the prompt after a command, never inside a mode, and
+carries what you were working on to the next line, as gcloud's current
+project, kubectl's context and psql's `\c` do (`internal/session`):
+
+```
+✓ Created project Help bot (p1) in workspace Acme
+project:
+  …
+Next:
+  vf agent read-instructions  read its agent's instructions
+  vf environment list         its environments
+  vf project get              see it
+Help bot is now your current project: later commands use it. use changes it.
+
+╭─ workspace Acme › project Help bot ─────────────────────────────╮
+│ ❯ Try "workspace list"                                          │
+╰─────────────────────────────────────────────────────────────────╯
+```
+
+- **What becomes current:** what you create or pick, for the four levels
+  the pickers know (organization, workspace, project, environment). A new
+  project's workspace is current with it. Changing a level clears the
+  narrower ones: another workspace's project is not current here. Deleting
+  the current one forgets it. An ID passed as a flag is a one-off and
+  changes nothing.
+- **How it's used:** a command that needs one and was not given it uses the
+  current one, with a status line (`✓ Using project Help bot (p1), the
+  current one`). A command that changes or removes what it picks still
+  shows the list, the current one first: deleting never happens unseen.
+- **Always visible:** the box's top border shows it, broadest first.
+- **`use`** shows it, `use project` (or workspace, environment,
+  organization) picks a new one, `use clear` drops it all.
+- **Only in the prompt:** it starts empty with each prompt and ends with it.
+  A one-shot `vf …` and agent mode never see it, so a script cannot pick up
+  a project from an earlier line.
+- **After a create**, anywhere pretty output reaches a person: a `✓ Created`
+  line, the result, then `Next:` steps. In the prompt the steps leave out
+  the IDs the context fills in; elsewhere they carry them, so they paste and
+  run. JSON, `--jq`, agent mode and a pipe get the result alone.
+
 ## Pickers
 
 When a command needs an ID it was not given, at a terminal, the form lists

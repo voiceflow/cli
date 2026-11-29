@@ -471,3 +471,24 @@ func TestAKeyRunsItsWordOnAnEmptyLine(t *testing.T) {
 		t.Errorf("with text on the line the key does nothing: done=%v %q", m.done, m.input.Value())
 	}
 }
+
+// The context sits in the box's top border, as the banner's title does in
+// its own, and the border keeps its width.
+func TestTheContextIsSetIntoTheTopBorder(t *testing.T) {
+	m := testModel()
+	m.context = "workspace Acme › project Help bot"
+	top := strings.SplitN(m.View(), "\n", 2)[0]
+	if !strings.HasPrefix(top, "╭─ workspace Acme › project Help bot ─") || !strings.HasSuffix(top, "╮") {
+		t.Errorf("top border: %q", top)
+	}
+	if w := lipgloss.Width(top); w != m.boxWidth() {
+		t.Errorf("border width %d, box %d", w, m.boxWidth())
+	}
+	m.context = strings.Repeat("project x ", 20)
+	if top := strings.SplitN(m.View(), "\n", 2)[0]; lipgloss.Width(top) != m.boxWidth() || !strings.Contains(top, "…") {
+		t.Errorf("a long context is cut to fit: %q", top)
+	}
+	if top := strings.SplitN(testModel().View(), "\n", 2)[0]; strings.Contains(top, "─ ") {
+		t.Errorf("no context, a plain border: %q", top)
+	}
+}

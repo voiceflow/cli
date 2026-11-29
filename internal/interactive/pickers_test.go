@@ -15,6 +15,8 @@ import (
 
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -45,9 +47,9 @@ func (f *fakePicker) register(flag, noun string, needs ...string) *fakePicker {
 	return f
 }
 
-// session is a picking for a command named name with the given string flags,
+// pickSession is a picking for a command named name with the given string flags,
 // whose lists pick choose(title) and whose inputs type typed.
-type session struct {
+type pickSession struct {
 	*picking
 	out    *bytes.Buffer
 	shown  []string // titles of the lists shown, in order
@@ -56,12 +58,12 @@ type session struct {
 	typing string
 }
 
-func newSession(name string, flags ...string) *session {
+func newSession(name string, flags ...string) *pickSession {
 	cmd := &cobra.Command{Use: name}
 	for _, f := range flags {
 		cmd.Flags().String(f, "", "")
 	}
-	s := &session{out: &bytes.Buffer{}, picks: map[string]string{}}
+	s := &pickSession{out: &bytes.Buffer{}, picks: map[string]string{}}
 	s.picking = &picking{cmd: cmd, u: ui.New(io.Discard, ui.Options{Decorate: true}), out: s.out,
 		bound: map[string]bool{}, picked: map[string]string{},
 		choose: func(title, _ string, options []huh.Option[string], value *string) error {
@@ -95,7 +97,7 @@ func names(fs []fieldInfo) []string {
 	return out
 }
 
-func flag(s *session, name string) string { return s.cmd.Flags().Lookup(name).Value.String() }
+func flag(s *pickSession, name string) string { return s.cmd.Flags().Lookup(name).Value.String() }
 
 // environment publish needs an environment and a project. The project needs a
 // workspace, which publish has no flag for: it is picked on the way, and
@@ -236,5 +238,93 @@ func TestOptionsLineUpAndEndWithTypingAnID(t *testing.T) {
 	}
 	if opts[0].Key != "Support bot  6a67" || opts[1].Key != "Sales        6a68" {
 		t.Errorf("details should line up: %q / %q", opts[0].Key, opts[1].Key)
+	}
+}
+
+// In the home prompt what you pick becomes current, and the next command
+// uses it without asking, and says so.
+func TestThePromptsCurrentOneIsUsedAndPicksBecomeCurrent(t *testing.T) {
+	isolatePicks(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	(&fakePicker{choices: []Choice{{Value: "w1", Name: "Acme"}, {Value: "w2", Name: "Support"}}}).register("workspace-id", "workspace")
+	projects := (&fakePicker{choices: []Choice{{Value: "p1", Name: "Bot A"}, {Value: "p2", Name: "Bot B"}}}).register("project-id", "project", "workspace-id")
+
+	s := newSession("get", "project-id")
+	s.picks["Workspace"], s.picks["Project"] = "w2", "p2"
+	if _, err := s.fill(fields("project-id")); err != nil {
+		t.Fatal(err)
+	}
+	if got := session.Label(); got != "workspace Support › project Bot B" {
+		t.Errorf("picks should become current, got %q", got)
+	}
+
+	next := newSession("get", "project-id")
+	if _, err := next.fill(fields("project-id")); err != nil {
+		t.Fatal(err)
+	}
+	if len(next.shown) != 0 || flag(next, "project-id") != "p2" || len(projects.calls) != 1 {
+		t.Errorf("the current project should be used without a list: shown %q, flag %q", next.shown, flag(next, "project-id"))
+	}
+	if !strings.Contains(next.out.String(), "Using project Bot B (p2), the current one") {
+		t.Errorf("and said so, got %q", next.out.String())
+	}
+
+	// A command that needs only the workspace takes the current one too.
+	envs := newSession("list", "workspace-id")
+	if _, err := envs.fill(fields("workspace-id")); err != nil {
+		t.Fatal(err)
+	}
+	if flag(envs, "workspace-id") != "w2" || len(envs.shown) != 0 {
+		t.Errorf("current workspace: flag %q, shown %q", flag(envs, "workspace-id"), envs.shown)
+	}
+}
+
+// Deleting asks even with a current one: the list shows, the current one
+// first, so Enter takes it but it is never taken unseen.
+func TestDeletingAsksWithTheCurrentOneFirst(t *testing.T) {
+	isolatePicks(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	(&fakePicker{choices: []Choice{{Value: "p1", Name: "Bot A"}, {Value: "p2", Name: "Bot B"}}}).register("project-id", "project")
+	session.Set("project-id", "p2", "Bot B")
+
+	s := newSession("delete", "project-id")
+	var first string
+	s.choose = func(title, _ string, options []huh.Option[string], value *string) error {
+		s.shown = append(s.shown, title)
+		first = *value
+		return nil
+	}
+	if _, err := s.fill(fields("project-id")); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(s.shown, []string{"Project"}) || first != "p2" || flag(s, "project-id") != "p2" {
+		t.Errorf("delete should ask, starting on the current one: shown %q, first %q, flag %q", s.shown, first, flag(s, "project-id"))
+	}
+}
+
+// `use project` picks a project to make current, even when one is.
+func TestPickCurrentPicksAgain(t *testing.T) {
+	isolatePicks(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	(&fakePicker{choices: []Choice{{Value: "p1", Name: "Bot A"}, {Value: "p2", Name: "Bot B"}}}).register("project-id", "project")
+	session.Set("project-id", "p1", "Bot A")
+	saved := chooseInForm
+	t.Cleanup(func() { chooseInForm = saved })
+	chooseInForm = func(_, desc string, _ []huh.Option[string], value *string) error {
+		if !strings.HasPrefix(desc, "to make it current") {
+			t.Errorf("desc %q", desc)
+		}
+		*value = "p2"
+		return nil
+	}
+	it, err := PickCurrent(&cobra.Command{Use: "vf"}, "project-id")
+	if err != nil || it != (session.Item{Value: "p2", Name: "Bot B"}) {
+		t.Errorf("got %+v, %v", it, err)
+	}
+	if _, err := PickCurrent(&cobra.Command{Use: "vf"}, "nosuch-id"); err == nil {
+		t.Error("a flag with no list is an error")
 	}
 }

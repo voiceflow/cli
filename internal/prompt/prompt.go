@@ -28,6 +28,9 @@ type Options struct {
 	// Keys enter a word of their own when pressed on an empty line, as if
 	// it were typed and run: {"ctrl+o": "more"}.
 	Keys map[string]string
+	// Context is set into the box's top border: what the next command uses
+	// when it needs one and none is given (internal/session).
+	Context string
 }
 
 // maxRows is how many suggestions the menu shows at once; it scrolls with
@@ -56,6 +59,7 @@ type model struct {
 	width    int
 	complete Completer
 	keys     map[string]string
+	context  string // set into the top border
 
 	history []string
 	histAt  int    // len(history) while editing a new line
@@ -86,7 +90,7 @@ func newModel(o Options) *model {
 	}
 	in.Cursor.SetMode(cursor.CursorStatic)
 	in.Focus()
-	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, history: o.History, histAt: len(o.History)}
+	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, context: o.Context, history: o.History, histAt: len(o.History)}
 	m.resize()
 	return m
 }
@@ -435,7 +439,7 @@ func (m *model) View() string {
 		row += strings.Repeat(" ", pad)
 	}
 	lines := []string{
-		u.Subtle("╭" + strings.Repeat("─", w-2) + "╮"),
+		m.topBorder(w),
 		u.Subtle("│") + " " + ansi.Truncate(row, inner, "") + " " + u.Subtle("│"),
 		u.Subtle("╰" + strings.Repeat("─", w-2) + "╯"),
 	}
@@ -451,6 +455,18 @@ func (m *model) View() string {
 		lines = append(lines, "  "+u.Muted(m.footer()))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// topBorder is the box's top edge, with the context set into it the way the
+// banner sets its title: ╭─ workspace Acme › project Help bot ───╮.
+func (m *model) topBorder(w int) string {
+	u := m.ui
+	label := ansi.Truncate(m.context, max(w-6, 0), "…")
+	if label == "" {
+		return u.Subtle("╭" + strings.Repeat("─", w-2) + "╮")
+	}
+	dashes := w - 5 - lipgloss.Width(label)
+	return u.Subtle("╭─ ") + label + u.Subtle(" "+strings.Repeat("─", max(dashes, 0))+"╮")
 }
 
 // footer is the one muted line under the box when no menu is open: how to
