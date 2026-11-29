@@ -78,3 +78,12 @@ func TestUntil(t *testing.T) {
 		}
 	}
 }
+
+// SpinAfter stopped before its delay has drawn nothing, so it erases nothing.
+func TestSpinAfterStoppedEarlyDrawsNothing(t *testing.T) {
+	var out bytes.Buffer
+	New(&out, Options{Decorate: true}).SpinAfter(&out, time.Second, "Listing…", "").Stop()
+	if out.Len() != 0 {
+		t.Errorf("got %q", out.String())
+	}
+}
