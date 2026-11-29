@@ -18,6 +18,7 @@ type Suggestion struct {
 	Label    string // shown, and inserted in place of the line from From on
 	Detail   string // what it does, shown muted
 	Required bool   // a flag the command cannot run without
+	Group    bool   // a command with commands under it, which does nothing bare
 	From     int    // byte offset in the line where Label is inserted
 }
 
@@ -114,7 +115,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	p := partial.text
 	var prefix, contains []Suggestion
 	for _, child := range visibleChildren(cmd) {
-		s := Suggestion{Label: child.Name(), Detail: child.Short, From: partial.start}
+		s := Suggestion{Label: child.Name(), Detail: child.Short, Group: hasSubcommands(child), From: partial.start}
 		switch {
 		case strings.HasPrefix(child.Name(), p) || hasAliasPrefix(child, p):
 			prefix = append(prefix, s)
@@ -149,7 +150,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 			}
 			for _, word := range strings.Fields(path)[1:] {
 				if strings.HasPrefix(word, p) {
-					deep = append(deep, Suggestion{Label: path, Detail: c.Short, From: cmdStart})
+					deep = append(deep, Suggestion{Label: path, Detail: c.Short, Group: hasSubcommands(c), From: cmdStart})
 					return
 				}
 			}
