@@ -4,6 +4,7 @@
 package client
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"time"
@@ -49,6 +50,15 @@ func StartSpinner(cmd *cobra.Command, msg string) (stop func()) {
 	return output.UI(cmd, w).SpinAfter(w, spinnerDelay, msg, "ctrl-c to cancel").Stop
 }
 
+type spinnerMessageKey struct{}
+
+// WithSpinnerMessage makes the spinner say msg for requests made with ctx,
+// in place of what the command does: while a picker loads workspaces, vf is
+// not yet publishing anything.
+func WithSpinnerMessage(ctx context.Context, msg string) context.Context {
+	return context.WithValue(ctx, spinnerMessageKey{}, msg)
+}
+
 // spinnerMessage is what the command does, as its help says it ("List
 // projects"), so the line reads like Claude Code's "Reading file…".
 func spinnerMessage(cmd *cobra.Command) string {
@@ -69,7 +79,11 @@ type spinnerClient struct {
 // Do runs the request under a spinner. The spinner stops when the response
 // headers arrive, so a streamed body is never drawn over.
 func (c *spinnerClient) Do(req *http.Request) (*http.Response, error) {
-	s := c.u.SpinAfter(c.w, c.delay, c.msg, "ctrl-c to cancel")
+	msg := c.msg
+	if m, ok := req.Context().Value(spinnerMessageKey{}).(string); ok {
+		msg = m
+	}
+	s := c.u.SpinAfter(c.w, c.delay, msg, "ctrl-c to cancel")
 	defer s.Stop()
 	return c.inner.Do(req)
 }
