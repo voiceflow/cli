@@ -102,6 +102,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	keychainStored := false
+	tokenEntered := false // for the styled report (auth_present.go)
 
 	noInteractive, _ := cmd.Flags().GetBool("no-interactive")
 
@@ -133,6 +134,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 				keychainStored = true
 			}
 			changed = true
+			tokenEntered = v != ""
 		}
 
 		if !changed {
@@ -164,6 +166,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 		}
 
 		if authToken != "" {
+			tokenEntered = true
 			if config.StoreSecret("token", authToken, &cfg.Security.Token) == nil {
 				keychainStored = true
 			}
@@ -176,6 +179,10 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	out := cmd.OutOrStderr()
+	if u := output.UI(cmd, out); u.Decorated() {
+		writeTokenSaved(u, out, tokenEntered, keychainStored)
+		return nil
+	}
 	if keychainStored {
 		fmt.Fprintln(out, "Secret credentials stored in OS keychain")
 	}
@@ -190,7 +197,10 @@ func runAuthLogoutCmd(cmd *cobra.Command, args []string) error {
 		cfg = &config.Config{}
 	}
 
+	// Noted before clearing, for the styled report (auth_present.go).
+	hadToken := cfg.Security.Token != ""
 	if config.KeyringAvailable() {
+		hadToken = hadToken || config.GetKeyringValue("token") != ""
 		_ = config.DeleteKeyringValue("token")
 	}
 	cfg.Security.Token = ""
@@ -206,6 +216,10 @@ func runAuthLogoutCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	out := cmd.OutOrStdout()
+	if u := output.UI(cmd, out); u.Decorated() {
+		writeLogout(u, out, hadSession, hadToken)
+		return nil
+	}
 	if hadSession {
 		fmt.Fprintln(out, "Signed out of the OAuth session.")
 	}

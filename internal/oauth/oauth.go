@@ -187,6 +187,20 @@ type LoginOptions struct {
 	// observeAuthURL, when set, sees the authorization URL without replacing
 	// the prose on Out, unlike OnAuthURL.
 	observeAuthURL func(authURL string)
+
+	// present, when set, replaces the prose that announces the authorization
+	// URL and the wait, for a caller that draws its own: the styled terminal
+	// output in present.go. Unlike OnAuthURL it learns whether the browser
+	// opened. OnAuthURL wins when both are set.
+	present func(authPrompt)
+}
+
+// authPrompt is what Login knows when it hands the user the authorization URL.
+type authPrompt struct {
+	URL        string
+	Signup     bool // prompt=create was sent, so the browser shows signup
+	NoBrowser  bool
+	BrowserErr error // why the browser did not open, when it was asked to
 }
 
 // ErrStoreSession reports that authorization completed but the resulting
@@ -270,9 +284,12 @@ func Login(ctx context.Context, getenv func(string) string, opts LoginOptions) (
 		browserErr = browserOpener(authURL)
 	}
 
-	if opts.OnAuthURL != nil {
+	switch {
+	case opts.OnAuthURL != nil:
 		opts.OnAuthURL(authURL)
-	} else {
+	case opts.present != nil:
+		opts.present(authPrompt{URL: authURL, Signup: prompt == PromptCreate, NoBrowser: opts.NoBrowser, BrowserErr: browserErr})
+	default:
 		action, wait := "sign in", "Waiting for the browser to complete sign-in..."
 		if prompt == PromptCreate {
 			action, wait = "create your account", "Waiting for the browser to complete signup..."
@@ -574,6 +591,7 @@ type Status struct {
 	Storage  string
 	Expiry   time.Time
 	Expired  bool
+	Renews   bool // a refresh token is stored, so the session renews itself
 }
 
 // CurrentStatus reports the stored session without refreshing it.
@@ -590,5 +608,6 @@ func CurrentStatus() Status {
 		Storage:  session.storageLocation(),
 		Expiry:   session.Expiry,
 		Expired:  session.expired(time.Now()),
+		Renews:   session.RefreshToken != "",
 	}
 }
