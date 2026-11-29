@@ -456,3 +456,18 @@ func TestTabTakesAnAbbreviation(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestAKeyRunsItsWordOnAnEmptyLine(t *testing.T) {
+	ctrlO := tea.KeyMsg{Type: tea.KeyCtrlO}
+	opts := Options{UI: ui.New(io.Discard, ui.Options{Decorate: true}), Width: 80, Keys: map[string]string{"ctrl+o": "more"}}
+	m := newModel(opts)
+	m.press(ctrlO)
+	if !m.done || m.exited || m.line != "more" {
+		t.Errorf("ctrl-o on an empty line should run \"more\": done=%v %q", m.done, m.line)
+	}
+	m = newModel(opts)
+	m.typed("pro").press(ctrlO)
+	if m.done || m.input.Value() != "pro" {
+		t.Errorf("with text on the line the key does nothing: done=%v %q", m.done, m.input.Value())
+	}
+}
