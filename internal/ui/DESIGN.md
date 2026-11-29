@@ -245,6 +245,44 @@ Build workflows: blocks, steps, branches and links
 workflow <command> --help shows a command's flags
 ```
 
+## Pickers
+
+When a command needs an ID it was not given, at a terminal, the form lists
+what you have instead of asking you to paste one
+(`internal/interactive/pickers.go`; `internal/cli/pickers.go` says what each
+flag lists).
+
+```
+✓ Using workspace Support (w1), the only one
+┃ Project
+┃ --project-id · / to filter · enter to pick
+┃ > Help bot   p1
+┃   Sales bot  p2
+┃   Type an ID…
+```
+
+- **Which IDs:** organization, workspace, project and environment, the ones
+  most commands need (`--project-id` alone is required by 252 of 273).
+- **In order:** what an ID depends on is picked first. A project needs its
+  workspace, picked on the way even when the command has no
+  `--workspace-id`; an environment needs its project.
+- **One choice** is taken, and a status line says so, unless the command
+  changes or removes what it picks (delete, publish, merge, update…):
+  deleting your only project still asks which.
+- **The default** is the last pick: first in the list, where Enter takes it
+  again, but never taken without asking. Kept in `~/.config/vf/picks.json`,
+  readable by its owner only.
+- **Organizations** come from your workspaces. The API has no organizations
+  endpoint and no organization names, so each is named by its workspaces
+  (`Acme, Support +2 more`), and one you have no workspace in is not listed.
+- **Type an ID…** ends every list, for an ID that is not in it. A list that
+  fails or comes back empty says so (`⚠ Couldn't list your workspaces: …`)
+  and asks for the ID, as the form did before.
+- **Only where the form runs:** at a terminal, outside agent mode, without
+  `--no-interactive`. Agents and scripts get the error naming the flag, as
+  before. While a list loads, the spinner says what it loads
+  (`✻ Loading projects…`).
+
 ## Aligning vfe
 
 `vfe` already shares the accent, the rounded banner with its title in the
