@@ -193,3 +193,24 @@ describe('agent-mode errors are printed exactly once', () => {
     });
   }
 });
+
+describe('human-mode errors print once', () => {
+  // The same single-print contract, for a person at a terminal. Human mode
+  // used to print the error, then print SDKDefaultError.Error() after it,
+  // which repeats the status and the whole body (or, for a connection error,
+  // the "Error: …" line word for word). See internal/output/reported.go.
+  const human = (args: string[]) => $vf([...args, '--agent-mode=false', '--token', 'vfp_x']);
+
+  it('prints an API error body once', async () => {
+    const result = await human(['project', 'get', '--project-id', 'missing', '--server-url', mockURL]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('API Error (HTTP 404)');
+    expect(result.stderr.split('Project not found').length - 1, result.stderr).toBe(1);
+  });
+
+  it('prints a connection error once', async () => {
+    const result = await human(['project', 'get', '--project-id', 'p', '--server-url', 'http://127.0.0.1:1', '--timeout', '5s']);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.split('error sending request').length - 1, result.stderr).toBe(1);
+  });
+});
