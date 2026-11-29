@@ -5,7 +5,6 @@ package components
 
 import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-	"github.com/voiceflow/cli/internal/sdk/types"
 )
 
 type StableEnvironmentSearchTextReadResponse struct {
@@ -17,8 +16,7 @@ type StableEnvironmentSearchTextReadResponse struct {
 	HasMore        bool             `json:"hasMore"`
 	NextOffset     *int64           `json:"nextOffset,omitzero"`
 	// Present when the search did not read everything: it stopped at its time limit, or a regular expression read only the first 1,000 characters of a longer line. The counts cover only what it read.
-	//lint:ignore U1000 accessed via reflection for JSON marshaling
-	incomplete *bool `const:"true" json:"incomplete,omitzero"`
+	Incomplete *bool `json:"incomplete,omitzero"`
 	// What this search never reads.
 	NotSearched []string `json:"notSearched"`
 }
@@ -70,7 +68,10 @@ func (s *StableEnvironmentSearchTextReadResponse) GetNextOffset() *int64 {
 }
 
 func (s *StableEnvironmentSearchTextReadResponse) GetIncomplete() *bool {
-	return types.Pointer(true)
+	if s == nil {
+		return nil
+	}
+	return s.Incomplete
 }
 
 func (s *StableEnvironmentSearchTextReadResponse) GetNotSearched() []string {

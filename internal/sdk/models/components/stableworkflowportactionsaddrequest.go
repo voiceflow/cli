@@ -6,7 +6,6 @@ package components
 import (
 	"github.com/voiceflow/cli/internal/sdk/optionalnullable"
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-	"github.com/voiceflow/cli/internal/sdk/types"
 )
 
 type StableWorkflowPortActionsAddRequest struct {
@@ -15,8 +14,7 @@ type StableWorkflowPortActionsAddRequest struct {
 	// Add them after this action. Leave out afterActionID and atStart to add them at the end, before an action that ends the path.
 	AfterActionID *string `json:"afterActionID,omitzero"`
 	// Add them before every other action on this exit.
-	//lint:ignore U1000 accessed via reflection for JSON marshaling
-	atStart *bool `const:"true" json:"atStart,omitzero"`
+	AtStart *bool `json:"atStart,omitzero"`
 	// The IDs in this exit's actions from your last read, in order. Send [] when it has none.
 	ExpectedActions []string `json:"expectedActions"`
 	// The block the path goes to after the actions. Leave it out to keep the current one. Send null to clear it.
@@ -49,7 +47,10 @@ func (s *StableWorkflowPortActionsAddRequest) GetAfterActionID() *string {
 }
 
 func (s *StableWorkflowPortActionsAddRequest) GetAtStart() *bool {
-	return types.Pointer(true)
+	if s == nil {
+		return nil
+	}
+	return s.AtStart
 }
 
 func (s *StableWorkflowPortActionsAddRequest) GetExpectedActions() []string {

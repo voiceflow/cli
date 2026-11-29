@@ -5,15 +5,13 @@ package components
 
 import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-	"github.com/voiceflow/cli/internal/sdk/types"
 )
 
 type StableWorkflowStepInsertRequest struct {
 	// Insert right after this step of the block. Send this or atStart.
 	AfterStepID *string `json:"afterStepID,omitzero"`
 	// Insert as the first step of the block. Send this or afterStepID.
-	//lint:ignore U1000 accessed via reflection for JSON marshaling
-	atStart *bool                   `const:"true" json:"atStart,omitzero"`
+	AtStart *bool                   `json:"atStart,omitzero"`
 	Step    StableWorkflowStepInput `json:"step"`
 	// The block's step IDs exactly as your last read returned them. If the block changed, nothing is written.
 	ExpectedSteps []string `json:"expectedSteps"`
@@ -40,7 +38,10 @@ func (s *StableWorkflowStepInsertRequest) GetAfterStepID() *string {
 }
 
 func (s *StableWorkflowStepInsertRequest) GetAtStart() *bool {
-	return types.Pointer(true)
+	if s == nil {
+		return nil
+	}
+	return s.AtStart
 }
 
 func (s *StableWorkflowStepInsertRequest) GetStep() StableWorkflowStepInput {
