@@ -149,7 +149,8 @@ reads a line, runs it as a vf command with its output inline, and comes back,
 like Claude Code's and vfe's prompts. The placeholder suggests the likely
 next command: `auth login` signed out, then by what is current (below):
 `agent read-instructions` with a project, `project list` with a workspace,
-`workspace list` with nothing.
+and `project create` signed in with nothing current: making a project is
+the default first step.
 
 ```
 ╭──────────────────────────────────────────────────────────────────────────────╮
@@ -264,7 +265,7 @@ Next:
 Help bot is now your current project: later commands use it. use changes it.
 
 ╭─ workspace Acme › project Help bot ─────────────────────────────╮
-│ ❯ Try "workspace list"                                          │
+│ ❯ Try "agent read-instructions"                                 │
 ╰─────────────────────────────────────────────────────────────────╯
 ```
 

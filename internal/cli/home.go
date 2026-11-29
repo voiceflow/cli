@@ -171,7 +171,8 @@ func runLine(u *ui.UI, args []string) {
 // placeholderFor is the faint suggestion in an empty prompt: the likely
 // next command for what is current, narrowest first, so after creating a
 // project it suggests working in it rather than listing workspaces again.
-// Each runs with nothing more typed: the context fills its IDs.
+// Signed in with nothing current, the default is making a project. Each
+// runs with nothing more typed: the context, or a picker, fills its IDs.
 func placeholderFor(state signIn) string {
 	if !state.signed {
 		return `Try "auth login"`
@@ -184,7 +185,7 @@ func placeholderFor(state signIn) string {
 			return `Try "` + s.try + `"`
 		}
 	}
-	return `Try "workspace list"`
+	return `Try "project create"`
 }
 
 // useLevels are the words `use` takes, for the levels it can pick.

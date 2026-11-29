@@ -216,8 +216,8 @@ func TestThePlaceholderFollowsTheContext(t *testing.T) {
 	if got := placeholderFor(signIn{}); got != `Try "auth login"` {
 		t.Errorf("signed out: %q", got)
 	}
-	if got := placeholderFor(signed); got != `Try "workspace list"` {
-		t.Errorf("nothing current: %q", got)
+	if got := placeholderFor(signed); got != `Try "project create"` {
+		t.Errorf("signed in with nothing current, make a project: %q", got)
 	}
 	session.Set("workspace-id", "w1", "Acme")
 	if got := placeholderFor(signed); got != `Try "project list"` {
