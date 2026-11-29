@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/oauth"
+	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -38,6 +39,12 @@ func runWhoamiCmd(cmd *cobra.Command, args []string) error {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
 	}
 	out := cmd.OutOrStdout()
+	// At a terminal: the styled view in auth_present.go. Elsewhere the plain
+	// text below, unchanged, which scripts and tests read.
+	if u := output.UI(cmd, out); u.Decorated() {
+		writeWhoami(cmd, u, out)
+		return nil
+	}
 	fmt.Fprintln(out, "Configuration")
 	fmt.Fprintln(out, "=============")
 	fmt.Fprintln(out)
