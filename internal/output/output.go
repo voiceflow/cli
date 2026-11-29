@@ -97,6 +97,9 @@ func WantsRawJSON(cmd *cobra.Command) bool {
 // Parses --header flags into operations.WithSetHeaders options.
 // Server resolution and skip-deserialization are handled per-operation.
 func PrepareCallOpts(cmd *cobra.Command) ([]operations.Option, error) {
+	if err := ValidateOutputFlags(cmd); err != nil { // validate.go: before the request, not after
+		return nil, err
+	}
 	var opts []operations.Option
 	if hdrs, _ := flagutil.GetStringArrayFlag(cmd, "header"); len(hdrs) > 0 {
 		headerMap := make(map[string]string, len(hdrs))
