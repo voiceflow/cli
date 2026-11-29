@@ -84,6 +84,25 @@ var DescribeCredential = func(cmd *cobra.Command) Credential {
 	return Credential{}
 }
 
+// Access is what vf could find out about your access to the organization
+// or workspace a command targeted, from the workspaces you can see. The API
+// has no endpoint for organizations or roles, so this is as far as vf can
+// tell.
+type Access struct {
+	Kind  string // "organization" or "workspace"
+	ID    string
+	Name  string // the workspace's name, or an organization's workspaces: "Acme, Support"
+	Yours bool   // you're in the workspace, or in at least one of the organization's workspaces
+	Count int    // for an organization: how many of its workspaces you're in
+}
+
+// CheckAccess looks up Access for the organization or workspace cmd names,
+// so a 401 or 403 can say which one was refused and whether you're in it.
+// The cli package replaces it with one that lists your workspaces, which
+// this package cannot do; ok is false when cmd names neither, or the lookup
+// fails.
+var CheckAccess = func(cmd *cobra.Command) (a Access, ok bool) { return Access{}, false }
+
 const (
 	docsCommandBase = "https://www.voiceflow.com/docs/cli/commands"
 	AuthDocsURL     = "https://www.voiceflow.com/docs/api-reference/authentication"
@@ -107,11 +126,17 @@ func ExplainError(cmd *cobra.Command, err error) Explanation {
 }
 
 func explain(cmd *cobra.Command, err error, status int, body string) Explanation {
+	return explainWith(cmd, err, status, body, CheckAccess)
+}
+
+// explainWith explains err, calling checkAccess, which may send a request,
+// only for a refusal it could explain.
+func explainWith(cmd *cobra.Command, err error, status int, body string, checkAccess func(*cobra.Command) (Access, bool)) Explanation {
 	if x, ok := explainNoCredential(cmd, err); ok {
 		return x
 	}
 	if status != 0 {
-		return explainAPI(cmd, err, status, body, extractErrorResponseHeaders(err))
+		return explainAPI(cmd, err, status, body, extractErrorResponseHeaders(err), checkAccess)
 	}
 	if x, ok := explainTransport(cmd, err); ok {
 		return x
@@ -122,7 +147,10 @@ func explain(cmd *cobra.Command, err error, status int, body string) Explanation
 // ShortReason is one line saying why a request failed, for a status line
 // that reports the failure in passing: "Couldn't list your workspaces: …".
 func ShortReason(cmd *cobra.Command, err error) string {
-	x := ExplainError(cmd, err)
+	// No access lookup: a line in passing does not show it, and it would
+	// send a request while reporting that one failed.
+	noLookup := func(*cobra.Command) (Access, bool) { return Access{}, false }
+	x := explainWith(cmd, err, extractErrorStatusCode(err), extractErrorBody(err), noLookup)
 	if x.Type == "error" { // nothing more to say than the error itself
 		return firstLine(err.Error())
 	}
@@ -136,7 +164,7 @@ func ShortReason(cmd *cobra.Command, err error) string {
 	return reason
 }
 
-func explainAPI(cmd *cobra.Command, err error, status int, body string, headers http.Header) Explanation {
+func explainAPI(cmd *cobra.Command, err error, status int, body string, headers http.Header, checkAccess func(*cobra.Command) (Access, bool)) Explanation {
 	fields := parseObject(body)
 	x := Explanation{
 		Type:    classifyErrorType(status),
@@ -168,7 +196,7 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 			"`"+cmd.CommandPath()+" --help` lists the flags and the values they take")
 
 	case status == 401:
-		x.Why, x.Next = unauthorized(cred)
+		x.Why, x.Next = unauthorized(cmd, cred, checkAccess)
 
 	case status == 402:
 		x.Type = "payment_required"
@@ -183,11 +211,13 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 
 	case status == 403:
 		x.Why = []string{"You're signed in, but your account isn't allowed to do this. The resource may belong to a workspace or organization you can't act on, or your role there may not include this action."}
+		x.Next = []string{"`vf workspace list` shows the workspaces you can reach", "Ask an admin of that workspace or organization for access"}
+		if a, ok := checkAccess(cmd); ok {
+			x.Why = []string{"You're signed in, but your account isn't allowed to do this.", accessWhy(a)}
+			x.Next = accessNext(a)
+		}
 		if cred.Kind == CredentialKey {
 			x.Why = append(x.Why, "Personal keys can also be limited to some workspaces, projects and actions; the one from "+cred.Source+" may not cover this.")
-		}
-		x.Next = []string{"`vf workspace list` shows the workspaces you can reach", "Ask an admin of that workspace or organization for access"}
-		if cred.Kind == CredentialKey {
 			x.Next = append(x.Next, "Check the key's access in Voiceflow under Settings → Personal keys")
 		}
 
@@ -233,21 +263,25 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 	return x
 }
 
-// unauthorized explains a 401 in terms of the credential that was sent.
-func unauthorized(cred Credential) (why, next []string) {
+// unauthorized explains a 401 in terms of the credential that was sent and,
+// for a session that is current, the organization or workspace refused.
+func unauthorized(cmd *cobra.Command, cred Credential, checkAccess func(*cobra.Command) (Access, bool)) (why, next []string) {
 	switch cred.Kind {
 	case CredentialSession:
 		if !cred.Expiry.IsZero() && time.Now().After(cred.Expiry) && !cred.Renews {
 			return []string{"Your browser session has ended."}, []string{"Sign in again: `vf auth login`"}
 		}
-		return []string{
-			"You're signed in, and your session is current, so this isn't an expired login.",
-			"Most likely your account isn't allowed to do this in the workspace or organization it targets: some actions, such as creating a workspace, need an admin role there.",
-		}, []string{
-			"Check your role there, or try the same thing in the Voiceflow app",
-			"`vf auth whoami` shows who you're signed in as",
-			"If your access changed recently, sign in again: `vf auth logout`, then `vf auth login`",
+		why = []string{"You're signed in, and your session is current, so this isn't an expired login."}
+		next = []string{"Check your role there, or try the same thing in the Voiceflow app"}
+		if a, ok := checkAccess(cmd); ok {
+			why = append(why, accessWhy(a))
+			next = accessNext(a)
+		} else {
+			why = append(why, "Most likely your account isn't allowed to do this in the workspace or organization it targets: some actions, such as creating a workspace, need an admin role there.")
 		}
+		return why, append(next,
+			"`vf auth whoami` shows who you're signed in as",
+			"If your access changed recently, sign in again: `vf auth logout`, then `vf auth login`")
 	case CredentialKey:
 		why = []string{"Voiceflow didn't accept the token from " + cred.Source + ". Personal keys expire (after 30 days by default) and can be deleted; this one may have lapsed."}
 		if cred.EnvWins {
@@ -259,6 +293,41 @@ func unauthorized(cred Credential) (why, next []string) {
 		return why, next
 	}
 	return []string{"Voiceflow didn't accept the request's credentials."}, []string{"Sign in: `vf auth login`"}
+}
+
+// accessWhy says which organization or workspace was refused and what your
+// workspaces say about your access to it.
+func accessWhy(a Access) string {
+	switch {
+	case a.Kind == "organization" && a.Yours:
+		in := "one of its workspaces"
+		if a.Count > 1 {
+			in = strconv.Itoa(a.Count) + " of its workspaces"
+		}
+		return "It targeted organization " + a.ID + " (" + a.Name + "). You're in " + in + ", so you're a member, but your role in the organization most likely doesn't allow this: some actions, such as creating a workspace, need an organization owner or admin."
+	case a.Kind == "organization":
+		return "It targeted organization " + a.ID + ", and none of your workspaces are in it: you may not be a member, or the ID may be wrong."
+	case a.Yours:
+		return "It targeted workspace " + a.Name + " (" + a.ID + "). You're in it, so your role there most likely doesn't allow this."
+	default:
+		return "It targeted workspace " + a.ID + ", which isn't one of your workspaces: you may not have access to it, or the ID may be wrong."
+	}
+}
+
+// accessNext is who to ask, or what to check, for the refusal accessWhy
+// explains.
+func accessNext(a Access) []string {
+	if a.Yours {
+		who := "organization " + a.ID + " (" + a.Name + ")"
+		if a.Kind == "workspace" {
+			who = "workspace " + a.Name
+		}
+		return []string{"Ask an owner or admin of " + who + " for the role this needs, or try the same thing in the Voiceflow app"}
+	}
+	return []string{
+		"Check the ID: `vf workspace list` shows your workspaces and their organizations",
+		"If it's right, ask an admin of that " + a.Kind + " to add you",
+	}
 }
 
 // explainNoCredential recognizes the request the SDK refused to send because

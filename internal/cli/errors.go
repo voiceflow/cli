@@ -14,12 +14,14 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
@@ -37,6 +39,64 @@ func init() {
 	// output cannot see the browser session (internal/oauth imports output),
 	// and an explanation of a 401 depends on it.
 	output.DescribeCredential = describeCredential
+	// Nor can it list your workspaces, which says whether you're in the
+	// organization or workspace a refused request targeted.
+	output.CheckAccess = checkAccess
+}
+
+// checkAccess finds the organization or workspace cmd targeted among your
+// workspaces. It is the one lookup an error makes: a refusal the API gives
+// no reason for (a 401 while signed in, a 403) is otherwise a guess.
+func checkAccess(cmd *cobra.Command) (output.Access, bool) {
+	kind, id := accessTarget(cmd)
+	if id == "" {
+		return output.Access{}, false
+	}
+	ctx := context.Background()
+	if cmd.Context() != nil {
+		ctx = cmd.Context()
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	workspaces, err := listWorkspaces(ctx, cmd, "Checking your access…")
+	if err != nil {
+		return output.Access{}, false
+	}
+	a := output.Access{Kind: kind, ID: id}
+	var names []string
+	for _, w := range workspaces {
+		switch {
+		case kind == "workspace" && w.ID == id:
+			a.Name, a.Yours = w.Name, true
+		case kind == "organization" && w.OrganizationID == id:
+			names = append(names, w.Name)
+		}
+	}
+	if kind == "organization" {
+		a.Name, a.Count, a.Yours = workspaceNames(names), len(names), len(names) > 0
+	}
+	return a, true
+}
+
+// accessTarget is the workspace or organization cmd was given, by flag or
+// in --body; a workspace, the narrower of the two, wins.
+func accessTarget(cmd *cobra.Command) (kind, id string) {
+	var body map[string]interface{}
+	if f := cmd.Flags().Lookup("body"); f != nil && f.Value.String() != "" {
+		_ = json.Unmarshal([]byte(f.Value.String()), &body)
+	}
+	for _, t := range []struct{ kind, flag, field string }{
+		{"workspace", "workspace-id", "workspaceID"},
+		{"organization", "organization-id", "organizationID"},
+	} {
+		if f := cmd.Flags().Lookup(t.flag); f != nil && f.Changed && f.Value.String() != "" {
+			return t.kind, f.Value.String()
+		}
+		if v, ok := body[t.field].(string); ok && v != "" {
+			return t.kind, v
+		}
+	}
+	return "", ""
 }
 
 // describeCredential says what vf signs requests with, in the order

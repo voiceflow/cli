@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/interactive"
+	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
 )
@@ -36,11 +37,22 @@ func listWorkspaces(ctx context.Context, cmd *cobra.Command, msg string) ([]comp
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.Workspace.List(client.WithSpinnerMessage(ctx, msg))
+	res, err := s.Workspace.List(client.WithSpinnerMessage(ctx, msg), headers(cmd)...)
 	if err != nil || res.StableWorkspaceListResponse == nil {
 		return nil, err
 	}
 	return res.StableWorkspaceListResponse.Workspaces, nil
+}
+
+// headers sends the command's -H headers with a list call too, as its own
+// request will (output.PrepareCallOpts). A bad flag is reported by that
+// request, so here it only means no headers.
+func headers(cmd *cobra.Command) []operations.Option {
+	opts, err := output.PrepareCallOpts(cmd)
+	if err != nil {
+		return nil
+	}
+	return opts
 }
 
 func listWorkspaceChoices(ctx context.Context, cmd *cobra.Command, _ map[string]string) ([]interactive.Choice, error) {
@@ -102,7 +114,7 @@ func listProjects(ctx context.Context, cmd *cobra.Command, needs map[string]stri
 		return nil, err
 	}
 	res, err := s.Project.List(client.WithSpinnerMessage(ctx, "Loading projects…"),
-		operations.StableProjectControllerListRequest{WorkspaceID: needs["workspace-id"]})
+		operations.StableProjectControllerListRequest{WorkspaceID: needs["workspace-id"]}, headers(cmd)...)
 	if err != nil || res.StableProjectListResponse == nil {
 		return nil, err
 	}
@@ -119,7 +131,7 @@ func listEnvironments(ctx context.Context, cmd *cobra.Command, needs map[string]
 		return nil, err
 	}
 	res, err := s.Environment.List(client.WithSpinnerMessage(ctx, "Loading environments…"),
-		operations.StableEnvironmentControllerListRequest{ProjectID: needs["project-id"]})
+		operations.StableEnvironmentControllerListRequest{ProjectID: needs["project-id"]}, headers(cmd)...)
 	if err != nil || res.StableEnvironmentListResponse == nil {
 		return nil, err
 	}

@@ -191,6 +191,37 @@ func TestDescribeCredentialFollowsNewClientsOrder(t *testing.T) {
 	}
 }
 
+// checkAccess finds the target among your workspaces (fakeAPI in
+// pickers_test.go: o1 has Acme, Support, Sales and Ops; o2 has Lab).
+func TestCheckAccessFindsTheTargetAmongYourWorkspaces(t *testing.T) {
+	srv := fakeAPI(t)
+	isolate(t)
+	create := func(flags ...string) *cobra.Command {
+		root, err := NewRootCommand()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := find(t, root, "workspace", "create")
+		if err := cmd.ParseFlags(append([]string{"--server-url", srv.URL, "--token", "vfp_test"}, flags...)); err != nil {
+			t.Fatal(err)
+		}
+		return cmd
+	}
+	a, ok := checkAccess(create("--organization-id", "o1"))
+	if !ok || a != (output.Access{Kind: "organization", ID: "o1", Name: "Acme, Support +2 more", Yours: true, Count: 4}) {
+		t.Errorf("o1: %+v %v", a, ok)
+	}
+	if a, ok = checkAccess(create("--organization-id", "o9")); !ok || a.Yours || a.Count != 0 {
+		t.Errorf("an organization you have no workspace in: %+v %v", a, ok)
+	}
+	if a, ok = checkAccess(create("--body", `{"name":"x","workspaceID":"w3"}`)); !ok || a != (output.Access{Kind: "workspace", ID: "w3", Name: "Lab", Yours: true}) {
+		t.Errorf("a workspace named in --body: %+v %v", a, ok)
+	}
+	if _, ok = checkAccess(create("--name", "x")); ok {
+		t.Errorf("no target, no lookup")
+	}
+}
+
 func TestSimilarFlags(t *testing.T) {
 	root := testRoot(t)
 	create := find(t, root, "workspace", "create")

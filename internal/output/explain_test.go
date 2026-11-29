@@ -189,6 +189,67 @@ func TestUnauthorizedDependsOnTheCredential(t *testing.T) {
 	}
 }
 
+// withAccess makes CheckAccess report a for the test, and counts the calls.
+func withAccess(t *testing.T, a Access, ok bool) *int {
+	t.Helper()
+	saved, calls := CheckAccess, 0
+	CheckAccess = func(*cobra.Command) (Access, bool) { calls++; return a, ok }
+	t.Cleanup(func() { CheckAccess = saved })
+	return &calls
+}
+
+// A refusal the API gives no reason for names what it refused, and what
+// your workspaces say about your access to it.
+func TestARefusalNamesTheOrganizationOrWorkspace(t *testing.T) {
+	cmd := projectGet(t)
+	unauthorized := apiError(401, `{"statusCode":401,"message":"Unauthorized"}`, nil)
+	forbidden := apiError(403, `{"statusCode":403,"message":"Forbidden resource"}`, nil)
+	withCredential(t, Credential{Kind: CredentialSession, Expiry: time.Now().Add(time.Hour), Renews: true})
+
+	withAccess(t, Access{Kind: "organization", ID: "o1", Name: "Acme, Support", Yours: true, Count: 2}, true)
+	member := joined(ExplainError(cmd, unauthorized))
+	for _, want := range []string{"isn't an expired login", "It targeted organization o1 (Acme, Support)", "You're in 2 of its workspaces, so you're a member", "organization owner or admin", "Ask an owner or admin of organization o1", "`vf auth whoami`"} {
+		if !strings.Contains(member, want) {
+			t.Errorf("a member refused should hear %q:\n%s", want, member)
+		}
+	}
+	if strings.Contains(member, "Most likely your account") {
+		t.Errorf("the guess is replaced by what vf found:\n%s", member)
+	}
+
+	withAccess(t, Access{Kind: "organization", ID: "o9"}, true)
+	stranger := joined(ExplainError(cmd, unauthorized))
+	for _, want := range []string{"none of your workspaces are in it", "the ID may be wrong", "`vf workspace list` shows your workspaces and their organizations", "ask an admin of that organization to add you"} {
+		if !strings.Contains(stranger, want) {
+			t.Errorf("a non-member should hear %q:\n%s", want, stranger)
+		}
+	}
+
+	withAccess(t, Access{Kind: "workspace", ID: "w1", Name: "Acme", Yours: true}, true)
+	if got := joined(ExplainError(cmd, forbidden)); !strings.Contains(got, "It targeted workspace Acme (w1). You're in it") || !strings.Contains(got, "Ask an owner or admin of workspace Acme") {
+		t.Errorf("a 403 in your own workspace:\n%s", got)
+	}
+	withAccess(t, Access{Kind: "workspace", ID: "w9"}, true)
+	withCredential(t, Credential{Kind: CredentialKey, Source: "VF_TOKEN", EnvWins: true})
+	if got := joined(ExplainError(cmd, forbidden)); !strings.Contains(got, "workspace w9, which isn't one of your workspaces") || !strings.Contains(got, "Settings → Personal keys") {
+		t.Errorf("a 403 with a key keeps the key's step:\n%s", got)
+	}
+
+	// A refused key is a bad key, not a role: no lookup.
+	calls := withAccess(t, Access{Kind: "organization", ID: "o1", Yours: true}, true)
+	_ = ExplainError(cmd, unauthorized)
+	if *calls != 0 {
+		t.Errorf("a 401 with a key should not look up access")
+	}
+	// Nor does a line in passing, or an error that isn't a refusal.
+	withCredential(t, Credential{Kind: CredentialSession, Expiry: time.Now().Add(time.Hour), Renews: true})
+	_ = ShortReason(cmd, unauthorized)
+	_ = ExplainError(cmd, apiError(404, `{}`, nil))
+	if *calls != 0 {
+		t.Errorf("ShortReason and a 404 should not look up access, got %d calls", *calls)
+	}
+}
+
 func TestAServersOwnHintsWin(t *testing.T) {
 	withCredential(t, Credential{})
 	x := ExplainError(projectGet(t), apiError(404, `{"message":"Gone","hints":["Ask Kim"],"docs_url":"https://example.com/x"}`, nil))

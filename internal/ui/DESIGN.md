@@ -293,11 +293,13 @@ never both:
 ```
 ✗ Couldn't create workspace · HTTP 401 Unauthorized
   ⎿ You're signed in, and your session is current, so this isn't an expired login.
-    Most likely your account isn't allowed to do this in the workspace or
-    organization it targets: some actions, such as creating a workspace, need
-    an admin role there.
+    It targeted organization o1 (Acme, Support). You're in 2 of its workspaces,
+    so you're a member, but your role in the organization most likely doesn't
+    allow this: some actions, such as creating a workspace, need an
+    organization owner or admin.
   Next:
-    Check your role there, or try the same thing in the Voiceflow app
+    Ask an owner or admin of organization o1 (Acme, Support) for the role this
+    needs, or try the same thing in the Voiceflow app
     vf auth whoami shows who you're signed in as
     If your access changed recently, sign in again: vf auth logout, then vf auth login
   Docs: https://www.voiceflow.com/docs/cli/commands/workspace
@@ -319,6 +321,12 @@ never both:
   `--token`, a `VF_TOKEN` that outranks the session, and a browser session; a
   missing ID names the list command that shows it, and, off a terminal, says a
   terminal would have offered a picker.
+- **A refusal names what it refused.** The API gives no reason for a 401 to a
+  current session or a 403, and has no endpoint for organizations or roles,
+  so vf looks the target up in your workspaces, the one request an error
+  makes: the organization or workspace the command named, and whether you're
+  in it. A member is told to ask an owner or admin; a stranger to check the
+  ID. Lines in passing (a picker's warning) skip the lookup.
 - **Off a terminal** it is `Error: …` and `-`, with commands in 'quotes', so CI
   logs stay greppable and steps stay pasteable.
 - **In agent mode** the same content is one JSON object on stderr:
