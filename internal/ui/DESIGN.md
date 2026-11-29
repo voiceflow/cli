@@ -111,8 +111,8 @@ What bare `vf` prints at a terminal (`internal/cli/home.go`, drawn by
 ╭─ Voiceflow CLI v0.350.0 ─────────────────────────────────────────────────────╮
 │                                                                              │
 │              _           __ _                  Get started                   │
-│  /\   /\___ (_) ___ ___ / _| | _____      __   vf workspace list             │
-│  \ \ / / _ \| |/ __/ _ \ |_| |/ _ \ \ /\ / /     your workspaces             │
+│  /\   /\___ (_) ___ ___ / _| | _____      __   vf project create             │
+│  \ \ / / _ \| |/ __/ _ \ |_| |/ _ \ \ /\ / /     start a new project         │
 │   \ V / (_) | | (_|  __/  _| | (_) \ V  V /    vf explore                    │
 │    \_/ \___/|_|\___\___|_| |_|\___/ \_/\_/       browse every command        │
 │                                                vf docs search <topic>        │
@@ -130,7 +130,8 @@ What bare `vf` prints at a terminal (`internal/cli/home.go`, drawn by
 - **Left:** the creator-app wordmark in Accent (the same lines as vfe's
   banner and the browser console), then the sign-in line.
 - **Right:** a Bold heading per section; commands in Accent, what they do in
-  Muted. Signed out, "Get started" offers `vf auth login` and `vf auth signup`
+  Muted. Signed in, "Get started" leads with `vf project create`, the default
+  first step; signed out, it offers `vf auth login` and `vf auth signup`
   first.
 - **Sign-in** names the credential the next request would send, in the
   client's order: `--token`, `VF_TOKEN`, a browser session, then a token saved
@@ -148,9 +149,8 @@ bare `vf` opens a prompt (`internal/prompt`, run by `internal/cli/home.go`). It
 reads a line, runs it as a vf command with its output inline, and comes back,
 like Claude Code's and vfe's prompts. The placeholder suggests the likely
 next command: `auth login` signed out, then by what is current (below):
-`agent read-instructions` with a project, `project list` with a workspace,
-and `project create` signed in with nothing current: making a project is
-the default first step.
+`project create` signed in, the default first step, and
+`agent read-instructions` once a project is current.
 
 ```
 ╭──────────────────────────────────────────────────────────────────────────────╮

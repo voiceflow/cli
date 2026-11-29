@@ -169,21 +169,16 @@ func runLine(u *ui.UI, args []string) {
 }
 
 // placeholderFor is the faint suggestion in an empty prompt: the likely
-// next command for what is current, narrowest first, so after creating a
-// project it suggests working in it rather than listing workspaces again.
-// Signed in with nothing current, the default is making a project. Each
-// runs with nothing more typed: the context, or a picker, fills its IDs.
+// next command. Signed in, the default is making a project; with a current
+// project, it is working in it (the first of a new project's next steps).
+// Each runs with nothing more typed: the context, or a picker, fills its
+// IDs.
 func placeholderFor(state signIn) string {
-	if !state.signed {
+	switch _, project := session.Get("project-id"); {
+	case !state.signed:
 		return `Try "auth login"`
-	}
-	for _, s := range []struct{ flag, try string }{
-		{"project-id", "agent read-instructions"}, // the first of a new project's next steps
-		{"workspace-id", "project list"},
-	} {
-		if _, ok := session.Get(s.flag); ok {
-			return `Try "` + s.try + `"`
-		}
+	case project:
+		return `Try "agent read-instructions"`
 	}
 	return `Try "project create"`
 }
@@ -317,7 +312,7 @@ func signInState(cmd *cobra.Command) signIn {
 
 func homeBanner(s signIn) ui.Banner {
 	start := []ui.Tip{
-		{Command: "vf workspace list", Does: "your workspaces"},
+		{Command: "vf project create", Does: "start a new project"},
 		{Command: "vf explore", Does: "browse every command"},
 		{Command: "vf docs search <topic>", Does: "search the docs"},
 	}
