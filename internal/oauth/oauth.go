@@ -490,6 +490,15 @@ func authorizationURL(md Metadata, clientID, redirectURI, state, challenge strin
 	return md.AuthorizationEndpoint + separator + params.Encode()
 }
 
+// ErrSessionEnded is a stored session that can no longer be used: it expired
+// with no refresh token, or the server refused its refresh token. The session
+// has been cleared, and signing in again is the fix.
+var ErrSessionEnded = errors.New("your browser session has ended")
+
+// ErrRenewSession is an expired session whose refresh failed for another
+// reason, such as the network; the session is kept, so a retry may work.
+var ErrRenewSession = errors.New("couldn't renew your browser session")
+
 // AccessToken returns a valid access token for the stored session, refreshing
 // it when it is expired or about to expire. It returns ErrNoSession when the
 // user is not logged in.
@@ -518,7 +527,7 @@ func AccessToken(ctx context.Context) (string, error) {
 	}
 	if session.RefreshToken == "" {
 		_ = ClearSession()
-		return "", fmt.Errorf("OAuth session expired; run 'vf auth login'")
+		return "", fmt.Errorf("%w: it expired and could not renew; run 'vf auth login'", ErrSessionEnded)
 	}
 
 	tok, err := refreshTokens(ctx, httpClient, session.TokenEndpoint, session.ClientID, session.RefreshToken, session.Scope, session.Resource)
@@ -526,14 +535,14 @@ func AccessToken(ctx context.Context) (string, error) {
 		var tokErr *tokenError
 		if errors.As(err, &tokErr) && tokErr.isInvalidGrant() {
 			_ = ClearSession()
-			return "", fmt.Errorf("OAuth session is no longer valid; run 'vf auth login'")
+			return "", fmt.Errorf("%w: Voiceflow no longer accepts it; run 'vf auth login'", ErrSessionEnded)
 		}
 		// A transient failure should not break a command whose token is still
 		// inside its lifetime.
 		if !session.expired(now) {
 			return session.AccessToken, nil
 		}
-		return "", fmt.Errorf("refresh OAuth session: %w", err)
+		return "", fmt.Errorf("%w: %w", ErrRenewSession, err)
 	}
 
 	session.AccessToken = tok.AccessToken

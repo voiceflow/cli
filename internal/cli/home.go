@@ -146,14 +146,18 @@ func runLine(u *ui.UI, args []string) {
 	root.SetArgs(args)
 	ctx, stop := interruptible()
 	defer stop()
-	err = renderFlagValueError(root, root.ExecuteContext(ctx))
+	if cmd, err := unknownSubcommand(root, args); err != nil {
+		_ = renderError(cmd, err)
+		return
+	}
+	cmd, err := root.ExecuteContextC(ctx)
 	switch {
 	case err == nil:
 	case err.Error() == "": // already reported, as in main
 	case ctx.Err() != nil:
 		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
 	default:
-		fmt.Fprintln(os.Stderr, err.Error())
+		_ = renderError(cmd, err) // errors.go, as in main
 	}
 }
 

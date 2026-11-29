@@ -45,6 +45,10 @@ var pickers = map[string]Picker{}
 // RegisterPicker makes the form offer a list for flag.
 func RegisterPicker(flag string, p Picker) { pickers[flag] = p }
 
+// HasPicker reports whether the form can offer a list for flag, so an error
+// about a missing flag can say so.
+func HasPicker(flag string) bool { _, ok := pickers[flag]; return ok }
+
 // typeOwn is the last row of every list, for an ID that is not in it: an
 // organization with no workspace yet, a project shared by link.
 const typeOwn = "\x00type"

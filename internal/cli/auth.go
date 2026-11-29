@@ -117,7 +117,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 				[]string{
 					fmt.Sprintf("Run '%s auth login' without --manual/--no-interactive to get a browser sign-in URL to give the user", "vf"),
 					fmt.Sprintf("Pass the token directly: '%s auth login --token <token>'", "vf"),
-					fmt.Sprintf("Set credentials via environment variables (prefix: %s_)", "VF"),
+					"Or set VF_TOKEN to a personal key the user creates under Settings → Personal keys", // errors.go: concrete next steps
 					fmt.Sprintf("Run '%s auth whoami' to verify current authentication", "vf"),
 				},
 			)

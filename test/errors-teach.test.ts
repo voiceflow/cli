@@ -1,8 +1,8 @@
 // Hermetic tests for "errors that teach": the no-token preflight and
 // malformed-token warnings (internal/sdk/sdkinternal/hooks/teach.go), and the
 // explanation, hints and docs_url every failure carries
-// (internal/output/explain.go). Uses a local mock API — no live
-// credentials.
+// (internal/output/explain.go, internal/cli/errors.go). Uses a local mock
+// API — no live credentials.
 //
 // Requires the CLI binary at the repo root: go build -o vf ./cmd/vf
 
@@ -111,7 +111,10 @@ describe('required-flag preflight', () => {
     // Unroutable server: proves the request never leaves the machine.
     const result = await $vf(['project', 'get', '--token', 'vfp_x', '--server-url', 'http://127.0.0.1:1']);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('missing required flag: --project-id');
+    const envelope = parseEnvelope(result.stderr);
+    expect(envelope.error_type).toBe('missing_flag');
+    expect(envelope.error).toBe('vf project get needs --project-id');
+    expect(JSON.stringify(envelope.hints)).toContain("'vf project list' shows the values it takes");
     expect(result.stderr).not.toContain('statusCode'); // no server round-trip happened
   });
 
@@ -120,7 +123,7 @@ describe('required-flag preflight', () => {
       VF, ['project', 'get', '--token', 'vfp_x', '--server-url', 'http://127.0.0.1:1'],
     );
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('missing required flag: --project-id');
+    expect(result.stderr).toContain('needs --project-id');
     expect(result.stderr).not.toContain('statusCode');
   });
 
@@ -230,5 +233,19 @@ describe('human-mode errors print once', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("couldn't reach Voiceflow");
     expect(result.stderr.split('connection refused').length - 1, result.stderr).toBe(1);
+  });
+
+  it('fails on a word a command group does not know, instead of printing its help', async () => {
+    const result = await human(['workspace', 'lsit']);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('vf workspace has no command "lsit"');
+    expect(result.stderr).toContain("Did you mean 'vf workspace list'?");
+  });
+
+  it('refuses an unusable --jq before sending a write', async () => {
+    const result = await human(['project', 'create', '--body', '{"name":"x","workspaceID":"w","type":"webchat"}', '--server-url', mockURL, '--jq', '.[']);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('invalid --jq expression');
+    expect(result.stderr).toContain("The request wasn't sent.");
   });
 });

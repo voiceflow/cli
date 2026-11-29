@@ -45,9 +45,9 @@ func runConfigureCmd(cmd *cobra.Command, args []string) error {
 			"configure_blocked",
 			"the 'configure' command is interactive and cannot be used in agent mode",
 			[]string{
-				fmt.Sprintf("Set credentials via environment variables (prefix: %s_)", "VF"),
-				"Pass credentials directly as CLI flags for each command",
-				fmt.Sprintf("Run '%s whoami' to verify current authentication", "vf"),
+				"Sign in with 'vf auth login': in agent mode it prints a URL to give the user, then waits for them", // errors.go: concrete next steps
+				"Or set VF_TOKEN to a personal key the user creates under Settings → Personal keys; every command also accepts --token",
+				"'vf auth whoami' shows what is configured, without a network call",
 			},
 		)
 	}
