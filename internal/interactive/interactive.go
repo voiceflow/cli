@@ -216,6 +216,13 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 	// Print the command header once before any forms
 	printCommandHeader(cmd, len(required), len(optional))
 
+	// pickers.go: an ID vf can look up (organization, workspace, project,
+	// environment) is picked from a list; the form asks for the rest.
+	required, err := pickRequired(cmd, required)
+	if err != nil {
+		return err
+	}
+
 	theme := formTheme()
 	width := formWidth()
 
