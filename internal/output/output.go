@@ -275,6 +275,9 @@ func Result(cmd *cobra.Command, res interface{}) error {
 		}
 		fmt.Fprint(out, toonStr)
 	default: // "pretty" or unset
+		if writeDocument(cmd, out, content) { // document.go: a prompt's page, as a document
+			return nil
+		}
 		if err := prettyPrint(out, content, colorize); err != nil {
 			return err
 		}

@@ -141,6 +141,7 @@ const (
 	Warn                   // it worked, but look
 	Separator              // between inline items
 	Empty                  // a value that is not there
+	Bullet                 // a list item in a document
 )
 
 // Symbol returns the decorated form of g.
@@ -171,6 +172,8 @@ func (g Glyph) Symbol() string {
 		return "·"
 	case Empty:
 		return "—"
+	case Bullet:
+		return "•"
 	}
 	return ""
 }
@@ -180,7 +183,7 @@ func (g Glyph) ASCII() string {
 	switch g {
 	case Action, Working:
 		return "*"
-	case Result, Empty:
+	case Result, Empty, Bullet:
 		return "-"
 	case Pointer:
 		return ">"

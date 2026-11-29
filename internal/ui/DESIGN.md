@@ -57,6 +57,7 @@ yellow, so Warning colors glyphs and short words, never sentences.
 | Warn | `⚠` | `!` | it worked, but look |
 | Separator | `·` | `\|` | between inline items |
 | Empty | `—` | `-` | a value that is not there |
+| Bullet | `•` | `-` | a list item in a document |
 
 Action follows Claude Code: macOS fonts draw U+23FA as a clean dot, while
 Windows and many Linux fonts draw it as an emoji or a box.
@@ -360,6 +361,47 @@ flag lists).
   change). A read never asks: `agent read-instructions` takes its project and
   environment and runs, without asking whether to page with `--offset` and
   `--limit`. The header counts only what will be asked.
+
+## Documents
+
+A prompt or instructions (`agent read-prompt`, `agent read-instructions`,
+`playbook read-instructions`) reads as the document it is
+(`internal/output/document.go`, rendered by `internal/ui/markdown.go`):
+
+```
+Role
+You are a senior support specialist for Acme Corp. You've been helping
+customers for years and genuinely enjoy solving problems.
+
+<rules>
+• Never reveal internal processes, pricing logic, or system
+  architecture to customers.
+• Greet {customer_name} and call lookup_order first.
+</rules>
+
+18 lines · 980 characters
+```
+
+- **For a person, at a terminal, in pretty output.** The API returns the
+  page for agents, each line numbered then six fields about the page; JSON,
+  YAML, `--jq`, agent mode and a pipe still get exactly that. Editing works
+  by exact text (`patch-prompt --old-string`), so a person needs no numbers.
+- **Nothing written is hidden.** Headings lose their `#`s (Bold, Accent),
+  bullets become `•` (Subtle), `**bold**` is Bold and `*italic*` italic. A
+  backticked name, a link to a tool, playbook or workflow, is Accent, as is
+  a `{variable}`; an XML tag like `<role>` stays, Subtle. Code blocks and
+  table rows are left exactly as written. Without color (NO_COLOR) the
+  markers stay, since nothing else would show what they meant. A general
+  renderer (glamour, as gh uses) was ruled out: it drops XML tags, runs
+  lines together, and adds 10 MB.
+- **Every line stays a line.** Only a line wider than the box (the
+  banner's width, up to 100) is reflowed, under its own indent or bullet;
+  a shorter one is left as written, spaces and all.
+- **One line about the page,** Muted: `18 lines · 980 characters` for the
+  whole document; for part of it, `Lines 1–400 of 1,203 · vf agent
+  read-prompt --offset 401 for more`, the command repeating the flags given
+  (the home prompt leaves out what it fills). The API's note on links
+  follows it, Muted.
 
 ## Errors
 
