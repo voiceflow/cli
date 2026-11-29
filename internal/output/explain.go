@@ -144,6 +144,9 @@ func explainWith(cmd *cobra.Command, err error, status int, body string, checkAc
 	return Explanation{Type: "error", Title: action(cmd) + ": " + firstLine(err.Error())}
 }
 
+// StatusCode is the HTTP status of an API error, or 0 for any other error.
+func StatusCode(err error) int { return extractErrorStatusCode(err) }
+
 // ShortReason is one line saying why a request failed, for a status line
 // that reports the failure in passing: "Couldn't list your workspaces: …".
 func ShortReason(cmd *cobra.Command, err error) string {
@@ -159,7 +162,7 @@ func ShortReason(cmd *cobra.Command, err error) string {
 		reason = x.Title
 	}
 	if x.Message != "" {
-		reason += " — " + x.Message
+		reason += " — " + forPeople(x.Message)
 	}
 	return reason
 }
@@ -251,6 +254,11 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 	default:
 		x.Why = []string{"Voiceflow rejected the request."}
 		x.Next = []string{"Run it again with `--debug` to see the full request and response"}
+	}
+
+	// framework.go: a project of the other kind, which no flag fixes.
+	if why, next, docs, ok := explainProjectKind(cmd, status, x.Message); ok {
+		x.Why, x.Next, x.Docs = why, next, docs
 	}
 
 	// A server that says what to do knows better than these defaults.
@@ -462,7 +470,7 @@ func Render(cmd *cobra.Command, x Explanation) {
 
 	var under []string
 	if x.Message != "" {
-		under = append(under, x.Message)
+		under = append(under, forPeople(x.Message))
 	}
 	under = append(under, x.Why...)
 	under = append(under, x.Details...)

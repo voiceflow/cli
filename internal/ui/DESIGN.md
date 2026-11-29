@@ -348,9 +348,15 @@ flag lists).
 - **Organizations** come from your workspaces. The API has no organizations
   endpoint and no organization names, so each is named by its workspaces
   (`Acme, Support +2 more`), and one you have no workspace in is not listed.
-- **Type an ID…** ends every list, for an ID that is not in it. A list that
-  fails or comes back empty says so (`⚠ Couldn't list your workspaces: …`)
-  and asks for the ID, as the form did before.
+- **Type an ID…** ends every list, for an ID that is not in it (an alias,
+  for `--environment-alias`). A list that fails or comes back empty says so
+  (`⚠ Couldn't list your workspaces: …`) and asks for the ID, as the form did
+  before. One that answers 404 for what it lists from, as a project with no
+  environments does, stops the command instead: a typed ID would fail the
+  same way, and the error says why (Errors, below).
+- **What was picked or typed is said** once its form has gone from the
+  screen, `✓ Using project Help bot (p1)`, so the lines after it, an error
+  above all, say which one they mean.
 - **Only where the form runs:** at a terminal, outside agent mode, without
   `--no-interactive`. Agents and scripts get the error naming the flag, as
   before. While a list loads, the spinner says what it loads
@@ -432,7 +438,10 @@ never both:
 - **Under `⎿`**: the server's own message when it says more than the status
   (`Project not found`, never `Unauthorized`), then why, then the fields the
   server rejected, each with the flag that sets it (`name: Required (--name)`).
-  No raw JSON: `-o json` and `--debug` have the body.
+  No raw JSON: `-o json` and `--debug` have the body. A message the API wrote
+  for an AI agent is said to the person: "Tell the user that X" reads "X",
+  and an instruction only an agent can follow is left out; agent mode gets
+  the message as sent.
 - **Next** steps are ones a person can take now, most likely first. Commands
   are in Accent. A step never sends someone the wrong way: a 403 does not say
   to sign in, and a refused browser session is not called an expired token.
@@ -447,6 +456,17 @@ never both:
   makes: the organization or workspace the command named, and whether you're
   in it. A member is told to ask an owner or admin; a stranger to check the
   ID. Lines in passing (a picker's warning) skip the lookup.
+- **A project of the other kind** is named as one, since no flag fixes it.
+  The public API doesn't say whether a project is an older one (v3, made
+  before environments, often Conversation Flow) or an Agent Framework one
+  (v4); its refusals do (`internal/output/framework.go`). A 404 "Project
+  does not have any environments" says the project still uses the fixed
+  development, staging and production versions, and points to Migrate to
+  environments; a 400 "is not an agent project" says it uses Conversation
+  Flow, and points to the Agentic framework switch, which can't be undone.
+  Both offer another project first. A project picked in the home prompt
+  that turns out to have no environments stops being current, so the next
+  command doesn't fail the same way.
 - **Off a terminal** it is `Error: …` and `-`, with commands in 'quotes', so CI
   logs stay greppable and steps stay pasteable.
 - **In agent mode** the same content is one JSON object on stderr:

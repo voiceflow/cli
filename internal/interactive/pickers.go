@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"unicode/utf8"
@@ -232,6 +233,18 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 		}
 	}
 	switch {
+	case err != nil && len(picker.Needs) > 0 && output.StatusCode(err) == http.StatusNotFound:
+		// What it lists from is the problem: a project with no environments
+		// (an older one, framework.go) has none to type either. The command
+		// stops and says why, and in the home prompt the project stops being
+		// current, so the next command doesn't fail the same way.
+		err = output.Error(p.cmd, err)
+		for _, n := range picker.Needs {
+			if cur, ok := session.Get(n); ok && cur.Value == needs[n] {
+				session.Clear(n)
+			}
+		}
+		return "", err
 	case err != nil:
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "Couldn't list your "+picker.Plural+": "+output.ShortReason(p.cmd, err)))
 		return p.typeID(flag, picker)
@@ -273,6 +286,7 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 	for _, c := range choices {
 		if c.Value == value {
 			p.names[flag] = c.Name
+			p.using(picker, c.Name, value)
 		}
 	}
 	return value, nil
@@ -289,10 +303,31 @@ func (p *picking) take(flag string, picker Picker, c Choice, why string) string 
 // typeID asks for the ID itself, as the form did before pickers.
 func (p *picking) typeID(flag string, picker Picker) (string, error) {
 	var value string
-	if err := p.ask(title(picker.Noun)+" ID", "--"+flag, &value); err != nil {
+	kind := " ID"
+	if strings.HasSuffix(flag, "-alias") {
+		kind = " alias" // --environment-alias takes main, not an ID
+	}
+	if err := p.ask(title(picker.Noun)+kind, "--"+flag, &value); err != nil {
 		return "", fmt.Errorf("interactive prompt: %w", err)
 	}
-	return strings.TrimSpace(value), nil
+	value = strings.TrimSpace(value)
+	p.using(picker, "", value)
+	return value, nil
+}
+
+// using says what was picked or typed, once its form has gone from the
+// screen, so what follows (an error above all) says which one it means:
+// "Using project Help bot (p1)". A pick made current (use project) says so
+// itself.
+func (p *picking) using(picker Picker, name, value string) {
+	if p.purpose != "" || value == "" {
+		return
+	}
+	what := value
+	if name != "" && name != value {
+		what = name + " (" + value + ")"
+	}
+	fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+picker.Noun+" "+what))
 }
 
 // chooseInForm is a var so tests can answer it.

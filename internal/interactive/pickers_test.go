@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -17,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/flagutil"
+	"github.com/voiceflow/cli/internal/sdk/models/sdkerrors"
 	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 )
@@ -437,5 +439,58 @@ func TestTheHeaderWaitsForSomethingToAsk(t *testing.T) {
 	cmd.Flags().String("environment-alias", "", "")
 	if _, err := pickRequired(cmd, fields("environment-alias"), func() { headers++ }); err != nil || headers != 1 {
 		t.Errorf("two environments, a list: header %d times, err %v", headers, err)
+	}
+}
+
+// A pick says what was picked once its list has gone, so what follows says
+// which one it means.
+func TestAPickSaysWhatWasPicked(t *testing.T) {
+	isolatePicks(t)
+	(&fakePicker{choices: []Choice{{Value: "p1", Name: "Help bot"}, {Value: "p2", Name: "Sales bot"}}}).register("project-id", "project")
+	s := newSession("read-instructions", "project-id")
+	s.picks["Project"] = "p2"
+	if _, err := s.fill(fields("project-id")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s.out.String(), "Using project Sales bot (p2)") {
+		t.Errorf("said %q", s.out.String())
+	}
+
+	typed := newSession("read-instructions", "environment-alias")
+	(&fakePicker{err: errors.New("offline")}).register("environment-alias", "environment")
+	typed.typing = "main"
+	if _, err := typed.fill(fields("environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(typed.asked, []string{"Environment alias"}) || !strings.Contains(typed.out.String(), "Using environment main") {
+		t.Errorf("asked %q, said %q", typed.asked, typed.out.String())
+	}
+}
+
+// When the list it needs answers 404 (a project with no environments),
+// typing one would fail too: the command stops instead of asking.
+func TestAMissingParentStopsInsteadOfAsking(t *testing.T) {
+	isolatePicks(t)
+	notFound := sdkerrors.NewSDKDefaultError("API error occurred", 404, `{"message":"Project does not have any environments"}`,
+		&http.Response{StatusCode: 404, Header: http.Header{}})
+	(&fakePicker{err: notFound}).register("environment-alias", "environment", "project-id")
+	s := newSession("read-instructions", "project-id", "environment-alias")
+	_ = s.cmd.Flags().Set("project-id", "p1")
+	s.cmd.SetErr(io.Discard)
+	if _, err := s.fill(fields("environment-alias")); err == nil || len(s.asked) != 0 {
+		t.Errorf("err %v, asked %q", err, s.asked)
+	}
+
+	// In the home prompt, a project nothing can be done in stops being current.
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Old bot")
+	s = newSession("read-instructions", "project-id", "environment-alias")
+	s.cmd.SetErr(io.Discard)
+	if _, err := s.fill(fields("environment-alias")); err == nil {
+		t.Fatal("it should stop")
+	}
+	if _, ok := session.Get("project-id"); ok {
+		t.Error("the project should no longer be current")
 	}
 }
