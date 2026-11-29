@@ -5,7 +5,6 @@ package components
 
 import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-	"github.com/voiceflow/cli/internal/sdk/types"
 )
 
 type StableTranscriptGrepResponse struct {
@@ -22,8 +21,7 @@ type StableTranscriptGrepResponse struct {
 	Skipped *int64  `json:"skipped,omitzero"`
 	Note    *string `json:"note,omitzero"`
 	// The pattern ran as plain text; `note` says why.
-	//lint:ignore U1000 accessed via reflection for JSON marshaling
-	literalText *bool                     `const:"true" json:"literalText,omitzero"`
+	LiteralText *bool                     `json:"literalText,omitzero"`
 	Hits        []StableTranscriptGrepHit `json:"hits"`
 }
 
@@ -88,7 +86,10 @@ func (s *StableTranscriptGrepResponse) GetNote() *string {
 }
 
 func (s *StableTranscriptGrepResponse) GetLiteralText() *bool {
-	return types.Pointer(true)
+	if s == nil {
+		return nil
+	}
+	return s.LiteralText
 }
 
 func (s *StableTranscriptGrepResponse) GetHits() []StableTranscriptGrepHit {
