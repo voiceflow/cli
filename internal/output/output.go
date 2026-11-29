@@ -400,28 +400,14 @@ func Error(cmd *cobra.Command, err error) error {
 			}
 		}
 
-		// Surface the error so the user can see what went wrong.
-		if body != "" && statusCode != 0 {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nAPI Error (HTTP %d):%s\n%s\n", statusCode, sdkErrorDetail(err), formatErrorBody(body))
-		} else if body != "" {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nAPI Error:\n%s\n", formatErrorBody(body))
-		} else {
-			// Connection errors, auth failures, and other non-API errors
-			// have no body or status code — print the error message directly.
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nError: %s\n", err.Error())
-		}
-
-		// Auth hint for 401/403
-		if statusCode == 401 || statusCode == 403 {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nHint: run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token.\n", cliName, cliName, cliName)
-		}
-
-		return AlreadyReported(err) // see reported.go
+		Render(cmd, explain(cmd, err, statusCode, body)) // explain.go: what happened, why, and what to do next
+		return AlreadyReported(err)                      // see reported.go
 	}
 
 	out := cmd.ErrOrStderr()
 	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
 	colorize := ShouldColorize(colorFlag)
+	explained := explain(cmd, err, statusCode, body) // explain.go: added to the JSON as explanation, hints and docs_url
 
 	// Try to extract the raw body from error types via reflection.
 	// Works with APIError and typed SDK errors that have a Body field.
@@ -438,10 +424,9 @@ func Error(cmd *cobra.Command, err error) error {
 						m["status_code"] = statusCode
 					}
 				}
+				Envelope(m, explained) // explain.go
 				if IsAgentMode() {
 					enrichAgentError(m, err, statusCode)
-				} else if statusCode == 401 || statusCode == 403 {
-					m["_hint"] = fmt.Sprintf("run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token", cliName, cliName, cliName)
 				}
 				if enriched, mergeErr := json.MarshalIndent(m, "", "  "); mergeErr == nil {
 					jsonData = enriched
@@ -455,10 +440,9 @@ func Error(cmd *cobra.Command, err error) error {
 				if statusCode != 0 {
 					envelope["status_code"] = statusCode
 				}
+				Envelope(envelope, explained) // explain.go
 				if IsAgentMode() {
 					enrichAgentError(envelope, err, statusCode)
-				} else if statusCode == 401 || statusCode == 403 {
-					envelope["_hint"] = fmt.Sprintf("run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token", cliName, cliName, cliName)
 				}
 				if enriched, mergeErr := json.MarshalIndent(envelope, "", "  "); mergeErr == nil {
 					jsonData = enriched
@@ -468,7 +452,7 @@ func Error(cmd *cobra.Command, err error) error {
 	} else {
 		// Fallback: wrap error info in a consistent JSON envelope
 		envelope := map[string]interface{}{
-			"error": err.Error(),
+			"error": explained.Title, // explain.go: the SDK's message repeats the whole body
 		}
 		if statusCode != 0 {
 			envelope["status_code"] = statusCode
@@ -476,10 +460,9 @@ func Error(cmd *cobra.Command, err error) error {
 		if body != "" {
 			envelope["body"] = body
 		}
+		Envelope(envelope, explained) // explain.go
 		if IsAgentMode() {
 			enrichAgentError(envelope, err, statusCode)
-		} else if statusCode == 401 || statusCode == 403 {
-			envelope["_hint"] = fmt.Sprintf("run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token", cliName, cliName, cliName)
 		}
 		var marshalErr error
 		jsonData, marshalErr = json.MarshalIndent(envelope, "", "  ")

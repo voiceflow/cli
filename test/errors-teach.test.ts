@@ -1,6 +1,8 @@
-// Hermetic tests for the "errors that teach" hooks (internal/sdk/sdkinternal/
-// hooks/teach.go): no-token preflight, malformed-token warnings, and 4XX hint
-// + docs_url injection. Uses a local mock API — no live credentials.
+// Hermetic tests for "errors that teach": the no-token preflight and
+// malformed-token warnings (internal/sdk/sdkinternal/hooks/teach.go), and the
+// explanation, hints and docs_url every failure carries
+// (internal/output/explain.go). Uses a local mock API — no live
+// credentials.
 //
 // Requires the CLI binary at the repo root: go build -o vf ./cmd/vf
 
@@ -48,6 +50,7 @@ beforeAll(async () => {
     };
     if (req.url?.includes('/project/')) return reply(404, { statusCode: 404, message: 'Project not found' });
     if (req.url?.includes('/workspace')) return reply(429, { statusCode: 429, message: 'Too many requests' }, { 'Retry-After': '17' });
+    if (req.url?.includes('/environment')) return reply(403, { statusCode: 403, message: 'Forbidden resource' });
     return reply(401, { statusCode: 401, message: 'Unauthorized' });
   });
   await new Promise<void>((resolve) => mock.listen(0, '127.0.0.1', resolve));
@@ -67,6 +70,7 @@ describe('no-token preflight', () => {
     expect(envelope.error_type).toBe('authentication_error');
     expect(envelope.message).toContain('request was not sent');
     expect(envelope.docs_url).toBe('https://www.voiceflow.com/docs/api-reference/authentication');
+    expect(JSON.stringify(envelope.hints)).toContain("Run 'vf auth login' in the background");
     expect(JSON.stringify(envelope.hints)).toContain('export VF_TOKEN=vfp_');
   });
 
@@ -153,8 +157,19 @@ describe('error hint injection', () => {
     const result = await $vf(['playbook', 'list', '--project-id', 'p', '--environment-alias', 'main', '--token', 'vfp_expired', '--server-url', mockURL]);
     const envelope = parseEnvelope(result.stderr);
     expect(envelope.error_type).toBe('authentication_error');
-    expect(JSON.stringify(envelope.hints)).toContain('expire');
+    expect(envelope.explanation).toContain('the token from --token');
+    expect(envelope.explanation).toContain('expire');
+    expect(JSON.stringify(envelope.hints)).toContain("'vf auth login' signs you in");
     expect(JSON.stringify(envelope.hints)).toContain('export VF_TOKEN=vfp_');
+  });
+
+  it('explains a 403 as access, not sign-in', async () => {
+    const result = await $vf(['environment', 'list', '--project-id', 'p', '--token', 'vfp_x', '--server-url', mockURL]);
+    const envelope = parseEnvelope(result.stderr);
+    expect(envelope.error_type).toBe('authorization_error');
+    expect(envelope.explanation).toContain("isn't allowed to do this");
+    expect(JSON.stringify(envelope.hints)).toContain("'vf workspace list' shows the workspaces you can reach");
+    expect(JSON.stringify(envelope)).not.toContain('auth login'); // the old hint told a signed-in user to sign in
   });
 });
 
@@ -201,16 +216,19 @@ describe('human-mode errors print once', () => {
   // the "Error: …" line word for word). See internal/output/reported.go.
   const human = (args: string[]) => $vf([...args, '--agent-mode=false', '--token', 'vfp_x']);
 
-  it('prints an API error body once', async () => {
+  it('prints an API error once, with why and what next', async () => {
     const result = await human(['project', 'get', '--project-id', 'missing', '--server-url', mockURL]);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('API Error (HTTP 404)');
+    expect(result.stderr).toContain("Error: Couldn't get project | HTTP 404 Not Found");
     expect(result.stderr.split('Project not found').length - 1, result.stderr).toBe(1);
+    expect(result.stderr).toContain("'vf project list' lists the IDs you can use");
+    expect(result.stderr).not.toContain('{'); // no raw JSON body for a person
   });
 
   it('prints a connection error once', async () => {
     const result = await human(['project', 'get', '--project-id', 'p', '--server-url', 'http://127.0.0.1:1', '--timeout', '5s']);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr.split('error sending request').length - 1, result.stderr).toBe(1);
+    expect(result.stderr).toContain("couldn't reach Voiceflow");
+    expect(result.stderr.split('connection refused').length - 1, result.stderr).toBe(1);
   });
 });

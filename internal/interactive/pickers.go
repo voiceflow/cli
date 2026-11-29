@@ -145,7 +145,7 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 	choices, err := picker.List(ctx, p.cmd, needs)
 	switch {
 	case err != nil:
-		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "Couldn't list your "+picker.Plural+": "+firstLine(err.Error())))
+		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "Couldn't list your "+picker.Plural+": "+output.ShortReason(p.cmd, err)))
 		return p.typeID(flag, picker)
 	case len(choices) == 0:
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "No "+picker.Plural+" found"))
@@ -284,11 +284,4 @@ func title(noun string) string {
 		return ""
 	}
 	return strings.ToUpper(noun[:1]) + noun[1:]
-}
-
-func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		s = s[:i]
-	}
-	return truncate(strings.TrimSpace(s), 100)
 }
