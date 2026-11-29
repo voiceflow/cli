@@ -249,3 +249,21 @@ func TestFuzzyScorePrefersWordStartsAndRuns(t *testing.T) {
 		t.Error("the first letter must start a word")
 	}
 }
+
+// A required flag vf fills itself says with what, after the ones you must
+// give, and isn't marked required.
+func TestFilledFlagsSayWhatFillsThem(t *testing.T) {
+	fill := func(_ *cobra.Command, flag string) string {
+		if flag == "project-id" {
+			return "uses Help bot (current)"
+		}
+		return ""
+	}
+	got := CommandsFilling(tree(), nil, fill)("environment publish ")
+	if want := []string{"--environment-id", "--project-id", "--wait"}; !reflect.DeepEqual(labels(got), want) {
+		t.Fatalf("got %v, want %v", labels(got), want)
+	}
+	if !got[0].Required || got[1].Required || !got[1].Filled || got[1].Detail != "uses Help bot (current)" {
+		t.Errorf("markers: %+v", got[:2])
+	}
+}

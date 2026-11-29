@@ -71,6 +71,9 @@ type model struct {
 	browsing    bool // / or Tab on an empty line opened every command
 	help        bool // ? on an empty line opened the shortcuts
 	armed       bool // Ctrl-C on an empty line; a second one exits
+	// quiet: the menu would only list flags nothing needs, after a command
+	// that can run as typed, so it stays shut until Tab or a dash opens it.
+	quiet bool
 
 	searching bool   // ctrl-r: searching history, as a shell does
 	query     string // what the search looks for
@@ -204,11 +207,12 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.menuVisible() && m.enterCompletes() {
 			picked := m.suggestions[m.sel]
 			m.accept()
-			// Finishing a command that takes nothing more runs it, as Enter
-			// on a Claude Code slash command does: "vers" runs version. A
-			// group, or a command with flags to offer, waits for more; so
-			// does a flag, which waits for its value.
-			if len(m.suggestions) > 0 || strings.HasPrefix(picked.Label, "-") {
+			// Finishing a command that needs nothing more runs it, as Enter
+			// on a Claude Code slash command does: "vers" runs version, and
+			// "agent read-ins" runs with its project and environment filled
+			// in. A group, or a command with a flag you must give, waits for
+			// more; so does a flag, which waits for its value.
+			if m.menuVisible() || strings.HasPrefix(picked.Label, "-") {
 				return m, nil
 			}
 		}
@@ -260,6 +264,15 @@ func (m *model) refresh() {
 	before, _ := m.split()
 	if m.complete != nil && (m.browsing || strings.TrimSpace(before) != "") {
 		m.suggestions = m.complete(before)
+	}
+	m.quiet = strings.HasSuffix(before, " ") && len(m.suggestions) > 0
+	for _, s := range m.suggestions {
+		if !strings.HasPrefix(s.Label, "-") || s.Required {
+			m.quiet = false // a command to pick, or a flag you must give
+		}
+	}
+	if m.quiet {
+		m.dismissed = true // Tab or a dash opens it, as a shell's completion does
 	}
 }
 
@@ -478,6 +491,8 @@ func (m *model) footer() string {
 		return "Press Ctrl-C again to exit"
 	case m.input.Value() == "":
 		return "/ for commands" + sep + "? for shortcuts"
+	case m.quiet && !m.menuVisible():
+		return "enter to run" + sep + "tab or - for flags"
 	}
 	return "enter to run" + sep + "ctrl-c to clear"
 }

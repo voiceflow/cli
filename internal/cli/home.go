@@ -72,7 +72,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	session.Start() // what later lines use when they need one (internal/session)
 	defer session.Stop()
 
-	complete := prompt.Commands(cmd.Root(), homeWords)
+	complete := prompt.CommandsFilling(cmd.Root(), homeWords, interactive.FillNote)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
 	for {

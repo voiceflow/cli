@@ -357,3 +357,85 @@ func TestOnlyWritesOfferOptionalFields(t *testing.T) {
 		}
 	}
 }
+
+// A project's main environment is taken without asking by a command that
+// doesn't change environments, and said so; publishing still asks.
+func TestTheMainEnvironmentIsTheDefault(t *testing.T) {
+	isolatePicks(t)
+	(&fakePicker{choices: []Choice{{Value: "staging", Name: "Staging"}, {Value: "main", Name: "Main", Default: true}}}).register("environment-alias", "environment")
+	pickers["environment-alias"] = Picker{Noun: "environment", Plural: "environments", DefaultIs: "the main one", List: pickers["environment-alias"].List}
+
+	read := newSession("read-instructions", "environment-alias")
+	if _, err := read.fill(fields("environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if flag(read, "environment-alias") != "main" || len(read.shown) != 0 || !strings.Contains(read.out.String(), "Using environment Main (main), the main one") {
+		t.Errorf("a read takes the main environment: flag %q, shown %q, said %q", flag(read, "environment-alias"), read.shown, read.out.String())
+	}
+
+	publish := newSession("publish", "environment-alias")
+	publish.picks["Environment"] = "staging"
+	if _, err := publish.fill(fields("environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(publish.shown, []string{"Environment"}) || flag(publish, "environment-alias") != "staging" {
+		t.Errorf("publishing asks which: shown %q, flag %q", publish.shown, flag(publish, "environment-alias"))
+	}
+}
+
+// The home prompt's menu says what fills a flag you leave out.
+func TestFillNoteSaysWhatFillsAFlag(t *testing.T) {
+	isolatePicks(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	(&fakePicker{}).register("project-id", "project")
+	pickers["environment-alias"] = Picker{Noun: "environment", Plural: "environments", DefaultIs: "the main one"}
+	read, publish := &cobra.Command{Use: "read-instructions"}, &cobra.Command{Use: "publish"}
+
+	for _, c := range []struct {
+		cmd        *cobra.Command
+		flag, want string
+	}{
+		{read, "name", ""}, // no list: you give it
+		{read, "project-id", "you pick it from a list"},
+		{read, "environment-alias", "uses the main one by default"},
+		{publish, "environment-alias", "you pick it from a list"}, // publishing always asks
+	} {
+		if got := FillNote(c.cmd, c.flag); got != c.want {
+			t.Errorf("%s --%s: %q, want %q", c.cmd.Name(), c.flag, got, c.want)
+		}
+	}
+	session.Set("project-id", "p1", "Help bot")
+	if got := FillNote(read, "project-id"); got != "uses Help bot (current)" {
+		t.Errorf("the current project: %q", got)
+	}
+	if got := FillNote(publish, "project-id"); got != "you pick it from a list" {
+		t.Errorf("publishing asks even with a current project, so it says so: %q", got)
+	}
+}
+
+// The form's header comes before a list that asks, not over picks taken
+// without asking.
+func TestTheHeaderWaitsForSomethingToAsk(t *testing.T) {
+	isolatePicks(t)
+	(&fakePicker{choices: []Choice{{Value: "main", Name: "Main"}}}).register("environment-alias", "environment")
+	saved := chooseInForm
+	t.Cleanup(func() { chooseInForm = saved })
+	chooseInForm = func(_, _ string, options []huh.Option[string], value *string) error {
+		*value = options[0].Value
+		return nil
+	}
+	cmd := &cobra.Command{Use: "read-instructions"}
+	cmd.Flags().String("environment-alias", "", "")
+	headers := 0
+	if _, err := pickRequired(cmd, fields("environment-alias"), func() { headers++ }); err != nil || headers != 0 {
+		t.Errorf("one environment, taken without asking: header %d times, err %v", headers, err)
+	}
+
+	(&fakePicker{choices: []Choice{{Value: "main", Name: "Main"}, {Value: "staging", Name: "Staging"}}}).register("environment-alias", "environment")
+	cmd = &cobra.Command{Use: "read-instructions"}
+	cmd.Flags().String("environment-alias", "", "")
+	if _, err := pickRequired(cmd, fields("environment-alias"), func() { headers++ }); err != nil || headers != 1 {
+		t.Errorf("two environments, a list: header %d times, err %v", headers, err)
+	}
+}

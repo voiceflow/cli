@@ -242,14 +242,27 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 		return nil
 	}
 
-	// Print the command header once before any forms
-	printCommandHeader(cmd, len(required), len(optional))
+	// The command header comes once, before the first thing that asks: a
+	// read whose project and environment are taken without asking runs
+	// with only the pickers' "Using …" lines, and no header over nothing.
+	// Before a picker's list it has no count, since later picks may be
+	// taken without asking; before the form's own fields it counts those.
+	announced := false
+	announce := func(nRequired, nOptional int) {
+		if !announced {
+			announced = true
+			printCommandHeader(cmd, nRequired, nOptional)
+		}
+	}
 
 	// pickers.go: an ID vf can look up (organization, workspace, project,
 	// environment) is picked from a list; the form asks for the rest.
-	required, err := pickRequired(cmd, required)
+	required, err := pickRequired(cmd, required, func() { announce(0, 0) })
 	if err != nil {
 		return err
+	}
+	if len(required) > 0 || len(optional) > 0 {
+		announce(len(required), len(optional))
 	}
 
 	theme := formTheme()

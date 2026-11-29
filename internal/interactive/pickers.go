@@ -31,6 +31,9 @@ type Choice struct {
 	Value  string // set on the flag
 	Name   string // what a person recognizes: "Support bot"
 	Detail string // shown after it: the ID, which org
+	// Default is taken without asking by a command that doesn't change what
+	// it picks: a project's main environment, as Vercel takes Preview.
+	Default bool
 }
 
 // Picker lists the values a flag can take.
@@ -38,7 +41,9 @@ type Picker struct {
 	Noun   string   // "workspace": the list's title, and "Using workspace …"
 	Plural string   // "workspaces": "Couldn't list your workspaces"
 	Needs  []string // flags picked first, whose values List reads: a project needs its workspace
-	List   func(ctx context.Context, cmd *cobra.Command, needs map[string]string) ([]Choice, error)
+	// DefaultIs says why a Default choice was taken: "the main one".
+	DefaultIs string
+	List      func(ctx context.Context, cmd *cobra.Command, needs map[string]string) ([]Choice, error)
 }
 
 var pickers = map[string]Picker{}
@@ -75,9 +80,20 @@ type picking struct {
 }
 
 // pickRequired fills the required fields vf can look up, each from a list,
-// and returns the rest for the form to ask as before.
-func pickRequired(cmd *cobra.Command, required []fieldInfo) ([]fieldInfo, error) {
-	return newPicking(cmd).fill(required)
+// and returns the rest for the form to ask as before. asking runs before the
+// first list or input it shows, not before one it takes without asking.
+func pickRequired(cmd *cobra.Command, required []fieldInfo, asking func()) ([]fieldInfo, error) {
+	p := newPicking(cmd)
+	choose, ask := p.choose, p.ask
+	p.choose = func(title, desc string, options []huh.Option[string], value *string) error {
+		asking()
+		return choose(title, desc, options, value)
+	}
+	p.ask = func(title, desc string, value *string) error {
+		asking()
+		return ask(title, desc, value)
+	}
+	return p.fill(required)
 }
 
 func newPicking(cmd *cobra.Command) *picking {
@@ -194,10 +210,11 @@ func describe(noun string, it session.Item) string {
 	return noun + " " + it.Name + " (" + it.Value + ")"
 }
 
-// pick lists flag's values and lets the person choose one. A single value is
-// taken without asking, and said so, unless the command changes or removes
-// the thing picked: deleting your only project still asks which. A list that
-// fails or comes back empty falls back to typing the ID.
+// pick lists flag's values and lets the person choose one. A single value,
+// or a default (a project's main environment), is taken without asking, and
+// said so, unless the command changes or removes the thing picked: deleting
+// your only project still asks which, and publishing asks which environment.
+// A list that fails or comes back empty falls back to typing the ID.
 func (p *picking) pick(flag string, picker Picker, needs map[string]string) (string, error) {
 	if p.names == nil {
 		p.names = map[string]string{}
@@ -222,11 +239,13 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "No "+picker.Plural+" found"))
 		return p.typeID(flag, picker)
 	case len(choices) == 1 && !(p.bound[flag] && changesWhatItPicks(p.cmd)):
-		c := choices[0]
-		fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+picker.Noun+" "+c.Name+" ("+c.Value+"), the only one"))
-		savePick(flag, c.Value)
-		p.names[flag] = c.Name
-		return c.Value, nil
+		return p.take(flag, picker, choices[0], "the only one"), nil
+	case !(p.bound[flag] && changesWhatItPicks(p.cmd)):
+		for _, c := range choices {
+			if c.Default {
+				return p.take(flag, picker, c, picker.DefaultIs), nil
+			}
+		}
 	}
 
 	first := lastPick(flag)
@@ -259,6 +278,14 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 	return value, nil
 }
 
+// take uses c without asking, and says so and why: "the only one".
+func (p *picking) take(flag string, picker Picker, c Choice, why string) string {
+	fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+picker.Noun+" "+c.Name+" ("+c.Value+"), "+why))
+	savePick(flag, c.Value)
+	p.names[flag] = c.Name
+	return c.Value
+}
+
 // typeID asks for the ID itself, as the form did before pickers.
 func (p *picking) typeID(flag string, picker Picker) (string, error) {
 	var value string
@@ -289,6 +316,31 @@ func runField(f huh.Field) error {
 		WithTheme(formTheme()).
 		WithShowHelp(false).
 		Run()
+}
+
+// FillNote says what vf puts in flag when cmd runs without it, for the home
+// prompt's menu: "uses Help bot (current)", "uses the main one by default",
+// "you pick it from a list"; "" when you must give it yourself.
+func FillNote(cmd *cobra.Command, flag string) string {
+	const list = "you pick it from a list"
+	picker, ok := pickers[flag]
+	switch {
+	case !ok:
+		return ""
+	case changesWhatItPicks(cmd):
+		return list // always asked, the current one first
+	}
+	if cur, ok := session.Get(flag); ok {
+		name := cur.Name
+		if name == "" {
+			name = cur.Value
+		}
+		return "uses " + name + " (current)"
+	}
+	if picker.DefaultIs != "" {
+		return "uses " + picker.DefaultIs + " by default"
+	}
+	return list
 }
 
 // changesWhatItPicks is whether the command changes or removes what its

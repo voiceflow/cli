@@ -17,13 +17,18 @@ import (
 type Suggestion struct {
 	Label    string // shown, and inserted in place of the line from From on
 	Detail   string // what it does, shown muted
-	Required bool   // a flag the command cannot run without
+	Required bool   // a flag the command cannot run without, that you must give
+	Filled   bool   // a required flag vf fills itself; Detail says with what
 	Group    bool   // a command with commands under it, which does nothing bare
 	From     int    // byte offset in the line where Label is inserted
 }
 
 // Completer suggests what can come next in line.
 type Completer func(line string) []Suggestion
+
+// Filler says what vf puts in a required flag of cmd when it isn't given,
+// "Help bot (current)", or "" when you must give it yourself.
+type Filler func(cmd *cobra.Command, flag string) string
 
 // deepSearchMin is how many characters a word needs before the menu also
 // searches below the top level, e.g. "publish" finding "environment publish".
@@ -42,7 +47,14 @@ const fuzzyMax = 20
 // extra are top-level entries that are not commands, such as the prompt's own
 // "exit".
 func Commands(root *cobra.Command, extra []Suggestion) Completer {
-	return func(line string) []Suggestion { return complete(root, extra, line) }
+	return CommandsFilling(root, extra, nil)
+}
+
+// CommandsFilling is Commands for a prompt that fills some required flags
+// itself (the home prompt: the current project, a list, a default). Those
+// show what fills them instead of "required", after the ones you must give.
+func CommandsFilling(root *cobra.Command, extra []Suggestion, fill Filler) Completer {
+	return func(line string) []Suggestion { return complete(root, extra, line, fill) }
 }
 
 type token struct {
@@ -50,7 +62,7 @@ type token struct {
 	start int
 }
 
-func complete(root *cobra.Command, extra []Suggestion, line string) []Suggestion {
+func complete(root *cobra.Command, extra []Suggestion, line string, fill Filler) []Suggestion {
 	toks, endsInWord := tokenize(line)
 	partial := token{start: len(line)}
 	if endsInWord {
@@ -108,13 +120,13 @@ func complete(root *cobra.Command, extra []Suggestion, line string) []Suggestion
 	case wantsValue:
 		return nil // the word being typed is the previous flag's value
 	case strings.HasPrefix(partial.text, "-"):
-		return flags(cmd, partial, used)
+		return flags(cmd, partial, used, fill)
 	case inArgs:
 		return nil
 	case hasSubcommands(cmd):
 		return subcommands(root, cmd, partial, cmdStart, extra)
 	case partial.text == "":
-		return flags(cmd, partial, used)
+		return flags(cmd, partial, used, fill)
 	}
 	return nil
 }
@@ -246,14 +258,14 @@ func fuzzyScore(s, p string) (int, bool) {
 	return score*16 - len(s), true
 }
 
-func flags(cmd *cobra.Command, partial token, used map[string]bool) []Suggestion {
+func flags(cmd *cobra.Command, partial token, used map[string]bool, fill Filler) []Suggestion {
 	p := strings.TrimLeft(partial.text, "-")
-	out := flagsWhere(cmd, partial, used, func(name string) bool { return strings.HasPrefix(name, p) })
+	out := flagsWhere(cmd, partial, used, fill, func(name string) bool { return strings.HasPrefix(name, p) })
 	if len(out) == 0 && len(p) >= fuzzyMin {
 		// No flag starts with it: try it as an abbreviation, "--pid" for
 		// "--project-id".
 		var cands []fuzzyCand
-		for _, s := range flagsWhere(cmd, partial, used, func(string) bool { return true }) {
+		for _, s := range flagsWhere(cmd, partial, used, fill, func(string) bool { return true }) {
 			cands = append(cands, fuzzyCand{s, 0})
 		}
 		out = fuzzyRank(cands, p)
@@ -261,10 +273,11 @@ func flags(cmd *cobra.Command, partial token, used map[string]bool) []Suggestion
 	return out
 }
 
-// flagsWhere is cmd's flags whose names pass keep: required, then optional,
-// then, once a dash is typed, the global ones.
-func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, keep func(name string) bool) []Suggestion {
-	var required, optional, global []Suggestion
+// flagsWhere is cmd's flags whose names pass keep: the required ones you
+// must give, the required ones vf fills, then optional, then, once a dash is
+// typed, the global ones.
+func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, fill Filler, keep func(name string) bool) []Suggestion {
+	var required, filled, optional, global []Suggestion
 	add := func(f *pflag.Flag, inherited bool) {
 		if f.Hidden || used[f.Name] || f.Name == "help" || !keep(f.Name) {
 			return
@@ -273,6 +286,9 @@ func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, keep fu
 		switch {
 		case inherited:
 			global = append(global, s)
+		case isRequired(f) && fill != nil && fill(cmd, f.Name) != "":
+			s.Detail, s.Filled = fill(cmd, f.Name), true
+			filled = append(filled, s)
 		case isRequired(f):
 			s.Required = true
 			required = append(required, s)
@@ -286,7 +302,7 @@ func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, keep fu
 	if strings.HasPrefix(partial.text, "-") {
 		cmd.InheritedFlags().VisitAll(func(f *pflag.Flag) { add(f, true) })
 	}
-	return append(append(required, optional...), global...)
+	return append(append(append(required, filled...), optional...), global...)
 }
 
 // flagDetail is a flag's usage, first line, without the generated

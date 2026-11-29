@@ -163,6 +163,15 @@ next command: `auth login` signed out, then by what is current (below):
     --description        An optional description of what changed in this releas…
 ```
 
+In the home prompt vf fills the IDs itself, and the menu says how; publishing
+always asks which:
+
+```
+  ❯ --name               required · The name of the release created by publishi…
+    --environment-alias  you pick it from a list
+    --project-id         you pick it from a list
+```
+
 - **The box** is the banner's width with a Subtle border; the `❯` is Accent.
 - **The menu** follows the word being typed: commands while the line names a
   command (prefix matches, then names containing it, then, from three letters,
@@ -175,9 +184,17 @@ next command: `auth login` signed out, then by what is current (below):
   the menu with all of them, then `exit` and `clear`; typing narrows it. The
   `/` is not typed into the line, and a pasted `/project list` runs as
   `project list`.
-- **Keys:** Tab or Enter completes the word. Enter on a command that takes
-  nothing more runs it (`vers` runs `version`); a group or a command with flags
-  waits for the rest.
+- **Keys:** Tab or Enter completes the word. Enter on a command that needs
+  nothing more runs it (`vers` runs `version`); a group, or a command with a
+  flag you must give, waits for the rest.
+- **Flags wait until asked** when vf can fill every required one (from what
+  is current, a default, or a list it shows) and the rest are optional, as a
+  shell's completion waits for Tab: after `agent read-instructions ` the menu
+  stays shut and the footer says `enter to run · tab or - for flags`. Tab or a
+  `-` opens it. There a flag vf fills says with what, in place of `required`,
+  after the ones you must give: `uses Help bot (current)`, `uses the main one
+  by default`, `you pick it from a list` (always, for a command that changes
+  what it picks: publish, delete…).
 - **A group never runs bare**, since all it would do is print its help. Its
   name typed in full opens it like a partial name, and with its commands in the
   menu, Enter takes the one the `❯` is on. A command's flags in the menu do not
@@ -314,8 +331,18 @@ flag lists).
 - **One choice** is taken, and a status line says so, unless the command
   changes or removes what it picks (delete, publish, merge, update…):
   deleting your only project still asks which.
-- **The default** is the last pick: first in the list, where Enter takes it
-  again, but never taken without asking. Kept in `~/.config/vf/picks.json`,
+- **The main environment** is taken, with a status line
+  (`✓ Using environment main (…), the main one`), by every command that
+  doesn't change environments: edits go to its draft, and only publishing goes
+  live. Publish, merge, delete and update still ask, the main one first, as a
+  project's environments are where a mistake would ship. The default the
+  menu's flags show (`uses the main one by default`) is this one.
+- **The form's header** (the command, what it does, how many fields) comes
+  before the first list or field that asks, never over picks taken without
+  asking: a read whose project and environment are filled prints only the
+  `✓ Using …` lines, then its result.
+- **The default** is otherwise the last pick: first in the list, where Enter
+  takes it again, but never taken without asking. Kept in `~/.config/vf/picks.json`,
   readable by its owner only.
 - **Organizations** come from your workspaces. The API has no organizations
   endpoint and no organization names, so each is named by its workspaces

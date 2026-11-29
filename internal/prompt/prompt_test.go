@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -490,5 +491,38 @@ func TestTheContextIsSetIntoTheTopBorder(t *testing.T) {
 	}
 	if top := strings.SplitN(testModel().View(), "\n", 2)[0]; strings.Contains(top, "─ ") {
 		t.Errorf("no context, a plain border: %q", top)
+	}
+}
+
+// filling is a prompt that fills every required flag itself, as the home
+// prompt does with the current project.
+func filling() *model {
+	m := testModel()
+	m.complete = CommandsFilling(tree(), extras, func(*cobra.Command, string) string { return "uses Help bot (current)" })
+	return m
+}
+
+// When nothing more is needed, a command's flags wait for Tab or a dash, as
+// a shell's completion does, and Enter runs it.
+func TestFlagsWaitUntilAsked(t *testing.T) {
+	m := filling().typed("project get ")
+	if m.menuVisible() || !strings.HasSuffix(m.View(), "  enter to run · tab or - for flags") {
+		t.Fatalf("the flags should wait:\n%s", m.View())
+	}
+	if m.press(tab); !m.menuVisible() || !strings.Contains(m.View(), "  ❯ --project-id  uses Help bot (current)") {
+		t.Errorf("tab opens them:\n%s", m.View())
+	}
+	if m := filling().typed("project get -"); !m.menuVisible() || labels(m.suggestions)[0] != "--project-id" {
+		t.Errorf("a dash opens them: %v", labels(m.suggestions))
+	}
+	if m := filling().typed("project g").press(enter); !m.done || m.line != "project get " {
+		t.Errorf("finishing the command runs it: done=%v %q", m.done, m.line)
+	}
+	if m := testModel().typed("project list "); m.menuVisible() {
+		t.Errorf("optional flags wait too")
+	}
+	// A flag you must give still opens the menu, and Enter waits for it.
+	if m := testModel().typed("project g").press(enter); m.done || !m.menuVisible() {
+		t.Errorf("a required flag: done=%v menu=%v", m.done, m.menuVisible())
 	}
 }

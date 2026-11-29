@@ -29,6 +29,7 @@ func init() {
 	})
 	interactive.RegisterPicker("environment-alias", interactive.Picker{
 		Noun: "environment", Plural: "environments", Needs: []string{"project-id"}, List: listEnvironments,
+		DefaultIs: "the main one", // edits go to its draft; only publishing goes live, and that asks
 	})
 }
 
@@ -141,7 +142,7 @@ func listEnvironments(ctx context.Context, cmd *cobra.Command, needs map[string]
 		if e.IsMain {
 			detail += " · main"
 		}
-		choices = append(choices, interactive.Choice{Value: e.Alias, Name: e.Name, Detail: detail})
+		choices = append(choices, interactive.Choice{Value: e.Alias, Name: e.Name, Detail: detail, Default: e.IsMain})
 	}
 	return choices, nil
 }

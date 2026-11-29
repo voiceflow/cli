@@ -103,7 +103,7 @@ func TestPickersListFromTheAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = []interactive.Choice{
-		{Value: "production", Name: "Production", Detail: "production · main"},
+		{Value: "production", Name: "Production", Detail: "production · main", Default: true},
 		{Value: "staging", Name: "Staging", Detail: "staging"},
 	}
 	if !reflect.DeepEqual(envs, want) {
