@@ -79,12 +79,12 @@ func TestNoFoldingOutsideThePromptOrOffATerminal(t *testing.T) {
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 
-	if w, _ := resultWriter(cmd); w != io.Writer(&out) {
+	if w, _ := ResultWriter(cmd); w != io.Writer(&out) {
 		t.Errorf("outside the prompt the result should go straight to stdout, got %T", w)
 	}
 	SetFold(5)
 	t.Cleanup(func() { SetFold(0) })
-	if w, _ := resultWriter(cmd); w != io.Writer(&out) {
+	if w, _ := ResultWriter(cmd); w != io.Writer(&out) {
 		t.Errorf("off a terminal nothing folds, got %T", w)
 	}
 }

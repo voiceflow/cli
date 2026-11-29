@@ -38,6 +38,17 @@ func WrapClientForSpinner(cmd *cobra.Command, inner HTTPClient) HTTPClient {
 	return &spinnerClient{inner: inner, u: u, w: w, msg: spinnerMessage(cmd), delay: spinnerDelay}
 }
 
+// StartSpinner shows the spinner for a wait outside the SDK, such as vf
+// docs's own requests, under the same rules as WrapClientForSpinner. Call
+// stop when the wait is over.
+func StartSpinner(cmd *cobra.Command, msg string) (stop func()) {
+	if IsDebug(cmd) || IsDryRun(cmd) {
+		return func() {}
+	}
+	w := cmd.ErrOrStderr()
+	return output.UI(cmd, w).SpinAfter(w, spinnerDelay, msg, "ctrl-c to cancel").Stop
+}
+
 // spinnerMessage is what the command does, as its help says it ("List
 // projects"), so the line reads like Claude Code's "Reading file…".
 func spinnerMessage(cmd *cobra.Command) string {
