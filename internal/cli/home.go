@@ -116,6 +116,11 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 func runLine(u *ui.UI, args []string) {
 	output.ResetAgentMode()
 	config.Reset()
+	// The line's PersistentPreRunE loads config again, but a line that never
+	// reaches it (--help, a flag that does not parse) would leave it reset,
+	// and the prompt would then read the sign-in state from nothing: "Not
+	// signed in". Load it again afterwards; it is a no-op when the line did.
+	defer func() { _ = config.Init("vf", "VF") }()
 	root, err := NewRootCommand()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

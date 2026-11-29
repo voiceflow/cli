@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
+	"github.com/voiceflow/cli/internal/ui"
 	"github.com/zalando/go-keyring"
 )
 
@@ -108,6 +109,40 @@ func TestSignInStateFollowsClientPrecedence(t *testing.T) {
 				t.Errorf("signInState = %q, want %q", got.text, c.want)
 			}
 		})
+	}
+}
+
+// Each prompt line resets config and its PersistentPreRunE loads it again.
+// --help returns before PersistentPreRunE, and the prompt then read the
+// sign-in state from a reset config: it said "Not signed in" and offered
+// `auth login` to someone signed in.
+func TestSignInSurvivesALineThatSkipsSetup(t *testing.T) {
+	home, _ := isolate(t)
+	writeFile(t, filepath.Join(home, ".config", "vf", "oauth.json"),
+		`{"version":1,"issuer":"https://auth.example","client_id":"c","access_token":"a","refresh_token":"r"}`)
+	loadConfig(t)
+	root, err := NewRootCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !signInState(root).signed {
+		t.Fatal("the session should count as signed in before any line runs")
+	}
+
+	// runLine prints the help to os.Stdout.
+	devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = devNull
+	t.Cleanup(func() { os.Stdout = stdout; devNull.Close() })
+
+	for _, line := range [][]string{{"workflow", "--help"}, {"--help"}, {"project", "list", "--no-such-flag"}} {
+		runLine(ui.Plain(), line)
+		if got := signInState(root); !got.signed {
+			t.Errorf("after %q the prompt says %q", strings.Join(line, " "), got.text)
+		}
 	}
 }
 
