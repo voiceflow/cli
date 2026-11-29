@@ -88,7 +88,7 @@ Only the glyph takes the state color; the message stays in the default color.
 - **Results** indent under the line that produced them:
   `⏺ Running test suite` then `  ⎿ 38 passed · 2 failed`.
 - **Errors** say what happened, why, and the fix: a `✗` line, a `⎿` line with
-  the cause, then the command that resolves it in Accent.
+  the cause, then the command that resolves it in Accent. See "Errors" below.
 - **Motion**: anything that can take longer than about 300 ms shows `✻` with the
   elapsed time and how to cancel. Never in a pipe. `ui.Spin` draws it,
   animating Claude Code's frames (`· ✢ ✳ ✶ ✻ ✽`) on one line it erases when
@@ -282,6 +282,55 @@ flag lists).
   `--no-interactive`. Agents and scripts get the error naming the flag, as
   before. While a list loads, the spinner says what it loads
   (`✻ Loading projects…`).
+
+## Errors
+
+Every failure answers three questions: what happened, why, and what to do
+next. `output.ExplainError` and the CLI's `explainCLIError` build one
+`Explanation`, and it is drawn for a person or written as JSON for an agent,
+never both:
+
+```
+✗ Couldn't create workspace · HTTP 401 Unauthorized
+  ⎿ You're signed in, and your session is current, so this isn't an expired login.
+    Most likely your account isn't allowed to do this in the workspace or
+    organization it targets: some actions, such as creating a workspace, need
+    an admin role there.
+  Next:
+    Check your role there, or try the same thing in the Voiceflow app
+    vf auth whoami shows who you're signed in as
+    If your access changed recently, sign in again: vf auth logout, then vf auth login
+  Docs: https://www.voiceflow.com/docs/cli/commands/workspace
+```
+
+- **The `✗` line** is the command that failed (`Couldn't` + its short help),
+  then `·` and the kind of failure: `HTTP 404 Not Found`, `timed out`,
+  `couldn't reach Voiceflow`, `you're not signed in`. A failure that is not a
+  request names the problem itself: `vf workspace has no command "lsit"`.
+- **Under `⎿`**: the server's own message when it says more than the status
+  (`Project not found`, never `Unauthorized`), then why, then the fields the
+  server rejected, each with the flag that sets it (`name: Required (--name)`).
+  No raw JSON: `-o json` and `--debug` have the body.
+- **Next** steps are ones a person can take now, most likely first. Commands
+  are in Accent. A step never sends someone the wrong way: a 403 does not say
+  to sign in, and a refused browser session is not called an expired token.
+- **Docs** in Muted: the command group's page.
+- **Why depends on what vf knows**: a 401 reads differently for a key from
+  `--token`, a `VF_TOKEN` that outranks the session, and a browser session; a
+  missing ID names the list command that shows it, and, off a terminal, says a
+  terminal would have offered a picker.
+- **Off a terminal** it is `Error: …` and `-`, with commands in 'quotes', so CI
+  logs stay greppable and steps stay pasteable.
+- **In agent mode** the same content is one JSON object on stderr:
+  `error_type`, `message`, `explanation` (why), `hints` (the next steps, with
+  commands in 'quotes'), `docs_url`, plus every key the response carried. A
+  server's own `hints` and `docs_url` win over vf's.
+- **Unknown words** suggest the nearest: `Did you mean 'vf workspace list'?`,
+  `Did you mean '--name'?`.
+- **Fail before sending** whatever can be checked locally: a missing
+  credential, an `--output-format` vf does not have, a `--jq` that will not
+  compile. A create command that fails after it has created something invites
+  a second create.
 
 ## Aligning vfe
 

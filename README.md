@@ -77,7 +77,7 @@ Download pre-built binaries for your platform from the [releases page](https://g
 
 ## Quickstart: zero to a talking agent
 
-Runnable end to end by a person or by a coding agent. You need credentials and [`jq`](https://jqlang.org) (used only to pull IDs out of the JSON responses). At a terminal, `vf auth login` signs you in through the browser and stores the session for you (see [Browser sign-in](#browser-sign-in-oauth2)). For scripts, CI, and coding agents, create a **personal access token** in Voiceflow under **Settings → Access tokens** (tokens start with `vfp_`; they expire, default 30 days), then:
+Runnable end to end by a person or by a coding agent. You need credentials and [`jq`](https://jqlang.org) (used only to pull IDs out of the JSON responses). At a terminal, `vf auth login` signs you in through the browser and stores the session for you (see [Browser sign-in](#browser-sign-in-oauth2)). For scripts, CI, and coding agents, create a **personal key** in Voiceflow under **Settings → Personal keys** (keys start with `vfp_`; they expire, default 30 days), then:
 
 ```bash
 export VF_TOKEN=vfp_...   # every command also accepts --token
