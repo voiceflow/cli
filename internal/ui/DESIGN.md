@@ -169,7 +169,13 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   `project list`.
 - **Keys:** Tab or Enter completes the word. Enter on a command that takes
   nothing more runs it (`vers` runs `version`); a group or a command with flags
-  waits for the rest. ↑↓ move through the menu or, with no menu, through
+  waits for the rest.
+- **A group never runs bare**, since all it would do is print its help. Its
+  name typed in full opens it like a partial name, and with its commands in the
+  menu, Enter takes the one the `❯` is on. A command's flags in the menu do not
+  stop Enter running the command; they wait for Tab. With the menu hidden (Esc),
+  Enter runs the line as typed.
+- **More keys:** ↑↓ move through the menu or, with no menu, through
   history; Esc hides the menu; Ctrl-C clears the line, and twice on an empty
   line exits, as does Ctrl-D or `exit`. `clear` clears the screen. A leading
   `vf` is ignored.

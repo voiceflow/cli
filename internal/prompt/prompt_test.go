@@ -95,6 +95,47 @@ func TestEnterRunsWhatTheMenuCannotHelpWith(t *testing.T) {
 	}
 }
 
+// A group never runs bare: all it would do is print its help, a wall of text
+// in the middle of the prompt.
+func TestEnterNeverRunsABareGroup(t *testing.T) {
+	// Picked from the full list, a group opens with its commands in the menu
+	// and the ❯ on the first. Enter takes that one, here a command that takes
+	// nothing more, so it runs.
+	m := testModel().press(slash, enter)
+	if m.done || m.input.Value() != "environment " || !m.menuVisible() {
+		t.Fatalf("picking environment: done=%v %q menu=%v", m.done, m.input.Value(), m.menuVisible())
+	}
+	if m.press(enter); !m.done || m.line != "environment list " {
+		t.Fatalf("enter under environment: done=%v %q", m.done, m.line)
+	}
+	// The ❯ moved, Enter follows it; a command with flags waits for them.
+	m = testModel().press(slash, enter, down, enter)
+	if m.done || m.input.Value() != "environment publish " || !m.menuVisible() {
+		t.Fatalf("enter on publish: done=%v %q", m.done, m.input.Value())
+	}
+	// A group's name typed in full opens it, as a partial name does.
+	m = testModel().typed("environment").press(enter)
+	if m.done || m.input.Value() != "environment " || !m.menuVisible() {
+		t.Fatalf("environment + enter: done=%v %q", m.done, m.input.Value())
+	}
+	// Typed with its space, the menu already lists its commands: Enter takes
+	// the first, which has a required flag, so it waits for that.
+	m = testModel().typed("project ").press(enter)
+	if m.done || m.input.Value() != "project get " {
+		t.Fatalf("project + enter: done=%v %q", m.done, m.input.Value())
+	}
+	// A command's flags in the menu do not stop it running: they wait for Tab.
+	m = testModel().typed("project list ").press(enter)
+	if !m.done || m.line != "project list " {
+		t.Errorf("project list + enter: done=%v %q", m.done, m.line)
+	}
+	// With the menu hidden, Enter runs the line as typed, group or not.
+	m = testModel().typed("environment ").press(esc, enter)
+	if !m.done || m.line != "environment " {
+		t.Errorf("esc then enter: done=%v %q", m.done, m.line)
+	}
+}
+
 func TestDeepMatchReplacesTheWholeLine(t *testing.T) {
 	m := testModel().typed("publ").press(enter)
 	if got := m.input.Value(); got != "environment publish " {
