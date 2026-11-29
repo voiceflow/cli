@@ -25,6 +25,9 @@ type Options struct {
 	Complete    Completer // nil for no menu
 	History     []string  // earlier lines, oldest first, for ↑ and ↓
 	Placeholder string    // shown faint while the line is empty
+	// Keys enter a word of their own when pressed on an empty line, as if
+	// it were typed and run: {"ctrl+o": "more"}.
+	Keys map[string]string
 }
 
 // maxRows is how many suggestions the menu shows at once; it scrolls with
@@ -52,6 +55,7 @@ type model struct {
 	input    textinput.Model
 	width    int
 	complete Completer
+	keys     map[string]string
 
 	history []string
 	histAt  int    // len(history) while editing a new line
@@ -82,7 +86,7 @@ func newModel(o Options) *model {
 	}
 	in.Cursor.SetMode(cursor.CursorStatic)
 	in.Focus()
-	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, history: o.History, histAt: len(o.History)}
+	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, history: o.History, histAt: len(o.History)}
 	m.resize()
 	return m
 }
@@ -129,6 +133,10 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.help = false // any other key closes the shortcuts
 	}
 	empty := m.input.Value() == ""
+	if word, ok := m.keys[key]; ok && empty {
+		m.line = word
+		return m.quit(false)
+	}
 	switch key {
 	case "?":
 		if empty {
@@ -467,6 +475,7 @@ var shortcutKeys = [][2]string{
 	{"esc", "hide the menu"},
 	{"ctrl-c", "clear; twice exits"},
 	{"ctrl-d", "exit"},
+	{"ctrl-o", "show folded output"},
 	{"clear", "clear the screen"},
 	{"vf explore", "full-screen explorer"},
 }
