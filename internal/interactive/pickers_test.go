@@ -16,6 +16,7 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
 
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 )
@@ -326,5 +327,33 @@ func TestPickCurrentPicksAgain(t *testing.T) {
 	}
 	if _, err := PickCurrent(&cobra.Command{Use: "vf"}, "nosuch-id"); err == nil {
 		t.Error("a flag with no list is an error")
+	}
+}
+
+// Only a command that makes or changes something offers optional fields; a
+// read asks for what it needs and nothing more.
+func TestOnlyWritesOfferOptionalFields(t *testing.T) {
+	meta := []flagutil.FlagMeta{
+		{FlagName: "project-id", FieldPath: "ProjectID", Kind: flagutil.FlagKindString, Required: true},
+		{FlagName: "offset", FieldPath: "Offset", Kind: flagutil.FlagKindString},
+		{FlagName: "limit", FieldPath: "Limit", Kind: flagutil.FlagKindString},
+	}
+	ask := func(name string) (int, int) {
+		cmd := &cobra.Command{Use: name}
+		for _, m := range meta {
+			cmd.Flags().String(m.FlagName, "", "")
+		}
+		required, optional := fieldsToAsk(cmd, meta)
+		return len(required), len(optional)
+	}
+	for _, read := range []string{"read-instructions", "get", "list", "search-prompt", "execute", "delete", "settings"} {
+		if r, o := ask(read); r != 1 || o != 0 {
+			t.Errorf("%s: %d required, %d optional; a read offers no optional fields", read, r, o)
+		}
+	}
+	for _, write := range []string{"create", "update", "update-traffic-split", "patch-instructions", "set-value", "add-tool", "clone", "publish"} {
+		if r, o := ask(write); r != 1 || o != 2 {
+			t.Errorf("%s: %d required, %d optional; a write offers them", write, r, o)
+		}
 	}
 }

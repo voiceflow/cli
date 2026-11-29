@@ -148,6 +148,49 @@ func formTheme() *huh.Theme {
 	return &t
 }
 
+// fieldsToAsk splits the flags with no value yet into the required ones and
+// the optional ones the form offers. Only a command that makes or changes
+// something offers optional fields: a description on create, the field to
+// change on update (where every one is optional). A read never does: asking
+// whether to page `agent read-instructions` with --offset and --limit only
+// gets in the way, and the flags are there for whoever wants them.
+func fieldsToAsk(cmd *cobra.Command, meta []flagutil.FlagMeta) (required, optional []fieldInfo) {
+	offers := offersOptional(cmd)
+	for _, m := range meta {
+		if isValueResolved(cmd, m) || (!m.Required && !offers) {
+			continue
+		}
+		field, binding := buildFormField(m)
+		info := fieldInfo{field: field, binding: binding, name: flagDisplayName(m)}
+		if m.Required {
+			required = append(required, info)
+		} else {
+			optional = append(optional, info)
+		}
+	}
+	return required, optional
+}
+
+// writeVerbs start the names of commands that make or change something.
+// Removing (delete, unlink…) and running (execute, send…) are not here: their
+// optional fields have defaults that do the expected thing.
+var writeVerbs = []string{
+	"create", "update", "patch", "add", "set", "replace", "clone", "duplicate",
+	"insert", "link", "move", "split", "reorder", "arrange", "assign", "merge", "publish", "connect",
+}
+
+// offersOptional is whether cmd makes or changes something: its name is a
+// write verb, or starts with one and a dash (update-traffic-split, but not
+// settings).
+func offersOptional(cmd *cobra.Command) bool {
+	for _, verb := range writeVerbs {
+		if cmd.Name() == verb || strings.HasPrefix(cmd.Name(), verb+"-") {
+			return true
+		}
+	}
+	return false
+}
+
 // fieldInfo holds a built form field alongside its display name for the upcoming list.
 type fieldInfo struct {
 	field   huh.Field
@@ -189,25 +232,11 @@ func printCommandHeader(cmd *cobra.Command, totalRequired, totalOptional int) {
 }
 
 // PromptAndSetFlags builds a huh form for unresolved required flags (one per form),
-// then offers to prompt for optional flags too. Each field is shown in its own
-// separate form to avoid multi-group rendering issues.
+// then, for a command that makes or changes something, offers to prompt for
+// optional flags too. Each field is shown in its own separate form to avoid
+// multi-group rendering issues.
 func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
-	var required []fieldInfo
-	var optional []fieldInfo
-
-	for _, m := range meta {
-		if isValueResolved(cmd, m) {
-			continue
-		}
-
-		field, binding := buildFormField(m)
-		info := fieldInfo{field: field, binding: binding, name: flagDisplayName(m)}
-		if m.Required {
-			required = append(required, info)
-		} else {
-			optional = append(optional, info)
-		}
-	}
+	required, optional := fieldsToAsk(cmd, meta) // only a write offers optional fields
 
 	if len(required) == 0 && len(optional) == 0 {
 		return nil

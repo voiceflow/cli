@@ -327,6 +327,12 @@ flag lists).
   `--no-interactive`. Agents and scripts get the error naming the flag, as
   before. While a list loads, the spinner says what it loads
   (`✻ Loading projects…`).
+- **Optional fields** are offered ("Fill in 2 optional field(s)?") only by a
+  command that makes or changes something: create, update, patch, add, set
+  and the like, where they matter (a description; on update, the field to
+  change). A read never asks: `agent read-instructions` takes its project and
+  environment and runs, without asking whether to page with `--offset` and
+  `--limit`. The header counts only what will be asked.
 
 ## Errors
 
