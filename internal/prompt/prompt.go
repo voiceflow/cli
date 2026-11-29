@@ -242,8 +242,13 @@ func (m *model) refresh() {
 
 func (m *model) menuVisible() bool { return !m.dismissed && len(m.suggestions) > 0 }
 
-// enterCompletes is whether Enter should finish the word being typed rather
-// than run the line: "proj" completes to "project ", "project" runs.
+// enterCompletes is whether Enter should take the selected row rather than
+// run the line: "proj" completes to "project ", and "project list" runs.
+//
+// A group never runs bare, since all it would do is print its help. Its name
+// typed in full opens it ("environment" becomes "environment "), and with its
+// commands in the menu, Enter takes the one the ❯ is on. A command's flags in
+// the menu are different: Enter runs the command, and the flags wait for Tab.
 func (m *model) enterCompletes() bool {
 	s := m.suggestions[m.sel]
 	before, _ := m.split()
@@ -251,7 +256,13 @@ func (m *model) enterCompletes() bool {
 		return true // picking from the full list
 	}
 	word := before[min(s.From, len(before)):]
-	return word != "" && word != s.Label
+	switch word {
+	case "":
+		return !strings.HasPrefix(s.Label, "-") // a group's commands, not flags
+	case s.Label:
+		return s.Group
+	}
+	return true // a partial word
 }
 
 // accept puts the selected suggestion in place of the word being typed,
