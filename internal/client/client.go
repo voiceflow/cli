@@ -46,10 +46,12 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	}
 
 	// Diagnostics and test client composition.
-	// Order: test client (innermost) → diagnostics wrapper (outermost).
+	// Order: test client (innermost) → spinner → diagnostics wrapper (outermost).
 	// newHTTPClient keeps stored credentials from following redirects off
 	// Voiceflow, in test mode too. See credscope.go.
-	httpClient := WrapClientForDiagnostics(cmd, newHTTPClient(cmd))
+	httpClient := newHTTPClient(cmd)
+	httpClient = WrapClientForSpinner(cmd, httpClient) // spinner.go: ✻ while a request is in flight
+	httpClient = WrapClientForDiagnostics(cmd, httpClient)
 	sdkOpts = append(sdkOpts, sdk.WithClient(httpClient))
 	return sdk.New(sdkOpts...), nil
 }

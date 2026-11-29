@@ -38,13 +38,20 @@ type Spinner struct {
 // Spin starts a spinner on w, which must be the stream u was made for. hint
 // follows the elapsed time, muted; "" leaves it out.
 func (u *UI) Spin(w io.Writer, msg, hint string) *Spinner {
+	return u.SpinAfter(w, 0, msg, hint)
+}
+
+// SpinAfter is Spin, but draws nothing until delay has passed, so something
+// that finishes sooner leaves no trace: no flash of motion for a 100 ms API
+// call. The elapsed time still counts from the start.
+func (u *UI) SpinAfter(w io.Writer, delay time.Duration, msg, hint string) *Spinner {
 	s := &Spinner{w: w, u: u, msg: msg, hint: hint, start: time.Now(),
 		done: make(chan struct{}), stopped: make(chan struct{})}
 	if !u.Decorated() {
 		close(s.stopped)
 		return s
 	}
-	go s.run()
+	go s.run(delay)
 	return s
 }
 
@@ -59,8 +66,17 @@ func (s *Spinner) Stop() {
 	<-s.stopped
 }
 
-func (s *Spinner) run() {
+func (s *Spinner) run(delay time.Duration) {
 	defer close(s.stopped)
+	if delay > 0 {
+		wait := time.NewTimer(delay)
+		defer wait.Stop()
+		select {
+		case <-s.done:
+			return // stopped before it was drawn: nothing to erase
+		case <-wait.C:
+		}
+	}
 	t := time.NewTicker(spinnerTick)
 	defer t.Stop()
 	for frame := 0; ; frame++ {
