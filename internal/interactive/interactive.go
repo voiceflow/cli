@@ -553,6 +553,9 @@ func buildStringInput(m flagutil.FlagMeta, title, desc string) (huh.Field, flagB
 		Description(desc).
 		Placeholder(m.DefaultStr).
 		Value(&val)
+	if isSecretFlag(m) { // secretinput.go: a secret is typed unseen
+		field = field.EchoMode(huh.EchoModePassword)
+	}
 	if m.Required {
 		field = field.Validate(func(s string) error {
 			if strings.TrimSpace(s) == "" {
