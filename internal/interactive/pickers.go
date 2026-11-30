@@ -286,6 +286,7 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 	for _, c := range choices {
 		if c.Value == value {
 			p.names[flag] = c.Name
+			rememberName(flag, value, c.Name) // confirm.go: a delete's question names it
 			p.using(picker, c.Name, value)
 		}
 	}
@@ -297,6 +298,7 @@ func (p *picking) take(flag string, picker Picker, c Choice, why string) string 
 	fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+picker.Noun+" "+c.Name+" ("+c.Value+"), "+why))
 	savePick(flag, c.Value)
 	p.names[flag] = c.Name
+	rememberName(flag, c.Value, c.Name) // confirm.go: a delete's question names it
 	return c.Value
 }
 

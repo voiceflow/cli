@@ -241,6 +241,7 @@ func NewRootCommand() (*cobra.Command, error) {
 
 	describeBodyFlags(rootCmd) // bodyhelp.go: --body says how stdin is read
 	fixExamples(rootCmd)       // examplehelp.go: every example runs as written
+	askFirst(rootCmd)          // confirm.go: a delete asks before it sends, at a terminal
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
 
 	return rootCmd, nil
