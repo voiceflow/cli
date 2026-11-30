@@ -107,6 +107,7 @@ func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
 	meta = withConventionalShorthands(cmd, meta) // shorthands.go: -p and -e mean one thing everywhere
 	for _, m := range meta {
 		m.Description = flagDescription(m.Description) // see description.go
+		m = describeFlag(m)                            // description.go: words where the spec gave a type or none
 		m.Description = describeList(m)                // listflags.go: how to pass several values
 		// Skip if a flag with this name already exists — either inherited from
 		// a parent command (persistent globals/security) or already registered
@@ -150,6 +151,7 @@ func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
 				cmd.Flags().StringArray(m.FlagName, nil, m.Description)
 			}
 		}
+		hideNullDefault(cmd, m) // description.go: (default "null") says nothing
 
 		if m.Required {
 			if f := cmd.Flags().Lookup(m.FlagName); f != nil {

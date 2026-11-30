@@ -597,6 +597,7 @@ func flagDisplayName(m flagutil.FlagMeta) string {
 // flagDescription returns a description combining the schema description
 // and the corresponding CLI flag name for reference.
 func flagDescription(m flagutil.FlagMeta) string {
+	m = flagutil.DescribeFlag(m) // flagutil/description.go: the words help gives it
 	parts := []string{}
 	if m.Description != "" {
 		parts = append(parts, m.Description)
