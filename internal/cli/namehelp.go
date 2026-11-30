@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/voiceflow/cli/internal/flagutil"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // nameVFCommandsInHelp rewrites the MCP tool and API field names in the help
@@ -28,6 +29,12 @@ func nameVFCommandsInHelp(root *cobra.Command) {
 			c.Short = flagutil.VFNamesInHelp(c, "", c.Short)
 			c.Long = flagutil.VFNamesInHelp(c, "", c.Long)
 			c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+				// A union's help from its types (flagutil/forms.go) names
+				// JSON keys and the values a form is named by, as typed:
+				// "kind": goToBlock is not --action.go-to-block.
+				if len(f.Annotations[usage.OwnHelp]) > 0 {
+					return
+				}
 				f.Usage = flagutil.VFNamesInHelp(c, f.Name, f.Usage)
 			})
 		}

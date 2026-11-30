@@ -59,3 +59,29 @@ func TestHelpNamesVFCommandsAndFlags(t *testing.T) {
 		}
 	}
 }
+
+// round-4 fix-verifier F2: the rename turned the kinds a form is named by,
+// goToBlock and callForward, into flag names, so the value to type in the
+// JSON was nowhere in help. A union's help from its types is left alone.
+func TestAFormsKindIsNotRenamed(t *testing.T) {
+	root := testRoot(t)
+	for _, tc := range []struct {
+		path  []string
+		flag  string
+		kinds []string
+	}{
+		{[]string{"workflow", "replace-action"}, "action", []string{"goToBlock", "callForward"}},
+		{[]string{"workflow", "insert-step"}, "step", []string{"callForward"}},
+	} {
+		c := find(t, root, tc.path...)
+		help := c.Flags().Lookup(tc.flag).Usage
+		for _, kind := range tc.kinds {
+			if !strings.Contains(help, kind) {
+				t.Errorf("%s --%s doesn't name the kind %s: %s", c.CommandPath(), tc.flag, kind, help)
+			}
+		}
+		if strings.Contains(help, "--"+tc.flag+".call-forward or") || strings.Contains(help, "or --"+tc.flag+".call-forward") || strings.Contains(help, "--"+tc.flag+".go-to-block, ") {
+			t.Errorf("%s --%s names a flag where a kind belongs: %s", c.CommandPath(), tc.flag, help)
+		}
+	}
+}
