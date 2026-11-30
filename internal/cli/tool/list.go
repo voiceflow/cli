@@ -33,6 +33,7 @@ func initListCmd(parent *cobra.Command) error {
 		RunE:    runListCmd,
 	}
 	flagutil.RegisterFlags(cmd, listCmdMeta)
+	explainListTarget(cmd) // target.go: help says whose tools it lists by default
 	if err := flagutil.ValidateMeta[operations.StableToolControllerListV2Request](listCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for list: %w", err)
 	}
@@ -52,6 +53,9 @@ func runListCmd(cmd *cobra.Command, args []string) error {
 	}
 	req, err := flagutil.BuildRequest[operations.StableToolControllerListV2Request](cmd, listCmdMeta, "", "")
 	if err != nil {
+		return err
+	}
+	if err := listTarget(req); err != nil { // target.go: no target lists the agent's tools, not a 400
 		return err
 	}
 	s, err := client.NewClient(cmd)
