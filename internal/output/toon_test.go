@@ -160,7 +160,7 @@ func TestTOONIsTheJSONOutputReencoded(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := render(t, "toon", res); got != want {
+		if got := render(t, "toon", res); got != want+"\n" { // endline.go: and a final newline
 			t.Errorf("%s: TOON differs from the JSON output re-encoded\n got:\n%s\nwant:\n%s", name, got, want)
 		}
 	}

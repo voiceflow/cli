@@ -277,7 +277,7 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		if err != nil {
 			return fmt.Errorf("failed to encode response as TOON: %w", err)
 		}
-		fmt.Fprint(out, toonStr)
+		fmt.Fprint(out, endLine(toonStr)) // endline.go: TOON ends with a newline, as the other formats do
 	default: // "pretty" or unset
 		if writeDocument(cmd, out, content) { // document.go: a prompt's page, as a document
 			return nil
@@ -681,7 +681,7 @@ func outputWithHeaders(out io.Writer, content interface{}, headers http.Header, 
 		if err != nil {
 			return fmt.Errorf("failed to encode response as TOON: %w", err)
 		}
-		fmt.Fprint(out, toonStr)
+		fmt.Fprint(out, endLine(toonStr)) // endline.go: TOON ends with a newline, as the other formats do
 	default: // "json" or any other
 		jsonData, err := json.MarshalIndent(merged, "", "  ")
 		if err != nil {
