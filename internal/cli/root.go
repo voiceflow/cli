@@ -246,6 +246,7 @@ func NewRootCommand() (*cobra.Command, error) {
 
 	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
+	foldGlobalFlags(rootCmd)   // globalflags.go: a command's help names the global flags in one line
 	documentExitCodes(rootCmd) // exitcode.go: 'vf --help' lists the exit codes
 	wrapHelp(rootCmd)          // helpwrap.go: help breaks between words at the terminal's edge
 

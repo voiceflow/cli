@@ -110,7 +110,7 @@ func TestHelpOutsideThePromptIsUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := help(root, "environment", "publish"); !strings.Contains(got, "Output:") || !strings.Contains(got, "--jq string") {
+	if got := help(root, "environment", "publish"); !strings.Contains(got, "Global Flags:") || !strings.Contains(got, "--jq") {
 		t.Errorf("help outside the prompt lost the global flags:\n%s", got)
 	}
 
@@ -119,7 +119,7 @@ func TestHelpOutsideThePromptIsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	output.InitAgentMode(root)
-	if got := help(root, "environment", "publish"); !strings.Contains(got, "Output:") || !strings.Contains(got, "--jq string") {
+	if got := help(root, "environment", "publish"); !strings.Contains(got, "Global Flags:") || !strings.Contains(got, "--jq") {
 		t.Errorf("agent mode inside the prompt should get Cobra's help:\n%s", got)
 	}
 }
