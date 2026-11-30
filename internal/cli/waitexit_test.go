@@ -16,9 +16,9 @@ import (
 	"github.com/voiceflow/cli/internal/output"
 )
 
-// runWait runs args against a server that answers every request with body,
+// runAgainst runs args against a server that answers every request with body,
 // and returns what was printed and the error the command ended with.
-func runWait(t *testing.T, body string, args ...string) (string, error) {
+func runAgainst(t *testing.T, body string, args ...string) (string, error) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
@@ -72,12 +72,12 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 			name = strings.Join(format, " ")
 		}
 		t.Run(name, func(t *testing.T) {
-			out, err := runWait(t, waitBody("passed", "passed"), append(waitArgs, format...)...)
+			out, err := runAgainst(t, waitBody("passed", "passed"), append(waitArgs, format...)...)
 			if err != nil {
 				t.Errorf("all passed, but got error %v; output:\n%s", err, out)
 			}
 
-			out, err = runWait(t, waitBody("passed", "failed"), append(waitArgs, format...)...)
+			out, err = runAgainst(t, waitBody("passed", "failed"), append(waitArgs, format...)...)
 			if err == nil || !strings.Contains(err.Error(), "1 of 2 runs did not pass") {
 				t.Errorf("a run failed, but got error %v; output:\n%s", err, out)
 			}
@@ -85,7 +85,7 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 				t.Errorf("the result wasn't printed before the error:\n%s", out)
 			}
 
-			out, err = runWait(t, waitBody("passed", "running"), append(waitArgs, format...)...)
+			out, err = runAgainst(t, waitBody("passed", "running"), append(waitArgs, format...)...)
 			if err == nil || !strings.Contains(err.Error(), "still going") {
 				t.Errorf("a run was still going, but got error %v; output:\n%s", err, out)
 			}
@@ -95,7 +95,7 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 
 func TestTestRunWaitSaysWhichRunsWerentFound(t *testing.T) {
 	body := `{"done":true,"stoppedBy":"finished","waitedSeconds":0,"runs":[],"notFoundRunIDs":["nope"]}`
-	_, err := runWait(t, body, "test", "run", "wait", "-p", "p1", "-e", "main", "-r", "nope")
+	_, err := runAgainst(t, body, "test", "run", "wait", "-p", "p1", "-e", "main", "-r", "nope")
 	if err == nil || !strings.Contains(err.Error(), "weren't found: nope") {
 		t.Errorf("got %v", err)
 	}
@@ -112,10 +112,10 @@ func TestTestRunWaitSuiteExitsNonZeroWhenARunFailed(t *testing.T) {
 	}
 	args := []string{"test", "run", "wait-suite", "-p", "p1", "-e", "main", "-b", "bulk1"}
 	for _, format := range [][]string{nil, {"-o", "json"}} {
-		if out, err := runWait(t, suite(2, 0), append(args, format...)...); err != nil {
+		if out, err := runAgainst(t, suite(2, 0), append(args, format...)...); err != nil {
 			t.Errorf("%v: all passed, but got error %v; output:\n%s", format, err, out)
 		}
-		if out, err := runWait(t, suite(1, 1), append(args, format...)...); err == nil {
+		if out, err := runAgainst(t, suite(1, 1), append(args, format...)...); err == nil {
 			t.Errorf("%v: a run failed, but it exited 0; output:\n%s", format, out)
 		}
 	}
