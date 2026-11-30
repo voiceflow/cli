@@ -52,6 +52,7 @@ func Pointer[T any](v T) *T { return &v }
 type VoiceflowSDK struct {
 	SDKVersion    string
 	Agent         *Agent
+	Workflow      *Workflow
 	Playbook      *Playbook
 	Tool          *Tool
 	Workspace     *Workspace
@@ -71,8 +72,14 @@ type VoiceflowSDK struct {
 	Secret        *Secret
 	KnowledgeBase *KnowledgeBase
 	Conversation  *Conversation
+	Credits       *Credits
 	Analytics     *Analytics
 	Test          *Test
+	Persona       *Persona
+	Widget        *Widget
+	PhoneNumber   *PhoneNumber
+	Event         *Event
+	Billing       *Billing
 
 	sdkConfiguration config.SDKConfiguration
 	hooks            *hooks.Hooks
@@ -167,6 +174,7 @@ func New(opts ...SDKOption) *VoiceflowSDK {
 	sdk.sdkConfiguration = sdk.hooks.SDKInit(sdk.sdkConfiguration)
 
 	sdk.Agent = newAgent(sdk, sdk.sdkConfiguration, sdk.hooks)
+	sdk.Workflow = newWorkflow(sdk, sdk.sdkConfiguration, sdk.hooks)
 	sdk.Playbook = newPlaybook(sdk, sdk.sdkConfiguration, sdk.hooks)
 	sdk.Tool = newTool(sdk, sdk.sdkConfiguration, sdk.hooks)
 	sdk.Workspace = newWorkspace(sdk, sdk.sdkConfiguration, sdk.hooks)
@@ -186,8 +194,14 @@ func New(opts ...SDKOption) *VoiceflowSDK {
 	sdk.Secret = newSecret(sdk, sdk.sdkConfiguration, sdk.hooks)
 	sdk.KnowledgeBase = newKnowledgeBase(sdk, sdk.sdkConfiguration, sdk.hooks)
 	sdk.Conversation = newConversation(sdk, sdk.sdkConfiguration, sdk.hooks)
+	sdk.Credits = newCredits(sdk, sdk.sdkConfiguration, sdk.hooks)
 	sdk.Analytics = newAnalytics(sdk, sdk.sdkConfiguration, sdk.hooks)
 	sdk.Test = newTest(sdk, sdk.sdkConfiguration, sdk.hooks)
+	sdk.Persona = newPersona(sdk, sdk.sdkConfiguration, sdk.hooks)
+	sdk.Widget = newWidget(sdk, sdk.sdkConfiguration, sdk.hooks)
+	sdk.PhoneNumber = newPhoneNumber(sdk, sdk.sdkConfiguration, sdk.hooks)
+	sdk.Event = newEvent(sdk, sdk.sdkConfiguration, sdk.hooks)
+	sdk.Billing = newBilling(sdk, sdk.sdkConfiguration, sdk.hooks)
 
 	return sdk
 }

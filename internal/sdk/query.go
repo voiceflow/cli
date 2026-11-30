@@ -640,7 +640,7 @@ func (s *Query) ProjectTranscriptCount(ctx context.Context, request operations.S
 
 // ProjectTranscriptCost - Query transcript cost
 // Query per-interval cost and transcript count for a project.
-func (s *Query) ProjectTranscriptCost(ctx context.Context, request operations.StableAnalyticsControllerQueryTranscriptCostRequest, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryTranscriptCostResponse, error) {
+func (s *Query) ProjectTranscriptCost(ctx context.Context, request operations.StableAnalyticsControllerQueryTranscriptCostV2Request, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryTranscriptCostV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
 		operations.SupportedOptionTimeout,
@@ -659,7 +659,7 @@ func (s *Query) ProjectTranscriptCost(ctx context.Context, request operations.St
 	} else {
 		baseURL = *o.ServerURL
 	}
-	opURL, err := utils.GenerateURL(ctx, baseURL, "/v1/stable/analytics/query/transcript-cost/project/{projectID}", request, nil)
+	opURL, err := utils.GenerateURL(ctx, baseURL, "/v2/stable/analytics/query/transcript-cost/project/{projectID}", request, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error generating URL: %w", err)
 	}
@@ -669,7 +669,7 @@ func (s *Query) ProjectTranscriptCost(ctx context.Context, request operations.St
 		SDKConfiguration: s.sdkConfiguration,
 		BaseURL:          baseURL,
 		Context:          ctx,
-		OperationID:      "StableAnalyticsController_queryTranscriptCost",
+		OperationID:      "StableAnalyticsController_queryTranscriptCostV2",
 		SecuritySource:   s.sdkConfiguration.Security,
 	}
 	bodyReader, reqContentType, err := utils.SerializeRequestBody(ctx, request, false, false, "Body", "json", `request:"mediaType=application/json"`)
@@ -735,7 +735,7 @@ func (s *Query) ProjectTranscriptCost(ctx context.Context, request operations.St
 		}
 	}
 
-	res := &operations.StableAnalyticsControllerQueryTranscriptCostResponse{
+	res := &operations.StableAnalyticsControllerQueryTranscriptCostV2Response{
 		HTTPMeta: components.HTTPMetadata{
 			Request:  req,
 			Response: httpRes,
@@ -752,12 +752,12 @@ func (s *Query) ProjectTranscriptCost(ctx context.Context, request operations.St
 					return nil, err
 				}
 
-				var out components.StableAnalyticsQueryProjectTranscriptCostResponse
+				var out components.StableAnalyticsQueryProjectTranscriptCostResponseV2
 				if err := utils.UnmarshalJsonFromResponseBody(bytes.NewBuffer(rawBody), &out, ""); err != nil {
 					return nil, err
 				}
 
-				res.StableAnalyticsQueryProjectTranscriptCostResponse = &out
+				res.StableAnalyticsQueryProjectTranscriptCostResponseV2 = &out
 			}
 		default:
 			rawBody, err := utils.ConsumeRawBody(httpRes)
@@ -1550,9 +1550,9 @@ func (s *Query) ProjectTokenUsage(ctx context.Context, request operations.Stable
 
 }
 
-// HourlyOrganizationTokenUsage - Query hourly organization token usage
-// Query hourly token usage for an organization with optional workspace/project filters.
-func (s *Query) HourlyOrganizationTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryHourlyTokenUsageByOrganizationRequest, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryHourlyTokenUsageByOrganizationResponse, error) {
+// HourlyOrganizationTokenUsage - Query hourly organization cost
+// Query the cost for an organization over a window, with optional workspace/project filters.
+func (s *Query) HourlyOrganizationTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryHourlyTokenUsageByOrganizationV2Request, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryHourlyTokenUsageByOrganizationV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
 		operations.SupportedOptionTimeout,
@@ -1571,7 +1571,7 @@ func (s *Query) HourlyOrganizationTokenUsage(ctx context.Context, request operat
 	} else {
 		baseURL = *o.ServerURL
 	}
-	opURL, err := utils.GenerateURL(ctx, baseURL, "/v1/stable/analytics/query/hourly-token-usage/organization/{organizationID}", request, nil)
+	opURL, err := utils.GenerateURL(ctx, baseURL, "/v2/stable/analytics/query/hourly-token-usage/organization/{organizationID}", request, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error generating URL: %w", err)
 	}
@@ -1581,7 +1581,7 @@ func (s *Query) HourlyOrganizationTokenUsage(ctx context.Context, request operat
 		SDKConfiguration: s.sdkConfiguration,
 		BaseURL:          baseURL,
 		Context:          ctx,
-		OperationID:      "StableAnalyticsController_queryHourlyTokenUsageByOrganization",
+		OperationID:      "StableAnalyticsController_queryHourlyTokenUsageByOrganizationV2",
 		SecuritySource:   s.sdkConfiguration.Security,
 	}
 	bodyReader, reqContentType, err := utils.SerializeRequestBody(ctx, request, false, false, "Body", "json", `request:"mediaType=application/json"`)
@@ -1647,7 +1647,7 @@ func (s *Query) HourlyOrganizationTokenUsage(ctx context.Context, request operat
 		}
 	}
 
-	res := &operations.StableAnalyticsControllerQueryHourlyTokenUsageByOrganizationResponse{
+	res := &operations.StableAnalyticsControllerQueryHourlyTokenUsageByOrganizationV2Response{
 		HTTPMeta: components.HTTPMetadata{
 			Request:  req,
 			Response: httpRes,
@@ -1664,12 +1664,12 @@ func (s *Query) HourlyOrganizationTokenUsage(ctx context.Context, request operat
 					return nil, err
 				}
 
-				var out components.StableAnalyticsQueryOrganizationHourlyTokenUsageResponse
+				var out components.StableAnalyticsQueryOrganizationHourlyTokenUsageResponseV2
 				if err := utils.UnmarshalJsonFromResponseBody(bytes.NewBuffer(rawBody), &out, ""); err != nil {
 					return nil, err
 				}
 
-				res.StableAnalyticsQueryOrganizationHourlyTokenUsageResponse = &out
+				res.StableAnalyticsQueryOrganizationHourlyTokenUsageResponseV2 = &out
 			}
 		default:
 			rawBody, err := utils.ConsumeRawBody(httpRes)
@@ -1702,9 +1702,9 @@ func (s *Query) HourlyOrganizationTokenUsage(ctx context.Context, request operat
 
 }
 
-// HourlyProjectTokenUsage - Query hourly project token usage
-// Query timezone-aware hourly token usage for a project.
-func (s *Query) HourlyProjectTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectRequest, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectResponse, error) {
+// HourlyProjectTokenUsage - Query hourly project cost
+// Query the timezone-aware hourly cost for a project.
+func (s *Query) HourlyProjectTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectV2Request, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
 		operations.SupportedOptionTimeout,
@@ -1723,7 +1723,7 @@ func (s *Query) HourlyProjectTokenUsage(ctx context.Context, request operations.
 	} else {
 		baseURL = *o.ServerURL
 	}
-	opURL, err := utils.GenerateURL(ctx, baseURL, "/v1/stable/analytics/query/hourly-token-usage/project/{projectID}", request, nil)
+	opURL, err := utils.GenerateURL(ctx, baseURL, "/v2/stable/analytics/query/hourly-token-usage/project/{projectID}", request, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error generating URL: %w", err)
 	}
@@ -1733,7 +1733,7 @@ func (s *Query) HourlyProjectTokenUsage(ctx context.Context, request operations.
 		SDKConfiguration: s.sdkConfiguration,
 		BaseURL:          baseURL,
 		Context:          ctx,
-		OperationID:      "StableAnalyticsController_queryHourlyTokenUsageByProject",
+		OperationID:      "StableAnalyticsController_queryHourlyTokenUsageByProjectV2",
 		SecuritySource:   s.sdkConfiguration.Security,
 	}
 	bodyReader, reqContentType, err := utils.SerializeRequestBody(ctx, request, false, false, "Body", "json", `request:"mediaType=application/json"`)
@@ -1799,7 +1799,7 @@ func (s *Query) HourlyProjectTokenUsage(ctx context.Context, request operations.
 		}
 	}
 
-	res := &operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectResponse{
+	res := &operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectV2Response{
 		HTTPMeta: components.HTTPMetadata{
 			Request:  req,
 			Response: httpRes,
@@ -1816,12 +1816,12 @@ func (s *Query) HourlyProjectTokenUsage(ctx context.Context, request operations.
 					return nil, err
 				}
 
-				var out components.StableAnalyticsQueryProjectHourlyTokenUsageResponse
+				var out components.StableAnalyticsQueryProjectHourlyTokenUsageResponseV2
 				if err := utils.UnmarshalJsonFromResponseBody(bytes.NewBuffer(rawBody), &out, ""); err != nil {
 					return nil, err
 				}
 
-				res.StableAnalyticsQueryProjectHourlyTokenUsageResponse = &out
+				res.StableAnalyticsQueryProjectHourlyTokenUsageResponseV2 = &out
 			}
 		default:
 			rawBody, err := utils.ConsumeRawBody(httpRes)
@@ -1854,9 +1854,9 @@ func (s *Query) HourlyProjectTokenUsage(ctx context.Context, request operations.
 
 }
 
-// DailyTokenUsage - Query daily token usage
-// Daily breakdown of organization token usage grouped by class and category within a date range.
-func (s *Query) DailyTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryDailyTokenUsageRequest, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryDailyTokenUsageResponse, error) {
+// DailyTokenUsage - Query daily cost
+// Daily breakdown of organization cost grouped by class and category within a date range.
+func (s *Query) DailyTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryDailyTokenUsageV2Request, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryDailyTokenUsageV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
 		operations.SupportedOptionTimeout,
@@ -1875,7 +1875,7 @@ func (s *Query) DailyTokenUsage(ctx context.Context, request operations.StableAn
 	} else {
 		baseURL = *o.ServerURL
 	}
-	opURL, err := utils.GenerateURL(ctx, baseURL, "/v1/stable/analytics/query/daily-token-usage/organization/{organizationID}", request, nil)
+	opURL, err := utils.GenerateURL(ctx, baseURL, "/v2/stable/analytics/query/daily-token-usage/organization/{organizationID}", request, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error generating URL: %w", err)
 	}
@@ -1885,7 +1885,7 @@ func (s *Query) DailyTokenUsage(ctx context.Context, request operations.StableAn
 		SDKConfiguration: s.sdkConfiguration,
 		BaseURL:          baseURL,
 		Context:          ctx,
-		OperationID:      "StableAnalyticsController_queryDailyTokenUsage",
+		OperationID:      "StableAnalyticsController_queryDailyTokenUsageV2",
 		SecuritySource:   s.sdkConfiguration.Security,
 	}
 	bodyReader, reqContentType, err := utils.SerializeRequestBody(ctx, request, false, false, "Body", "json", `request:"mediaType=application/json"`)
@@ -1951,7 +1951,7 @@ func (s *Query) DailyTokenUsage(ctx context.Context, request operations.StableAn
 		}
 	}
 
-	res := &operations.StableAnalyticsControllerQueryDailyTokenUsageResponse{
+	res := &operations.StableAnalyticsControllerQueryDailyTokenUsageV2Response{
 		HTTPMeta: components.HTTPMetadata{
 			Request:  req,
 			Response: httpRes,
@@ -1968,12 +1968,12 @@ func (s *Query) DailyTokenUsage(ctx context.Context, request operations.StableAn
 					return nil, err
 				}
 
-				var out components.StableAnalyticsQueryDailyTokenUsageResponse
+				var out components.StableAnalyticsQueryDailyTokenUsageResponseV2
 				if err := utils.UnmarshalJsonFromResponseBody(bytes.NewBuffer(rawBody), &out, ""); err != nil {
 					return nil, err
 				}
 
-				res.StableAnalyticsQueryDailyTokenUsageResponse = &out
+				res.StableAnalyticsQueryDailyTokenUsageResponseV2 = &out
 			}
 		default:
 			rawBody, err := utils.ConsumeRawBody(httpRes)
@@ -2006,9 +2006,9 @@ func (s *Query) DailyTokenUsage(ctx context.Context, request operations.StableAn
 
 }
 
-// EntityTokenUsage - Query entity token usage
-// Token totals grouped per project and per workspace for an organization.
-func (s *Query) EntityTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryTokenUsageByEntityRequest, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryTokenUsageByEntityResponse, error) {
+// EntityTokenUsage - Query entity cost
+// Cost totals grouped per project and per workspace for an organization.
+func (s *Query) EntityTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryTokenUsageByEntityV2Request, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryTokenUsageByEntityV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
 		operations.SupportedOptionTimeout,
@@ -2027,7 +2027,7 @@ func (s *Query) EntityTokenUsage(ctx context.Context, request operations.StableA
 	} else {
 		baseURL = *o.ServerURL
 	}
-	opURL, err := utils.GenerateURL(ctx, baseURL, "/v1/stable/analytics/query/entity-token-usage/organization/{organizationID}", request, nil)
+	opURL, err := utils.GenerateURL(ctx, baseURL, "/v2/stable/analytics/query/entity-token-usage/organization/{organizationID}", request, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error generating URL: %w", err)
 	}
@@ -2037,7 +2037,7 @@ func (s *Query) EntityTokenUsage(ctx context.Context, request operations.StableA
 		SDKConfiguration: s.sdkConfiguration,
 		BaseURL:          baseURL,
 		Context:          ctx,
-		OperationID:      "StableAnalyticsController_queryTokenUsageByEntity",
+		OperationID:      "StableAnalyticsController_queryTokenUsageByEntityV2",
 		SecuritySource:   s.sdkConfiguration.Security,
 	}
 	bodyReader, reqContentType, err := utils.SerializeRequestBody(ctx, request, false, false, "Body", "json", `request:"mediaType=application/json"`)
@@ -2103,7 +2103,7 @@ func (s *Query) EntityTokenUsage(ctx context.Context, request operations.StableA
 		}
 	}
 
-	res := &operations.StableAnalyticsControllerQueryTokenUsageByEntityResponse{
+	res := &operations.StableAnalyticsControllerQueryTokenUsageByEntityV2Response{
 		HTTPMeta: components.HTTPMetadata{
 			Request:  req,
 			Response: httpRes,
@@ -2120,12 +2120,12 @@ func (s *Query) EntityTokenUsage(ctx context.Context, request operations.StableA
 					return nil, err
 				}
 
-				var out components.StableAnalyticsQueryEntityTokenUsageResponse
+				var out components.StableAnalyticsQueryEntityTokenUsageResponseV2
 				if err := utils.UnmarshalJsonFromResponseBody(bytes.NewBuffer(rawBody), &out, ""); err != nil {
 					return nil, err
 				}
 
-				res.StableAnalyticsQueryEntityTokenUsageResponse = &out
+				res.StableAnalyticsQueryEntityTokenUsageResponseV2 = &out
 			}
 		default:
 			rawBody, err := utils.ConsumeRawBody(httpRes)
@@ -2158,9 +2158,9 @@ func (s *Query) EntityTokenUsage(ctx context.Context, request operations.StableA
 
 }
 
-// CategoryTokenUsage - Query category token usage
-// Query timezone-aware hourly token usage for a project grouped by usage category.
-func (s *Query) CategoryTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryTokenUsageByCategoryRequest, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryTokenUsageByCategoryResponse, error) {
+// CategoryTokenUsage - Query category cost
+// Query the timezone-aware cost for a project grouped by usage category.
+func (s *Query) CategoryTokenUsage(ctx context.Context, request operations.StableAnalyticsControllerQueryTokenUsageByCategoryV2Request, opts ...operations.Option) (*operations.StableAnalyticsControllerQueryTokenUsageByCategoryV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
 		operations.SupportedOptionTimeout,
@@ -2179,7 +2179,7 @@ func (s *Query) CategoryTokenUsage(ctx context.Context, request operations.Stabl
 	} else {
 		baseURL = *o.ServerURL
 	}
-	opURL, err := utils.GenerateURL(ctx, baseURL, "/v1/stable/analytics/query/category-token-usage/project/{projectID}", request, nil)
+	opURL, err := utils.GenerateURL(ctx, baseURL, "/v2/stable/analytics/query/category-token-usage/project/{projectID}", request, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error generating URL: %w", err)
 	}
@@ -2189,7 +2189,7 @@ func (s *Query) CategoryTokenUsage(ctx context.Context, request operations.Stabl
 		SDKConfiguration: s.sdkConfiguration,
 		BaseURL:          baseURL,
 		Context:          ctx,
-		OperationID:      "StableAnalyticsController_queryTokenUsageByCategory",
+		OperationID:      "StableAnalyticsController_queryTokenUsageByCategoryV2",
 		SecuritySource:   s.sdkConfiguration.Security,
 	}
 	bodyReader, reqContentType, err := utils.SerializeRequestBody(ctx, request, false, false, "Body", "json", `request:"mediaType=application/json"`)
@@ -2255,7 +2255,7 @@ func (s *Query) CategoryTokenUsage(ctx context.Context, request operations.Stabl
 		}
 	}
 
-	res := &operations.StableAnalyticsControllerQueryTokenUsageByCategoryResponse{
+	res := &operations.StableAnalyticsControllerQueryTokenUsageByCategoryV2Response{
 		HTTPMeta: components.HTTPMetadata{
 			Request:  req,
 			Response: httpRes,
@@ -2272,12 +2272,12 @@ func (s *Query) CategoryTokenUsage(ctx context.Context, request operations.Stabl
 					return nil, err
 				}
 
-				var out components.StableAnalyticsQueryCategoryTokenUsageResponse
+				var out components.StableAnalyticsQueryCategoryTokenUsageResponseV2
 				if err := utils.UnmarshalJsonFromResponseBody(bytes.NewBuffer(rawBody), &out, ""); err != nil {
 					return nil, err
 				}
 
-				res.StableAnalyticsQueryCategoryTokenUsageResponse = &out
+				res.StableAnalyticsQueryCategoryTokenUsageResponseV2 = &out
 			}
 		default:
 			rawBody, err := utils.ConsumeRawBody(httpRes)

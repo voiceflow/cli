@@ -29,6 +29,18 @@ func InitAgentRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initAddWorkflowCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initUpdateWorkflowCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initRemoveWorkflowCmd(AgentCmd); err != nil {
+		return err
+	}
+
 	if err := initReadInstructionsCmd(AgentCmd); err != nil {
 		return err
 	}
@@ -62,6 +74,26 @@ func InitAgentRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteToolMessageCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initPatchPronunciationCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initSearchVoicesCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initPatchVoicesCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initGetInitializationWorkflowCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initSetInitializationWorkflowCmd(AgentCmd); err != nil {
 		return err
 	}
 
