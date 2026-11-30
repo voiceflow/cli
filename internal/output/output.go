@@ -412,8 +412,9 @@ func Error(cmd *cobra.Command, err error) error {
 			}
 		}
 
-		Render(cmd, explain(cmd, err, statusCode, body)) // explain.go: what happened, why, and what to do next
-		return AlreadyReported(err)                      // see reported.go
+		explained := explain(cmd, err, statusCode, body) // explain.go: what happened, why, and what to do next
+		Render(cmd, explained)
+		return reported(explained, err) // exitcode.go: marked as printed, with its exit code
 	}
 
 	out := cmd.ErrOrStderr()
@@ -499,7 +500,7 @@ func Error(cmd *cobra.Command, err error) error {
 
 	printJSON(out, jsonData, colorize)
 
-	return AlreadyReported(err) // see reported.go
+	return reported(explained, err) // exitcode.go: marked as printed, with its exit code
 }
 
 // derefToStruct dereferences pointer/interface values and validates the result

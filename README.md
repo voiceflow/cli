@@ -886,21 +886,31 @@ When using `--all` (pagination) or streaming operations, output is written incre
 <!-- Start Error Handling [errors] -->
 ## Error Handling
 
-The CLI uses standard exit codes to indicate success or failure:
+Each kind of failure has its own exit code, so a script can tell them apart without reading stderr:
 
 | Exit Code | Meaning |
 |-----------|---------|
 | `0` | Success |
-| `1` | Error (API error, invalid input, etc.) |
+| `1` | Any other failure, including API errors not listed below |
+| `2` | Usage error, caught before any request: an unknown or invalid flag, a missing required flag, a bad argument |
+| `3` | Authentication: not signed in, no token, HTTP 401, an expired session |
+| `4` | Not found: HTTP 404 |
+| `5` | Timed out: `--timeout`, or a wait's `--max-wait` ran out with runs still going |
+| `6` | A test run didn't pass: `test run wait`, `test run wait-suite`, `test run create-suite --wait` |
 
-On success, the response data is printed to **stdout** as JSON. On failure, error details are printed to **stderr**.
+`vf --help` lists them too, and the JSON error that agent mode prints carries the same code as `exit_code`.
+
+On success, the response data is printed to **stdout**. On failure, error details are printed to **stderr**.
 
 ```bash
 # Capture output and handle errors
 vf ... > output.json 2> error.log
-if [ $? -ne 0 ]; then
-  echo "Error occurred, see error.log"
-fi
+case $? in
+  0) ;;
+  4) echo "Not found" ;;
+  5) echo "Timed out; try again" ;;
+  *) echo "Failed, see error.log" ;;
+esac
 ```
 <!-- End Error Handling [errors] -->
 

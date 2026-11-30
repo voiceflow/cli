@@ -12,7 +12,8 @@
 //	  Docs: https://www.voiceflow.com/docs/cli/commands/project
 //
 // and Envelope adds the same content to the JSON error an agent or a script
-// reads, as explanation, hints (the next steps) and docs_url.
+// reads, as explanation, hints (the next steps) and docs_url, with the code
+// the process exits with as exit_code (exitcode.go).
 //
 // Steps name commands in `backticks`: Render draws them in Accent, and the
 // JSON gets them in 'single quotes', the convention every other hint uses.
@@ -51,6 +52,7 @@ type Explanation struct {
 	Details []string // field errors from the response: "name: Required (--name)"
 	Next    []string // what to do, each a step someone can take
 	Docs    string   // the page that covers the command
+	Status  int      // the HTTP status that came back, or 0 when none did
 }
 
 // Credential is what vf signs its requests with, so a 401 or 403 can be
@@ -181,6 +183,7 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 		Message: vfCommandNames(cmd, serverMessage(status, fields, body)), // hintfit.go
 		Details: fieldErrors(cmd, fields),
 		Docs:    docsFor(cmd),
+		Status:  status,
 	}
 	cred := DescribeCredential(cmd)
 
@@ -475,6 +478,9 @@ func Envelope(m map[string]interface{}, x Explanation) {
 	if _, has := m["docs_url"]; !has && x.Docs != "" {
 		m["docs_url"] = x.Docs
 	}
+	if _, has := m["exit_code"]; !has {
+		m["exit_code"] = ExitCodeFor(x.Type, x.Status) // exitcode.go
+	}
 }
 
 // Render writes x for a person:
@@ -518,10 +524,10 @@ func Render(cmd *cobra.Command, x Explanation) {
 }
 
 // Report prints x where it belongs, as JSON in agent mode and for a person
-// otherwise, and returns err marked as reported.
+// otherwise, and returns err marked as reported and with its exit code.
 func Report(cmd *cobra.Command, x Explanation, err error) error {
 	if IsAgentMode() {
-		m := map[string]interface{}{"error": x.Title}
+		m := map[string]interface{}{"error": x.Title, "exit_code": exitCodeOf(x, err)}
 		if x.Message != "" {
 			m["message"] = x.Title + ": " + x.Message
 		}
@@ -535,10 +541,10 @@ func Report(cmd *cobra.Command, x Explanation, err error) error {
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(m)
-		return AlreadyReported(err)
+		return reported(x, err)
 	}
 	Render(cmd, x)
-	return AlreadyReported(err)
+	return reported(x, err)
 }
 
 var codeSpan = regexp.MustCompile("`([^`]+)`")

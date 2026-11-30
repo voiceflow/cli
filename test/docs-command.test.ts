@@ -57,7 +57,7 @@ describe('vf docs get', () => {
 
   it('refuses non-voiceflow URLs', async () => {
     const result = await $vf(['docs', 'get', 'https://example.com/docs/page']);
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a bad argument, refused before any request
     expect(result.stderr).toContain('voiceflow.com/docs');
   });
 
@@ -73,7 +73,7 @@ describe('vf docs get', () => {
     ];
     for (const url of hostile) {
       const result = await $vf(['docs', 'get', url]);
-      expect(result.exitCode, `must block: ${url}`).toBe(1);
+      expect(result.exitCode, `must block: ${url}`).toBe(2);
       expect(result.stderr, `must not fetch: ${url}`).not.toContain('GOTCHA');
     }
   });

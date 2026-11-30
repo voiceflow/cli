@@ -156,6 +156,10 @@ var (
 	missingFlagRE    = regexp.MustCompile(`^missing required flag: --(\S+)`)
 	configFileRE     = regexp.MustCompile(`^failed to (parse|read) config file (\S+): (.*)`)
 	badTimeoutRE     = regexp.MustCompile(`^invalid --timeout value "([^"]*)"`)
+	// The arguments a command takes, as cobra's Args validators word it.
+	badArgsRE = regexp.MustCompile(`^(?:accepts \d+ arg\(s\)|requires at least \d+ arg\(s\)|accepts at most \d+ arg\(s\)|accepts between \d+ and \d+ arg\(s\)|invalid argument ".*" for ")`)
+	// A flag's value vf couldn't use, as flagutil words it.
+	badInputRE = regexp.MustCompile(`^(?:failed to (?:parse|read) (?:stdin|file|--)|--\S+ got .* which isn't a JSON array|multiple union variants provided for --|expected integer enum value for --|invalid base64 for --)`)
 )
 
 // explainCLIError explains an error that is not an API response. It matches
@@ -301,6 +305,12 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		x.Next = []string{"`vf auth signup` on its own opens the signup page", "If you already have an account and a key: `vf auth login --manual`"}
 	case strings.HasPrefix(msg, "only https://www.voiceflow.com/docs URLs are supported"):
 		x.Next = []string{"Search the docs instead: `vf docs search <words>`"}
+	case badArgsRE.MatchString(msg): // exits 2, as a usage error: exitcode.go
+		x.Next = []string{help + " shows the arguments it takes"}
+	case badInputRE.MatchString(msg):
+		x.Type = "invalid_flag_value"
+		x.Why = []string{"The request wasn't sent."}
+		x.Next = []string{help + " shows what each flag takes"}
 	default:
 		x.Type = "error"
 		if lines := strings.Split(strings.TrimSpace(msg), "\n"); len(lines) > 1 {

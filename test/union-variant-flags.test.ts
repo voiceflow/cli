@@ -118,7 +118,7 @@ describe('a string flag whose field is not text', () => {
   it('says it wants JSON when given text for an object', async () => {
     const result = await dryRun([...TURN, '--body-param.agent.payload', 'sequential']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error
     expect(result.stderr).toContain('invalid value for --body-param.agent.payload: expected a JSON value');
   });
 });
