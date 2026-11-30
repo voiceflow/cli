@@ -85,7 +85,8 @@ func TestAStrayArgumentIsNamedAndNothingIsSent(t *testing.T) {
 		}
 		x := explainCLIError(cmd, err)
 		want := `vf conversation send takes no arguments (got "hello", "there"); pass values with flags`
-		if x.Type != "usage_error" || x.Title != want || !strings.Contains(explained(x), "`vf conversation send --help` lists its flags") {
+		if x.Type != "usage_error" || x.Title != want || !strings.Contains(explained(x), "`vf conversation send --help` lists its flags") ||
+			!strings.Contains(explained(x), "To send it as a message: `--text 'hello there'`") {
 			t.Errorf("%s: got %+v", agent, x)
 		}
 		if got := output.IsAgentMode(); got != (agent == "--agent-mode=true") {

@@ -32,6 +32,7 @@ type strayArgsError struct {
 	path  string
 	args  []string
 	flags bool // the command has flags of its own
+	text  bool // it has --text, so the words were likely a message
 }
 
 func (e *strayArgsError) Error() string {
@@ -65,7 +66,7 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	// cobra checks arguments before PersistentPreRunE, the first place that
 	// applies --agent-mode, and the flags are parsed by now.
 	output.InitAgentMode(cmd)
-	return &strayArgsError{path: cmd.CommandPath(), args: args, flags: hasOwnFlags(cmd)}
+	return &strayArgsError{path: cmd.CommandPath(), args: args, flags: hasOwnFlags(cmd), text: cmd.Flags().Lookup("text") != nil}
 }
 
 // explainStrayArgs explains a strayArgsError. Nothing was run.
@@ -75,11 +76,15 @@ func explainStrayArgs(err error) (output.Explanation, bool) {
 		return output.Explanation{}, false
 	}
 	x := output.Explanation{Type: "usage_error", Title: e.Error(), Why: []string{"Nothing was run."}}
+	if e.text {
+		// `conversation send … hello there` is a message: say how to send it.
+		x.Next = append(x.Next, "To send it as a message: `--text "+shellQuote(strings.Join(e.args, " "))+"`")
+	}
 	if e.flags {
-		x.Next = []string{
+		x.Next = append(x.Next, []string{
 			"`" + e.path + " --help` lists its flags",
 			"A value with spaces needs quotes: `--name \"two words\"`",
-		}
+		}...)
 	}
 	return x, true
 }
