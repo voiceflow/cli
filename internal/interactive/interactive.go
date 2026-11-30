@@ -146,6 +146,7 @@ func formTheme() *huh.Theme {
 	t.Blurred.SelectSelector = t.Blurred.SelectSelector.Foreground(dimmed)
 	t.Blurred.SelectedPrefix = lipgloss.NewStyle().Foreground(dimmed).SetString("✓ ")
 	t.Blurred.UnselectedPrefix = lipgloss.NewStyle().SetString("  ")
+	wrapDescriptions(&t) // formwrap.go: a long description doesn't hide the input
 
 	return &t
 }
@@ -412,6 +413,7 @@ func buildFormField(m flagutil.FlagMeta) (huh.Field, flagBinding) {
 			if height > 10 {
 				height = 10
 			}
+			height = selectHeight(height, title, desc) // formwrap.go: show the options under the title and description
 			field := huh.NewSelect[string]().
 				Title(title).
 				Description(desc).
