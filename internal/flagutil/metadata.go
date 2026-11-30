@@ -1174,6 +1174,7 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 	}
 
 	// Priority 2 & 3: Per-variant flags (discriminated only)
+	unionType = unionValueType(unionType) // unionnullable.go: an OptionalNullable[T]'s variants live on T
 	for _, v := range u.Variants {
 		if !HasAnyFlagWithPrefix(cmd, v.FlagName) {
 			continue
@@ -1226,6 +1227,9 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 // setUnionFieldValue sets a union field on the request struct.
 // Handles both value (Shape) and pointer (*Shape) field types.
 func setUnionFieldValue(field reflect.Value, val reflect.Value, isPtr bool) {
+	if setOptionalNullable(field, val) { // unionnullable.go: an OptionalNullable[T] holds the built *T
+		return
+	}
 	if isPtr {
 		// field is *UnionType, val is *UnionType from reflect.New
 		field.Set(val)
