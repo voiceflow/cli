@@ -36,6 +36,7 @@ func initSendCmd(parent *cobra.Command) error {
 	}
 	flagutil.RegisterFlags(cmd, sendCmdMeta)
 	addNoCompileFlag(cmd) // autocompile.go: --no-compile
+	addShowDebugFlag(cmd) // reply.go: --show-debug
 	if err := flagutil.ValidateMeta[operations.StableConversationControllerSendRequest](sendCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for send: %w", err)
 	}
@@ -86,7 +87,7 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	compiled := compileAfterStaleSend(cmd, s, req, res) // autocompile.go: a stale turn compiles the draft for the next
-	if err := output.Result(cmd, res); err != nil {
+	if err := showTurn(cmd, res); err != nil {          // reply.go: what the agent said first; the other traces with --show-debug
 		return err
 	}
 	return compiled()
