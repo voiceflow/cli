@@ -260,6 +260,10 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 	if why, next, docs, ok := explainProjectKind(cmd, status, x.Message); ok {
 		x.Why, x.Next, x.Docs = why, next, docs
 	}
+	// doctype.go: a file the knowledge base doesn't take.
+	if why, next, ok := explainDocumentType(cmd, status, x.Message); ok {
+		x.Why, x.Next = why, next
+	}
 
 	// A server that says what to do knows better than these defaults.
 	if hints := stringList(fields["hints"]); len(hints) > 0 {
