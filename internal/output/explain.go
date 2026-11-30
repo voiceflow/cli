@@ -488,7 +488,7 @@ func Render(cmd *cobra.Command, x Explanation) {
 	if len(x.Next) > 0 {
 		fmt.Fprintln(w, "  "+u.Bold("Next:"))
 		for _, step := range x.Next {
-			fmt.Fprintln(w, "    "+styleCode(u, step))
+			fmt.Fprintln(w, "    "+u.Fit(styleCode(u, step), 4)) // ui/wrap.go: breaks between words at a terminal
 		}
 	}
 	if x.Docs != "" {

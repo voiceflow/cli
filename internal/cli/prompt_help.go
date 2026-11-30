@@ -30,7 +30,7 @@ func setPromptHelp(root *cobra.Command, u *ui.UI) {
 			standard(cmd, args)
 			return
 		}
-		writePromptHelp(u, cmd.OutOrStdout(), cmd)
+		writeWrapped(cmd.OutOrStdout(), helpWidth(cmd.OutOrStdout()), func(w io.Writer) { writePromptHelp(u, w, cmd) }) // helpwrap.go: between words
 	})
 }
 
