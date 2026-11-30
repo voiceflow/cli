@@ -38,6 +38,11 @@ type jqRunError struct {
 func (e *jqRunError) Error() string { return "jq error: " + e.err.Error() }
 func (e *jqRunError) Unwrap() error { return e.err }
 
+// ExitCode is 1, a failure of no listed kind. gojq's error() and halt_error
+// carry jq's own codes, and error()'s 5 is vf's "timed out" (exitcode.go),
+// which a pipeline might retry, repeating a write that went through.
+func (e *jqRunError) ExitCode() int { return ExitFailure }
+
 // jqRunFailed keeps what a filter ran on with the error it failed with.
 func jqRunFailed(input interface{}, err error) error {
 	return &jqRunError{input: input, err: err}

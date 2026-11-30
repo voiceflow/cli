@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/output"
 )
 
 const jqVariable = `{"variable":{"id":"6b0d-variable","name":"jq_probe","color":"#515A63"}}`
@@ -105,5 +107,24 @@ func TestAJqThatCannotRunFailsBeforeTheCommandRuns(t *testing.T) {
 		if err == nil || !strings.HasPrefix(err.Error(), "invalid --jq expression") || ran {
 			t.Errorf("--jq %s: ran=%v, err %v", jq, ran, err)
 		}
+	}
+}
+
+// agent-ci R4: `--jq 'error("no id")'` exited 5, gojq's code for error(),
+// which vf's table calls "timed out". A failed filter exits 1, in the
+// envelope as well.
+func TestAJqErrorExitsOneNotTimedOut(t *testing.T) {
+	_, stderr, err := runAgainstStdout(t, true, jqVariable, append(createVariable, "--jq", `error("no id")`)...)
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	if code := output.ExitCode(err); code != output.ExitFailure {
+		t.Errorf("exit code %d, want %d", code, output.ExitFailure)
+	}
+	var envelope struct {
+		ExitCode int `json:"exit_code"`
+	}
+	if jsonErr := json.Unmarshal([]byte(stderr), &envelope); jsonErr != nil || envelope.ExitCode != output.ExitFailure {
+		t.Errorf("envelope exit_code %d (%v):\n%s", envelope.ExitCode, jsonErr, stderr)
 	}
 }
