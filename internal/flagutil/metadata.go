@@ -104,6 +104,7 @@ type FlagMeta struct {
 // Flags that already exist as inherited persistent flags (e.g., global security
 // credentials) are skipped to prevent local flags from shadowing them.
 func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
+	meta = withConventionalShorthands(cmd, meta) // shorthands.go: -p and -e mean one thing everywhere
 	for _, m := range meta {
 		m.Description = flagDescription(m.Description) // see description.go
 		m.Description = describeList(m)                // listflags.go: how to pass several values
