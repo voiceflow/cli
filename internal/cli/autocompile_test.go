@@ -16,9 +16,16 @@ import (
 	"github.com/voiceflow/cli/internal/output"
 )
 
-// conversationServer answers compile with compileStatus, and a conversation
-// with answer. It records each request as "compile" or "conversation".
+// conversationServer answers compile with compileStatus, the user's state
+// with a conversation going, and a conversation with answer. It records each
+// request as "compile", "state" or "conversation".
 func conversationServer(t *testing.T, compileStatus int, answer string) (url string, requests func() []string) {
+	return conversationServerWithState(t, compileStatus, answer, 200, goingState)
+}
+
+// conversationServerWithState is conversationServer, with the user's state
+// answered with stateStatus and state.
+func conversationServerWithState(t *testing.T, compileStatus int, answer string, stateStatus int, state string) (url string, requests func() []string) {
 	t.Helper()
 	var mu sync.Mutex
 	var seen []string
@@ -27,14 +34,22 @@ func conversationServer(t *testing.T, compileStatus int, answer string) (url str
 		mu.Lock()
 		defer mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		if strings.HasSuffix(r.URL.Path, "/compile") {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/compile"):
 			seen = append(seen, "compile")
 			w.WriteHeader(compileStatus)
 			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
-			return
+		case strings.Contains(r.URL.Path, "/conversation-state/"):
+			seen = append(seen, "state")
+			if r.Method != http.MethodGet || r.URL.Query().Get("version") != "draft" {
+				t.Errorf("read the state with %s %s", r.Method, r.URL)
+			}
+			w.WriteHeader(stateStatus)
+			io.WriteString(w, state)
+		default:
+			seen = append(seen, "conversation")
+			io.WriteString(w, answer)
 		}
-		seen = append(seen, "conversation")
-		io.WriteString(w, answer)
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL, func() []string {
@@ -68,6 +83,11 @@ const (
 	freshTurn = `{"traces":[],"needsRecompile":false}`
 	staleTurn = `{"traces":[],"needsRecompile":true}`
 	script    = `{"userID":"u1","transcriptID":null,"needsRecompile":false,"turns":[],"notSent":[]}`
+	// The state of a user with a conversation going, and of one with none:
+	// the API's answer for a user ID it hasn't met, or whose conversation
+	// ended.
+	goingState = `{"state":{"stack":[{"diagramID":"d1","nodeID":"n1","storage":{},"variables":{}}],"storage":{},"variables":{"name":"Sam"}}}`
+	noneState  = `{"state":{"stack":[],"storage":{},"variables":{}}}`
 )
 
 func TestAConversationWithTheDraftCompilesItFirst(t *testing.T) {
@@ -83,10 +103,11 @@ func TestAConversationWithTheDraftCompilesItFirst(t *testing.T) {
 		{"run-script --no-compile", script, append([]string{"run-script", "-m", `["hi"]`, "--no-compile"}, scope...), "conversation"},
 		{"run-script on published", script, append([]string{"run-script", "-m", `["hi"]`, "--version-param", "published"}, scope...), "conversation"},
 		{"a launch compiles first", freshTurn, append(send, "-a", `{"type":"launch"}`), "compile conversation"},
-		{"a later turn doesn't", freshTurn, append(send, "-a", `{"type":"text","payload":"hi"}`), "conversation"},
-		{"a stale turn compiles after", staleTurn, append(send, "-a", `{"type":"text","payload":"hi"}`), "conversation compile"},
-		{"a stale turn compiles after, -o json", staleTurn, append(send, "-a", `{"type":"text","payload":"hi"}`, "-o", "json"), "conversation compile"},
+		{"a later turn doesn't", freshTurn, append(send, "-a", `{"type":"text","payload":"hi"}`), "state conversation"},
+		{"a stale turn compiles after", staleTurn, append(send, "-a", `{"type":"text","payload":"hi"}`), "state conversation compile"},
+		{"a stale turn compiles after, -o json", staleTurn, append(send, "-a", `{"type":"text","payload":"hi"}`, "-o", "json"), "state conversation compile"},
 		{"a stale turn with --no-compile", staleTurn, append(send, "-a", `{"type":"text","payload":"hi"}`, "--no-compile"), "conversation"},
+		{"a later turn on published", freshTurn, []string{"send", "-u", "u1", "-v", "published", "-p", "p1", "-e", "main", "--text", "hi"}, "conversation"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -104,6 +125,47 @@ func TestAConversationWithTheDraftCompilesItFirst(t *testing.T) {
 			}
 			if strings.Contains(c.name, "-o json") && !strings.Contains(out, `"needsRecompile":true`) {
 				t.Errorf("the answer wasn't printed as it came:\n%s", out)
+			}
+		})
+	}
+}
+
+// A first --text to a user ID with no conversation going starts one, so it
+// compiles the draft first, as a launch does. It ran the old build, and vf
+// said so only after.
+func TestAFirstMessageCompilesTheDraftFirst(t *testing.T) {
+	send := []string{"send", "-u", "new-user", "-v", "draft", "-p", "p1", "-e", "main"}
+	cases := []struct {
+		name        string
+		stateStatus int
+		state       string
+		args        []string
+		want        string
+	}{
+		{"--text to a new user", 200, noneState, []string{"--text", "hi"}, "state compile conversation"},
+		{"a text action to a new user", 200, noneState, []string{"-a", `{"type":"text","payload":"hi"}`}, "state compile conversation"},
+		{"--body to a new user", 200, noneState, []string{"--body", `{"action":{"type":"text","payload":"hi"},"version":"draft"}`}, "state compile conversation"},
+		{"a user the API has no state for", 404, `{"message":"Not found"}`, []string{"--text", "hi"}, "state compile conversation"},
+		{"a conversation going", 200, goingState, []string{"--text", "hi"}, "state conversation"},
+		{"a state vf can't read", 500, `{"message":"boom"}`, []string{"--text", "hi"}, "state conversation"},
+		{"--no-compile reads nothing first", 200, noneState, []string{"--text", "hi", "--no-compile"}, "conversation"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			url, requests := conversationServerWithState(t, 200, freshTurn, c.stateStatus, c.state)
+			out, err := runConversation(t, url, append(send, c.args...)...)
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			if got := strings.Join(requests(), " "); got != c.want {
+				t.Errorf("requests = %q, want %q", got, c.want)
+			}
+			compiled := strings.Contains(c.want, "compile")
+			if says := strings.Contains(out, "Compiled the draft of main"); says != compiled {
+				t.Errorf("compiled %v, but saying so is %v:\n%s", compiled, says, out)
+			}
+			if strings.Contains(out, "older build") {
+				t.Errorf("warned of an older build:\n%s", out)
 			}
 		})
 	}
