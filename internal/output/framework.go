@@ -36,19 +36,19 @@ func explainProjectKind(cmd *cobra.Command, status int, message string) (why, ne
 	project := projectNamed(cmd)
 	switch {
 	case status == 404 && strings.Contains(message, "does not have any environments"):
-		return []string{
-			capitalize(project) + " is an older Voiceflow project (v3): it still uses the fixed development, staging and production versions, and hasn't moved to environments, which vf's commands work with.",
-		}, []string{
+		why = []string{capitalize(project) + " is an older Voiceflow project (v3): it still uses the fixed development, staging and production versions, and hasn't moved to environments, which vf's commands work with."}
+		next = []string{
 			anotherProject(cmd),
 			"Or move it to environments in Voiceflow: Settings → General → Danger zone → Migrate to environments. Update anything that uses the old aliases first",
-		}, migrateDocsURL, true
+		}
+		return why, next, migrateDocsURL, true
 	case status == 400 && strings.Contains(message, "is not an agent project"):
-		return []string{
-			capitalize(project) + " isn't an Agent Framework project: it uses Conversation Flow, and this works only in Agent Framework projects.",
-		}, []string{
+		why = []string{capitalize(project) + " isn't an Agent Framework project: it uses Conversation Flow, and this works only in Agent Framework projects."}
+		next = []string{
 			anotherProject(cmd),
 			"Or switch it to the Agentic framework in Voiceflow: Settings → General. The switch can't be undone",
-		}, frameworkDocsURL, true
+		}
+		return why, next, frameworkDocsURL, true
 	}
 	return nil, nil, "", false
 }

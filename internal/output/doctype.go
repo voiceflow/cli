@@ -28,9 +28,7 @@ func explainDocumentType(cmd *cobra.Command, status int, message string) (why, n
 	if f := cmd.Flags().Lookup("file"); f != nil && f.Value.String() != "" {
 		file = filepath.Base(f.Value.String())
 	}
-	return []string{
-		file + " isn't a type the knowledge base takes. vf names a file's type from its extension, and the knowledge base takes " + documentTypes + " files.",
-	}, []string{
-		"Save it as " + documentTypes + ", converting it if need be, then run it again",
-	}, true
+	why = []string{file + " isn't a type the knowledge base takes. vf names a file's type from its extension, and the knowledge base takes " + documentTypes + " files."}
+	next = []string{"Save it as " + documentTypes + ", converting it if need be, then run it again"}
+	return why, next, true
 }
