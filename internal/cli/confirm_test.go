@@ -223,6 +223,9 @@ func TestUsageListsYes(t *testing.T) {
 	if n := strings.Count(out, `flag "-y --yes" help="`+yesHelp+`"`); n != len(deletes(t)) {
 		t.Errorf("vf --usage should list -y/--yes under every delete, found %d", n)
 	}
+	if !strings.Contains(out, `flag "-y --yes" help="`+mergeYesHelp+`"`) {
+		t.Errorf("vf --usage should list -y/--yes under environment merge")
+	}
 }
 
 // A delete the spec adds later is covered by its name alone, and -y is

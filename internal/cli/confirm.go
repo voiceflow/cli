@@ -19,7 +19,8 @@
 //
 // Every command named delete or delete-* asks. They are found at startup,
 // so a delete the spec adds later asks too, without editing ~35 generated
-// files.
+// files. `environment merge` asks as well: it puts a version live on Main
+// (merge.go).
 
 package cli
 
@@ -50,15 +51,23 @@ const yesHelp = "Delete without asking first. vf asks only at a terminal: script
 
 func init() { client.BeforeChange = confirmChange }
 
-// askFirst makes every delete under root ask before it sends, and gives each
-// --yes to skip the question: -y too, where the command doesn't already use
-// it for something else.
+// askFirst makes every delete under root, and `environment merge`, ask
+// before it sends, and gives each --yes to skip the question: -y too, where
+// the command doesn't already use it for something else.
 func askFirst(root *cobra.Command) {
 	var yesFlags []yesFlag
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
-		if isDelete(c) {
-			if y, ok := addYes(c, yesHelp); ok {
+		help := ""
+		switch {
+		case isDelete(c):
+			help = yesHelp
+		case isMerge(c):
+			help = mergeYesHelp
+			c.Long = mergeLong // merge.go: say that it goes live at once
+		}
+		if help != "" {
+			if y, ok := addYes(c, help); ok {
 				yesFlags = append(yesFlags, y)
 			}
 		}
@@ -165,7 +174,11 @@ func confirmChange(cmd *cobra.Command, req *http.Request) error {
 	if !asks(cmd) {
 		return nil
 	}
-	yes, err := askYesNo(req.Context(), "Delete "+deleteTarget(cmd)+"?", "This can't be undone.")
+	title, note := "Delete "+deleteTarget(cmd)+"?", "This can't be undone."
+	if isMerge(cmd) {
+		title, note = mergeQuestion(cmd, req)
+	}
+	yes, err := askYesNo(req.Context(), title, note)
 	switch {
 	case err != nil:
 		return fmt.Errorf("%w (%v)", errNotConfirmed, err)
