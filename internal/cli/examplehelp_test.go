@@ -94,7 +94,7 @@ func TestEveryExampleRunsAsWritten(t *testing.T) {
 			}
 			if i == 0 {
 				c.LocalFlags().VisitAll(func(f *pflag.Flag) {
-					if !isRequired(f) || f.Hidden || f.Changed {
+					if !isRequired(f) || needsAForm(f) || f.Hidden || f.Changed || flagutil.StoodInFor(c, flagsIn(args), f.Name) {
 						return
 					}
 					t.Errorf("%s: example %q leaves out required --%s", c.CommandPath(), line, f.Name)
@@ -110,7 +110,7 @@ func TestEveryExampleRunsAsWritten(t *testing.T) {
 				// A union that isn't optional, like a body that is one as a
 				// whole, needs one of its forms.
 				c.LocalFlags().VisitAll(func(f *pflag.Flag) {
-					if len(f.Annotations[flagutil.UnionNeedsAForm]) > 0 && !f.Hidden && !unionSetIn(args, f.Name) {
+					if len(f.Annotations[flagutil.UnionNeedsAForm]) > 0 && !f.Hidden && !unionSetIn(args, f.Name) && !flagutil.StoodInFor(c, flagsIn(args), f.Name) {
 						t.Errorf("%s: example %q gives --%s none of its forms", c.CommandPath(), line, f.Name)
 					}
 				})

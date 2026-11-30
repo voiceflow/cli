@@ -69,9 +69,9 @@ func TestAFormsFieldsAreRequiredOnlyWithIt(t *testing.T) {
 	}
 
 	for path, want := range map[string][]string{
-		"evaluation create": {"project-id"},
-		"test turn create":  {"environment-alias", "project-id"},
-		"tool create":       {"environment-alias", "project-id"},
+		"evaluation create": {"body-param", "project-id"},
+		"test turn create":  {"body-param", "environment-alias", "project-id"},
+		"tool create":       {"body-param", "environment-alias", "project-id"},
 	} {
 		c, _, err := root.Find(strings.Fields(path))
 		if err != nil {
@@ -87,6 +87,50 @@ func TestAFormsFieldsAreRequiredOnlyWithIt(t *testing.T) {
 	}
 }
 
+// A union that can't be left out is listed among the required flags, and its
+// help says how it can be given.
+func TestAUnionThatNeedsAFormIsRequired(t *testing.T) {
+	root := testRoot(t)
+	unions := 0
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			if f.Hidden || !needsAForm(f) {
+				return
+			}
+			unions++
+			help := groupedFlagUsages(c.LocalFlags())
+			required, _, _ := strings.Cut(help, "Optional Flags:")
+			if !strings.HasPrefix(help, "Required Flags:") || !strings.Contains(required, "--"+f.Name+" ") {
+				t.Errorf("%s --help doesn't list --%s under Required Flags", c.CommandPath(), f.Name)
+			}
+			if !strings.Contains(f.Usage, "[required") {
+				t.Errorf("%s --%s: help %q doesn't say it is required", c.CommandPath(), f.Name, f.Usage)
+			}
+		})
+	}
+	walk(root)
+	if unions < 15 {
+		t.Errorf("checked only %d unions that need a form", unions)
+	}
+
+	send := find(t, root, "conversation", "send")
+	if got := requiredFlagNames(send); !slices.Contains(got, "action") {
+		t.Errorf("vf conversation send --help: Required Flags %v, want --action among them", got)
+	}
+	// --text gives the action too, so help says either will do.
+	if got := send.Flags().Lookup("action").Usage; !strings.HasSuffix(got, " [required, or --text]") {
+		t.Errorf("conversation send --action: %q, want it to end \" [required, or --text]\"", got)
+	}
+	c := find(t, root, "evaluation", "create")
+	if got, want := c.Flags().Lookup("body-param").Usage, "[required: this, or one form's --body-param.* flags]"; !strings.HasSuffix(got, want) {
+		t.Errorf("evaluation create --body-param: %q, want it to end %q", got, want)
+	}
+}
+
 // An example gives a form every field it requires, so it runs as written.
 func TestFixExampleGivesAFormItsRequiredFields(t *testing.T) {
 	root := &cobra.Command{Use: "vf"}
@@ -97,6 +141,7 @@ func TestFixExampleGivesAFormItsRequiredFields(t *testing.T) {
 		create.Flags().String("body-param."+name, "", "")
 	}
 	_ = create.Flags().SetAnnotation("body-param", flagutil.UnionNeedsAForm, []string{"body-param.user"})
+	_ = create.Flags().SetAnnotation("body-param", "speakeasy:required", []string{"true"})
 	for _, name := range []string{"body-param.user.text", "body-param.user.enabled"} {
 		_ = create.Flags().SetAnnotation(name, flagutil.RequiredWithForm, []string{"body-param.user"})
 	}

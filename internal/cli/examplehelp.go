@@ -123,13 +123,14 @@ func quoteValues(c *cobra.Command, words []string) []string {
 
 // missingRequired is " --flag <value>" for each required flag of c that
 // words don't set, in the order help lists them. A union that isn't
-// optional, like a body that is one as a whole, gets its first form when
-// words set none. A form's own fields are required only with it
+// optional, like a body that is one as a whole, is required too, but gets
+// its first form when words set none. A form's own fields are required only with it
 // (flagutil.RequiredWithForm), so they come with the form.
 func missingRequired(c *cobra.Command, words []string) []string {
 	var add []string
+	given := flagsIn(words)
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
-		if f.Hidden || !isRequired(f) || setIn(words, f) {
+		if f.Hidden || !isRequired(f) || needsAForm(f) || setIn(words, f) || flagutil.StoodInFor(c, given, f.Name) {
 			return
 		}
 		add = append(add, "--"+f.Name)
@@ -138,13 +139,30 @@ func missingRequired(c *cobra.Command, words []string) []string {
 		}
 	})
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
-		form := f.Annotations[flagutil.UnionNeedsAForm]
-		if f.Hidden || len(form) == 0 || unionSetIn(slices.Concat(words, add), f.Name) {
+		if f.Hidden || !needsAForm(f) || unionSetIn(slices.Concat(words, add), f.Name) || flagutil.StoodInFor(c, given, f.Name) {
 			return
 		}
-		add = append(add, aForm(c, form[0])...)
+		add = append(add, aForm(c, f.Annotations[flagutil.UnionNeedsAForm][0])...)
 	})
 	return add
+}
+
+// flagsIn is the names of the flags words set: --name, --name=value.
+func flagsIn(words []string) []string {
+	var names []string
+	for _, w := range words {
+		if name, ok := strings.CutPrefix(w, "--"); ok {
+			name, _, _ = strings.Cut(name, "=")
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// needsAForm reports whether f is a union that must be given one of its
+// forms. It is required, but its forms' flags give it as well as its own.
+func needsAForm(f *pflag.Flag) bool {
+	return len(f.Annotations[flagutil.UnionNeedsAForm]) > 0
 }
 
 // aForm is the flags and values that give a union the form variant, its

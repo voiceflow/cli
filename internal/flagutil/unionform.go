@@ -16,6 +16,10 @@
 // "[required with --body-param.boolean.*]" among the optional flags, and is
 // annotated with its form instead of speakeasy:required. A form given without
 // one of them still fails, as before, naming it.
+//
+// And it lists such a union among the required flags. `conversation send`
+// can't run without --action, but help showed it under Optional Flags, so
+// people left it out and learned otherwise from the error.
 
 package flagutil
 
@@ -30,9 +34,11 @@ import (
 // variants have no flags of their own.
 const UnionNeedsAForm = "vf:union-needs-a-form"
 
-// markUnionNeedsAForm annotates m's flag when the union isn't optional.
+// markUnionNeedsAForm annotates m's flag when the union isn't optional, and
+// marks it required, so help lists it among the required flags.
 func markUnionNeedsAForm(cmd *cobra.Command, m FlagMeta) {
-	if m.Union == nil || m.Union.Optional || cmd.Flags().Lookup(m.FlagName) == nil {
+	f := cmd.Flags().Lookup(m.FlagName)
+	if m.Union == nil || m.Union.Optional || f == nil {
 		return
 	}
 	form := m.FlagName
@@ -40,6 +46,19 @@ func markUnionNeedsAForm(cmd *cobra.Command, m FlagMeta) {
 		form = m.Union.Variants[0].FlagName
 	}
 	_ = cmd.Flags().SetAnnotation(m.FlagName, UnionNeedsAForm, []string{form})
+	_ = cmd.Flags().SetAnnotation(m.FlagName, "speakeasy:required", []string{"true"})
+	if !strings.Contains(f.Usage, "[required") {
+		f.Usage = strings.TrimSpace(f.Usage + " " + requiredUnion(m))
+	}
+}
+
+// requiredUnion is the marker a required union's help ends with. One with
+// forms is given by its own flag or by one form's flags.
+func requiredUnion(m FlagMeta) string {
+	if len(m.Union.Variants) == 0 {
+		return "[required]"
+	}
+	return "[required: this, or one form's --" + m.FlagName + ".* flags]"
 }
 
 // RequiredWithForm annotates a field a union's form requires. Its value is

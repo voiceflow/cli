@@ -42,10 +42,8 @@ const sendExample = `  vf conversation send --user-id <id> --project-id <id> --e
 func addTextFlag(cmd *cobra.Command) {
 	cmd.Flags().String(textFlag, "", `The message to send, as the user would type it: vf sends {"type":"text","payload":"<message>"}. Use --action instead for any other action, such as a launch.`)
 	// --text gives the action as well, so an example needn't use --action
-	// (see examplehelp.go).
-	if f := cmd.Flags().Lookup(actionFlag); f != nil {
-		delete(f.Annotations, flagutil.UnionNeedsAForm)
-	}
+	// (see examplehelp.go), and help says either will do.
+	flagutil.StandIn(cmd, textFlag, actionFlag)
 	cmd.Example = sendExample
 }
 
