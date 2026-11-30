@@ -140,8 +140,8 @@ func TestDocsSearchJSONPrintsAnEmptyListForNoMatches(t *testing.T) {
 func TestDocsSearchJSONAppliesJq(t *testing.T) {
 	results := []docsSearchResult{{Title: "Personal access tokens", Page: "api-reference/authentication"}}
 
-	if got := writeJSON(t, results, ".[0].page"); strings.TrimSpace(got) != `"api-reference/authentication"` {
-		t.Fatalf("printed %q, want only the page", got)
+	if got := writeJSON(t, results, ".[0].page"); got != "api-reference/authentication\n" {
+		t.Fatalf("printed %q, want only the page, unquoted as other commands print a string", got)
 	}
 	if got := writeJSON(t, results, ""); !strings.Contains(got, `"title": "Personal access tokens"`) {
 		t.Fatalf("printed %q, want the whole list", got)

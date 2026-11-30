@@ -795,16 +795,9 @@ func printResponseHeadersPretty(w io.Writer, headers http.Header, colorize bool)
 	}
 }
 
-// outputJqResults marshals and prints each jq filter result as indented JSON.
+// outputJqResults prints each jq filter result.
 func outputJqResults(out io.Writer, results []interface{}, colorize bool) error {
-	for _, result := range results {
-		data, err := json.MarshalIndent(result, "", "  ")
-		if err != nil {
-			return fmt.Errorf("failed to marshal jq result: %w", err)
-		}
-		printJSON(out, data, colorize)
-	}
-	return nil
+	return WriteJqResults(out, results, colorize) // jqraw.go: a string prints raw, as jq -r prints it
 }
 
 // applyJqToRawJSON applies a jq expression to raw JSON bytes.

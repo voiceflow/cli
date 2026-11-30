@@ -183,7 +183,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	rootCmd.PersistentFlags().String("color", "auto", "Control colored output: auto (color when output is a TTY), always, or never. Respects NO_COLOR and FORCE_COLOR env vars.")
 
 	// jq filtering flag
-	rootCmd.PersistentFlags().StringP("jq", "q", "", "Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')")
+	rootCmd.PersistentFlags().StringP("jq", "q", "", output.JqUsage) // output/jqraw.go: says strings print raw and -o is ignored
 
 	// Global server URL flag
 	rootCmd.PersistentFlags().String("server-url", "", "Override the default server URL")
