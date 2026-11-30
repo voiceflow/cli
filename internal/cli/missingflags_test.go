@@ -90,3 +90,18 @@ func TestAndList(t *testing.T) {
 		}
 	}
 }
+
+// `conversation send` without an action names --text first, the plain way to
+// give one, and its command line uses it.
+func TestAMissingActionNamesText(t *testing.T) {
+	x := runWithStdin(t, "", "conversation", "send", "-p", "p1", "-e", "main", "-v", "draft")
+	all := explained(x)
+	for _, want := range []string{
+		"vf conversation send needs --user-id and --text (or --action)",
+		"--user-id <value> --text <value>`",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %q in:\n%s", want, all)
+		}
+	}
+}

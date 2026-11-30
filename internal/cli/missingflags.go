@@ -29,6 +29,9 @@ func explainMissingFlags(cmd *cobra.Command, flags []string) output.Explanation 
 	names := make([]string, len(flags))
 	for i, f := range flags {
 		names[i] = "--" + f
+		if stand := flagutil.StandInFor(cmd, f); stand != "" {
+			names[i] = "--" + stand + " (or --" + f + ")" // standin.go: `send --text` gives the action
+		}
 	}
 	x := output.Explanation{
 		Type:  "missing_flag",
@@ -83,8 +86,12 @@ func explainMissingFlags(cmd *cobra.Command, flags []string) output.Explanation 
 
 	// A program reading the JSON gets the flags as a list, too.
 	if output.WantsJSONError(cmd) {
-		for _, name := range names {
-			x.Details = append(x.Details, output.FieldError{Flag: name, Message: "required"})
+		for _, f := range flags {
+			msg := "required"
+			if stand := flagutil.StandInFor(cmd, f); stand != "" {
+				msg = "required, or --" + stand
+			}
+			x.Details = append(x.Details, output.FieldError{Flag: "--" + f, Message: msg})
 		}
 	}
 	return x
@@ -101,6 +108,9 @@ func commandLineWith(cmd *cobra.Command, missing []string) string {
 		}
 	})
 	for _, name := range missing {
+		if stand := flagutil.StandInFor(cmd, name); stand != "" {
+			name = stand // the simpler way to give it
+		}
 		words = append(words, "--"+name, "<value>")
 	}
 	return strings.Join(words, " ")

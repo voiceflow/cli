@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // StandsFor annotates a flag that gives the value of other flags, named in
@@ -40,4 +41,15 @@ func StoodInFor(cmd *cobra.Command, names []string, name string) bool {
 		}
 	}
 	return false
+}
+
+// StandInFor is the flag that stands in for name on cmd, or "" when none does.
+func StandInFor(cmd *cobra.Command, name string) string {
+	stand := ""
+	cmd.Flags().VisitAll(func(f *pflag.Flag) {
+		if stand == "" && slices.Contains(f.Annotations[StandsFor], name) {
+			stand = f.Name
+		}
+	})
+	return stand
 }
