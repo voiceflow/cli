@@ -252,6 +252,7 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 				}
 				v = reflect.ValueOf(&req).Elem() // refresh after unmarshal
 			}
+			warnUnknownKeys(cmd, "--"+bodyFlagName, []byte(bodyJSON), bodyValue(v, bodyFieldPath)) // unknownkeys.go: say which keys the SDK dropped
 			bodyPrePopulated = true
 		}
 	}
@@ -283,6 +284,7 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 				}
 				v = reflect.ValueOf(&req).Elem() // refresh after unmarshal
 			}
+			warnUnknownKeys(cmd, "stdin", stdinData, bodyValue(v, bodyFieldPath)) // unknownkeys.go: say which keys the SDK dropped
 			bodyPrePopulated = true
 		}
 	}
@@ -375,6 +377,7 @@ func BuildRequestBody[T any](cmd *cobra.Command, flagName string, annotations st
 	if err := utils.UnmarshalJsonFromString(requestData, &req, annotations); err != nil {
 		return nil, fmt.Errorf("invalid %s: %w", flagName, err)
 	}
+	warnUnknownKeys(cmd, bodySource(cmd, flagName), []byte(requestData), reflect.ValueOf(&req).Elem()) // unknownkeys.go: say which keys the SDK dropped
 	return &req, nil
 }
 
@@ -870,6 +873,7 @@ func buildJSONField(cmd *cobra.Command, v reflect.Value, m FlagMeta) error {
 		}
 		field.Set(target.Elem())
 	}
+	warnUnknownKeys(cmd, "--"+m.FlagName, []byte(val), field) // unknownkeys.go: say which keys the SDK dropped
 
 	return nil
 }
@@ -1190,6 +1194,7 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 			return fmt.Errorf("invalid value for --%s: %w", m.FlagName, err)
 		}
 		setUnionFieldValue(unionField, target, isPtr)
+		warnUnknownKeys(cmd, "--"+m.FlagName, []byte(jsonStr), target) // unknownkeys.go: say which keys the SDK dropped
 		return nil
 	}
 
@@ -1216,6 +1221,7 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 				return fmt.Errorf("invalid value for --%s: %w", v.FlagName, err)
 			}
 			injectDiscriminator(variantPtr.Elem(), u.DiscriminatorKey, v.DiscriminatorValue)
+			warnUnknownKeys(cmd, "--"+v.FlagName, []byte(jsonStr), variantPtr) // unknownkeys.go: say which keys the SDK dropped
 			unionVal := assembleUnionValue(unionType, v.FieldName, variantPtr)
 			setUnionFieldValue(unionField, unionVal, isPtr)
 			return nil
