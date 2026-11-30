@@ -31,6 +31,7 @@ func initGetCmd(parent *cobra.Command) error {
 		RunE:    runGetCmd,
 	}
 	flagutil.RegisterFlags(cmd, getCmdMeta)
+	addShowDebugFlag(cmd) // runview.go: --show-debug
 	if err := flagutil.ValidateMeta[operations.StableTestRunControllerGetRequest](getCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for get: %w", err)
 	}
@@ -76,7 +77,7 @@ func runGetCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
-	if err := output.Result(cmd, res); err != nil {
+	if err := showRun(cmd, res); err != nil { // runview.go: the verdict, then the turns; the logs with --show-debug
 		return err
 	}
 	return nil

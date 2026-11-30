@@ -95,15 +95,20 @@ func TestOutputTableShowsWhatAConversationSaid(t *testing.T) {
 }
 
 // fix-verifier:N5: a test run's logs printed as `UNKNOWNRAW  TYPE`, then
-// the run.
+// the run. Round-4 #13: then each log's type, and neither the user's words
+// (payload.payload) nor the agent's (payload.payload.message).
 func TestOutputTableShowsATestRunsLogs(t *testing.T) {
 	lines := tableLines(t, `{"run":{"id":"R1","testID":"T1","status":"passed","failReason":null,"totalChecks":1,"passedChecks":1,"totalCredits":0.5,"createdAt":"2026-11-30T17:24:13Z",
 		"logs":[{"id":"l1","type":"action","payload":{"type":"launch"},"createdAt":"2026-11-30T17:24:14Z","seq":1},
-		        {"id":"l2","type":"trace","payload":{"type":"text","payload":{"message":"Hi"}},"createdAt":"2026-11-30T17:24:15Z","seq":2}]}}`,
+		        {"id":"l2","type":"trace","payload":{"type":"text","payload":{"message":"Hi"}},"createdAt":"2026-11-30T17:24:15Z","seq":2},
+		        {"id":"l3","type":"action","payload":{"type":"text","payload":"Where is my order?"},"createdAt":"2026-11-30T17:24:16Z","seq":3},
+		        {"id":"l4","type":"trace","payload":{"type":"block","payload":{"blockID":"b1"}},"createdAt":"2026-11-30T17:24:17Z","seq":4}]}}`,
 		"test", "run", "get", "-p", "p1", "-e", "main", "--run-id", "R1")
 	wantLines(t, lines,
-		"ID TYPE PAYLOAD TYPE CREATED AT SEQ",
+		"ID TYPE PAYLOAD TYPE MESSAGE CREATED AT SEQ",
 		"l1 action launch 2026-11-30T17:24:14Z 1",
-		"l2 trace text 2026-11-30T17:24:15Z 2",
+		"l2 trace text Hi 2026-11-30T17:24:15Z 2",
+		"l3 action text Where is my order? 2026-11-30T17:24:16Z 3",
+		"l4 trace block 2026-11-30T17:24:17Z 4",
 		"STATUS passed")
 }
