@@ -668,6 +668,7 @@ func extractErrorResponseHeaders(err error) http.Header {
 // remain as arrays. Key order is not guaranteed; callers relying on deterministic output
 // should sort separately (json.Marshal sorts map keys; printResponseHeadersPretty sorts explicitly).
 func flattenHeaders(headers http.Header) map[string]interface{} {
+	headers = redactResponseHeaders(headers) // headerredact.go: no credentials, as --debug
 	if len(headers) == 0 {
 		return nil
 	}
@@ -753,6 +754,7 @@ func outputWithHeaders(out io.Writer, content interface{}, headers http.Header, 
 // printResponseHeadersPretty prints HTTP response headers in aligned key-value
 // format, similar to prettyPrint but as a separate section.
 func printResponseHeadersPretty(w io.Writer, headers http.Header, colorize bool) {
+	headers = redactResponseHeaders(headers) // headerredact.go: no credentials, as --debug
 	if len(headers) == 0 {
 		return
 	}
