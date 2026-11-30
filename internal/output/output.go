@@ -282,6 +282,9 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		if writeDocument(cmd, out, content) { // document.go: a prompt's page, as a document
 			return nil
 		}
+		if writeDone(cmd, out, content) { // done.go: an update's or a delete's message, as a ✓ line
+			return nil
+		}
 		if err := prettyPrint(out, content, colorize); err != nil {
 			return err
 		}
