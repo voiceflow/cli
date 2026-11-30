@@ -278,6 +278,7 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 				WithWidth(width).
 				WithTheme(theme).
 				WithShowHelp(false)
+			form = escCancels(form) // esccancel.go: Esc cancels it, as Ctrl-C does
 
 			if err := form.Run(); err != nil {
 				return fmt.Errorf("interactive prompt: %w", err)
@@ -313,6 +314,7 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 			WithWidth(width).
 			WithTheme(theme).
 			WithShowHelp(false)
+		confirmForm = escCancels(confirmForm) // esccancel.go: Esc cancels it, as Ctrl-C does
 
 		if err := confirmForm.Run(); err != nil {
 			return fmt.Errorf("interactive prompt: %w", err)
@@ -324,6 +326,7 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 					WithWidth(width).
 					WithTheme(theme).
 					WithShowHelp(false)
+				optForm = escCancels(optForm) // esccancel.go: Esc cancels it, as Ctrl-C does
 
 				if err := optForm.Run(); err != nil {
 					return fmt.Errorf("interactive prompt: %w", err)
@@ -630,6 +633,7 @@ func PromptForBodyJSON(cmd *cobra.Command, flagName, description string) error {
 		WithWidth(formWidth()).
 		WithTheme(formTheme()).
 		WithShowHelp(false)
+	form = escCancels(form) // esccancel.go: Esc cancels it, as Ctrl-C does
 
 	if err := form.Run(); err != nil {
 		return fmt.Errorf("interactive prompt: %w", err)

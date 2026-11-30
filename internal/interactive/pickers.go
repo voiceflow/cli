@@ -347,8 +347,9 @@ func askInForm(title, desc string, value *string) error {
 }
 
 // runField runs one field in its own form, as PromptAndSetFlags runs each.
+// Esc cancels it (esccancel.go).
 func runField(f huh.Field) error {
-	return huh.NewForm(huh.NewGroup(f)).
+	return escCancels(huh.NewForm(huh.NewGroup(f))).
 		WithWidth(formWidth()).
 		WithTheme(formTheme()).
 		WithShowHelp(false).
