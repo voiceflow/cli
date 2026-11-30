@@ -144,6 +144,9 @@ func explainWith(cmd *cobra.Command, err error, status int, body string, checkAc
 	if x, ok := explainTransport(cmd, err); ok {
 		return x
 	}
+	if x, ok := explainBadBody(cmd, err); ok { // badbody.go: name the missing field, not the head of the chain
+		return x
+	}
 	return Explanation{Type: "error", Title: action(cmd) + ": " + firstLine(err.Error())}
 }
 

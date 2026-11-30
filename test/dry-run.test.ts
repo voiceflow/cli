@@ -111,7 +111,7 @@ describe('--dry-run', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).not.toContain(PREVIEWED);
-    expect(result.stderr).toContain('error serializing request body');
+    expect(result.stderr).toContain("the request wasn't sent");
   });
 });
 
