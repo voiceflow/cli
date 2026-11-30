@@ -34,6 +34,7 @@ func initUpdateCmd(parent *cobra.Command) error {
 		RunE:    runUpdateCmd,
 	}
 	flagutil.RegisterFlags(cmd, updateCmdMeta)
+	addWait(cmd) // docready.go: --wait waits until new text is processed
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerUpdateV2Request](updateCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for update: %w", err)
 	}
@@ -79,9 +80,10 @@ func runUpdateCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return output.Error(cmd, err)
 	}
+	processed := whenReprocessed(cmd, req) // docready.go: with --wait, polls until new text is processed
 
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return processed() // docready.go: whether it's ready, and how to check
 }

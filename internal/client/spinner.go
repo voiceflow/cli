@@ -59,6 +59,15 @@ func WithSpinnerMessage(ctx context.Context, msg string) context.Context {
 	return context.WithValue(ctx, spinnerMessageKey{}, msg)
 }
 
+type noSpinnerKey struct{}
+
+// WithoutSpinner makes requests made with ctx draw no spinner of their own,
+// for a wait that draws one across many requests: `vf document create-text
+// --wait` polls the document, and a spinner per poll would fight its own.
+func WithoutSpinner(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noSpinnerKey{}, true)
+}
+
 // spinnerMessage is what the command does, as its help says it ("List
 // projects"), so the line reads like Claude Code's "Reading file…".
 func spinnerMessage(cmd *cobra.Command) string {
@@ -79,6 +88,9 @@ type spinnerClient struct {
 // Do runs the request under a spinner. The spinner stops when the response
 // headers arrive, so a streamed body is never drawn over.
 func (c *spinnerClient) Do(req *http.Request) (*http.Response, error) {
+	if req.Context().Value(noSpinnerKey{}) != nil {
+		return c.inner.Do(req)
+	}
 	msg := c.msg
 	if m, ok := req.Context().Value(spinnerMessageKey{}).(string); ok {
 		msg = m

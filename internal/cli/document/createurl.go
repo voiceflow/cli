@@ -43,6 +43,7 @@ func initCreateUrlCmd(parent *cobra.Command) error {
 		Aliases: []string{"cu"},
 	}
 	flagutil.RegisterFlags(cmd, createURLCmdMeta)
+	addWait(cmd) // docready.go: --wait waits until the document is processed
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerCreateURLRequest](createURLCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create-url: %w", err)
 	}
@@ -88,9 +89,10 @@ func runCreateUrlCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return output.Error(cmd, err)
 	}
+	processed := whenProcessed(cmd, req.ProjectID, req.EnvironmentAlias, res) // docready.go: with --wait, polls until it's processed
 
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return processed() // docready.go: whether it's ready, and how to check
 }

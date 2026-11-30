@@ -45,6 +45,7 @@ func initCreateTableCmd(parent *cobra.Command) error {
 		Aliases: []string{"ct"},
 	}
 	flagutil.RegisterFlags(cmd, createTableCmdMeta)
+	addWait(cmd) // docready.go: --wait waits until the document is processed
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerCreateTableRequest](createTableCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create-table: %w", err)
 	}
@@ -90,9 +91,10 @@ func runCreateTableCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return output.Error(cmd, err)
 	}
+	processed := whenProcessed(cmd, req.ProjectID, req.EnvironmentAlias, res) // docready.go: with --wait, polls until it's processed
 
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return processed() // docready.go: whether it's ready, and how to check
 }
