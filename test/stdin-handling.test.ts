@@ -15,6 +15,9 @@
 //
 // So: cold producers, through `sh -c`, asserting the body actually arrived.
 //
+// Stdin is read only when no body flag is given, or with `--body -`; the last
+// two groups cover that.
+//
 // Requires the CLI binary at the repo root: go build -o vf ./cmd/vf
 
 import { execa } from 'execa';
@@ -141,15 +144,43 @@ describe("stdin in an agent's shell", () => {
 
   // Only a socket is cut short. A shell pipe is what `producer | vf` gives vf,
   // in agent mode too, so a producer slower than the socket's wait still has
-  // its body read, and merged with the flags as the README documents.
-  it('still reads a slow shell producer, merged with the flags', async () => {
+  // its body read.
+  it('still reads a slow shell producer', async () => {
+    const result = await pipeline(`sh -c 'sleep 1; echo "{\\"prompt\\":\\"from-slow-pipe\\"}"'`, { env: AGENT });
+    expect(result.timedOut).toBe(false);
+    expect(sentPrompt(result.stderr + result.stdout), 'slow body dropped in agent mode').toBe('from-slow-pipe');
+  });
+
+  it('merges a slow shell producer with the flags when asked with --body -', async () => {
     const result = await pipeline(`sh -c 'sleep 1; echo "{\\"prompt\\":\\"from-slow-pipe\\"}"'`, {
-      flags: '--instructions from-flag',
+      flags: '--body - --instructions from-flag',
       env: AGENT,
     });
     expect(result.timedOut).toBe(false);
     expect(sentPrompt(result.stderr + result.stdout), 'slow body dropped in agent mode').toBe('from-slow-pipe');
     expect(sentField(result.stderr + result.stdout, 'instructions')).toBe('from-flag');
+  });
+});
+
+// Body flags turn stdin off; `--body -` turns it back on. Stdin that a
+// script or a loop is reading was never meant as vf's body.
+describe('body flags leave stdin alone', () => {
+  it('takes the body from the flags while an open pipe stays silent', async () => {
+    // The producer outlives the 10s stdin budget, so a vf that read stdin would
+    // fail here; one that leaves it alone sends the flags.
+    const result = await pipeline('sleep 11', { flags: '--prompt from-flag', timeout: 40_000 });
+    expect(result.timedOut).toBe(false);
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(sentPrompt(result.stderr + result.stdout)).toBe('from-flag');
+  });
+
+  it('leaves a while-read loop its lines', async () => {
+    const result = await execa({ reject: false, timeout: 20_000, stdin: 'ignore' })('sh', [
+      '-c',
+      `printf 'one\\ntwo\\nthree\\n' | while read -r n; do ${VF} ${ARGS} --prompt "$n" 2>&1; done`,
+    ]);
+    const prompts = [...result.stdout.matchAll(/"prompt":\s*"([^"]*)"/g)].map((m) => m[1]);
+    expect(prompts, result.stdout).toEqual(['one', 'two', 'three']);
   });
 });
 

@@ -162,62 +162,57 @@ func (f *firstReadSignal) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// A file on stdin that isn't a body goes back to the caller.
+// Body flags turn stdin off; `--body -` turns it back on.
 //
-// Stdin is read as the body whenever it isn't a terminal, and piped JSON
-// merges with the flags: README, "Request Body Input". So a command run from
-// a script took the script's own input. `bash < script.sh` lost every line
-// after vf, which vf then refused as JSON, and `while read -r n; do vf …;
-// done < names.txt` stopped after one pass. When the flags already hold the
-// body, stdin is a file and what vf read isn't JSON, it was never meant as a
-// body: vf seeks the file back to where it found it and goes on with the
-// flags. A pipe can't be put back, so a pipe is read as before. `--body -`
-// reads the body from stdin on purpose, as gh's `--input -` does.
+// Stdin used to be read as the body whenever it wasn't a terminal, and merged
+// with the flags. So a command run from a script or an agent's shell took
+// input that was never meant for it: `sleep 15 | vf variable update …
+// --default-value x` waited 10 seconds and failed, `bash < script.sh` lost
+// every line after vf, and `cmd | while read -r n; do vf … --name "$n"; done`
+// stopped after one pass. Now a command given any body flag doesn't read
+// stdin at all, as gh reads it only for `--input -`. With no body flags,
+// piped stdin is still the body, so `echo '{…}' | vf <command>` and
+// `vf <command> < body.json` work as before. To merge piped JSON with flags,
+// which used to happen on its own, pass `--body -`: the flags still win.
 
-// readStdinBodyFor is readStdinBody for a command built from meta, with a
-// file that isn't a body put back.
-func readStdinBodyFor(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) ([]byte, error) {
-	start, seekable := stdinFileOffset(cmd)
-	data, err := readStdinBody(cmd)
-	body := bytes.TrimSpace(data)
-	if err != nil || len(body) == 0 || !seekable || json.Valid(body) || !flagsHoldTheBody(cmd, meta, bodyFieldPath) {
-		return data, err
+// bodyFlagsGiven reports whether any flag that fills part of the body was
+// given. Path and query parameters aren't part of the body.
+func bodyFlagsGiven(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) bool {
+	for _, m := range meta {
+		if bodyFieldPath != "" && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+			continue
+		}
+		if FlagChanged(cmd, m.FlagName) || (m.Kind == FlagKindUnion && HasAnyFlagWithPrefix(cmd, m.FlagName+".")) {
+			return true
+		}
 	}
-	if _, err := os.Stdin.Seek(start, io.SeekStart); err != nil {
-		return data, nil // it can't go back, so it is read as before
-	}
-	return nil, nil
+	return false
 }
 
-// stdinFileOffset is where vf's stdin stands, when stdin is a regular file.
-func stdinFileOffset(cmd *cobra.Command) (int64, bool) {
-	if cmd.InOrStdin() != os.Stdin {
-		return 0, false
+// warnUnreadBody notes on stderr that a JSON body waiting in a file on stdin
+// wasn't read, because body flags were given: `vf … --name x < body.json`,
+// which used to merge the file in. It looks with ReadAt, which leaves the
+// file where it was, and says nothing for a script or a list of lines, or for
+// a pipe, which can't be looked into without taking what it holds.
+func warnUnreadBody(cmd *cobra.Command, bodyFlagName string) {
+	if cmd.InOrStdin() != os.Stdin || bodyFlagName == "" {
+		return
 	}
 	stat, err := os.Stdin.Stat()
 	if err != nil || !stat.Mode().IsRegular() {
-		return 0, false
+		return
 	}
-	offset, err := os.Stdin.Seek(0, io.SeekCurrent)
-	return offset, err == nil
-}
-
-// flagsHoldTheBody reports whether body flags were given and every required
-// body field is among them.
-func flagsHoldTheBody(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) bool {
-	given := false
-	for _, m := range meta {
-		if bodyFieldPath != "" && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
-			continue // a path or query parameter, not part of the body
-		}
-		set := FlagChanged(cmd, m.FlagName) || (m.Kind == FlagKindUnion && HasAnyFlagWithPrefix(cmd, m.FlagName+"."))
-		if set {
-			given = true
-		} else if m.Required {
-			return false
-		}
+	at, err := os.Stdin.Seek(0, io.SeekCurrent)
+	if err != nil || stat.Size()-at <= 0 || stat.Size()-at > 1<<20 {
+		return
 	}
-	return given
+	rest := make([]byte, stat.Size()-at)
+	if n, err := os.Stdin.ReadAt(rest, at); err != nil && n < len(rest) {
+		return
+	}
+	if body := bytes.TrimSpace(rest); len(body) > 0 && body[0] == '{' && json.Valid(body) {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Note: stdin holds a JSON body, which isn't read when body flags are given. To merge it with the flags, add --%s -\n", bodyFlagName)
+	}
 }
 
 // bodyFlagValue is the whole-body flag's value; `--body -` reads it from stdin.

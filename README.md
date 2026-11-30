@@ -764,29 +764,32 @@ Individual flags override `--body` values:
 vf <command> --body '{"name": "John", "age": 30}' --name "Jane"
 ```
 
-### Stdin piping (lowest priority)
+### Stdin
 
-Pipe JSON into any command that accepts a request body:
+With no body flags, piped JSON is the body:
 
 ```bash
 echo '{"name": "John", "age": 30}' | vf <command>
-```
 
-Individual flags override stdin values:
-
-```bash
-# Result: {name: "Jane", age: 30}
-echo '{"name": "John", "age": 30}' | vf <command> --name "Jane"
-```
-
-This is useful for chaining commands, reading from files, or scripting:
-
-```bash
 # Read body from a file
 vf <command> < request.json
 
 # Pipe from another command
 curl -s https://example.com/data.json | vf <command>
+```
+
+Body flags turn stdin off, so a command run from a script or a loop never takes input that wasn't meant for it:
+
+```bash
+# Each pass gets its own line; vf leaves the rest for the loop
+cat names.txt | while read -r name; do vf <command> --name "$name"; done
+```
+
+To merge piped JSON with flags, read it with `--body -`. Individual flags still win:
+
+```bash
+# Result: {name: "Jane", age: 30}
+echo '{"name": "John", "age": 30}' | vf <command> --body - --name "Jane"
 ```
 
 ### Priority
@@ -796,8 +799,8 @@ When multiple input methods are used, the priority is:
 | Priority | Source | Description |
 |----------|--------|-------------|
 | 1 (highest) | Individual flags | `--name "Jane"` always wins |
-| 2 | `--body` flag | Whole-body JSON via flag |
-| 3 (lowest) | Stdin | Piped JSON input |
+| 2 | `--body` flag | Whole-body JSON via flag, or stdin with `--body -` |
+| 3 (lowest) | Stdin | Piped JSON, read only when no body flag is given |
 <!-- End Request Body Input [stdinpiping] -->
 
 <!-- Start Server Selection [server] -->

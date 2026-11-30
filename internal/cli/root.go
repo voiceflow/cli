@@ -239,6 +239,7 @@ func NewRootCommand() (*cobra.Command, error) {
 		_ = rootCmd.PersistentFlags().SetAnnotation(ga.flag, "speakeasy:group", []string{ga.group})
 	}
 
+	describeBodyFlags(rootCmd) // bodyhelp.go: --body says how stdin is read
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
 
 	return rootCmd, nil

@@ -254,11 +254,11 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 	// flag) have no body for stdin to fill — consuming piped JSON there would
 	// both surprise pipelines and re-relax required path/query params via the
 	// bodyPrePopulated relaxation below.
-	if !bodyPrePopulated && (bodyFieldPath != "" || bodyFlagName != "") {
+	if !bodyPrePopulated && (bodyFieldPath != "" || bodyFlagName != "") && !bodyFlagsGiven(cmd, meta, bodyFieldPath) { // stdin.go: body flags turn stdin off; `--body -` turns it on
 		// Bounded: an open pipe that never sends data and never closes would
 		// otherwise block here forever, and in an agent's shell a silent socket
 		// is no body at all. See internal/flagutil/stdin.go.
-		stdinData, err := readStdinBodyFor(cmd, meta, bodyFieldPath) // stdin.go: a file that isn't a body goes back to the caller
+		stdinData, err := readStdinBody(cmd)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read stdin: %w", err)
 		}
@@ -279,6 +279,10 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 			}
 			bodyPrePopulated = true
 		}
+	}
+
+	if !bodyPrePopulated && bodyFlagsGiven(cmd, meta, bodyFieldPath) {
+		warnUnreadBody(cmd, bodyFlagName) // stdin.go: a JSON file on stdin that the flags left unread
 	}
 
 	// When body provided via --body flag or stdin, relax Required checks for body fields
