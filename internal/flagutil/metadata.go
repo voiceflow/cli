@@ -227,7 +227,10 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 
 	// Priority 1: --body flag (explicit whole-body JSON)
 	if bodyFlagName != "" && FlagChanged(cmd, bodyFlagName) {
-		bodyJSON, _ := GetStringFlag(cmd, bodyFlagName)
+		bodyJSON, err := bodyFlagValue(cmd, bodyFlagName) // stdin.go: `--body -` reads stdin
+		if err != nil {
+			return nil, err
+		}
 		if bodyJSON != "" {
 			if bodyFieldPath != "" {
 				bodyField, err := navigateToField(v, bodyFieldPath)
@@ -255,7 +258,7 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 		// Bounded: an open pipe that never sends data and never closes would
 		// otherwise block here forever, and in an agent's shell a silent socket
 		// is no body at all. See internal/flagutil/stdin.go.
-		stdinData, err := readStdinBody(cmd)
+		stdinData, err := readStdinBodyFor(cmd, meta, bodyFieldPath) // stdin.go: a file that isn't a body goes back to the caller
 		if err != nil {
 			return nil, fmt.Errorf("failed to read stdin: %w", err)
 		}
@@ -331,7 +334,10 @@ func BuildRequestBody[T any](cmd *cobra.Command, flagName string, annotations st
 	var requestData string
 
 	if FlagChanged(cmd, flagName) {
-		requestData, _ = GetStringFlag(cmd, flagName)
+		var err error
+		if requestData, err = bodyFlagValue(cmd, flagName); err != nil { // stdin.go: `--body -` reads stdin
+			return nil, err
+		}
 	} else {
 		// Same rules as BuildRequest above.
 		stdin, err := readStdinBody(cmd)

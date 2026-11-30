@@ -38,10 +38,13 @@
 package flagutil
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -157,4 +160,75 @@ func (f *firstReadSignal) Read(p []byte) (int, error) {
 	n, err := f.r.Read(p)
 	f.once.Do(func() { close(f.arrived) })
 	return n, err
+}
+
+// A file on stdin that isn't a body goes back to the caller.
+//
+// Stdin is read as the body whenever it isn't a terminal, and piped JSON
+// merges with the flags: README, "Request Body Input". So a command run from
+// a script took the script's own input. `bash < script.sh` lost every line
+// after vf, which vf then refused as JSON, and `while read -r n; do vf …;
+// done < names.txt` stopped after one pass. When the flags already hold the
+// body, stdin is a file and what vf read isn't JSON, it was never meant as a
+// body: vf seeks the file back to where it found it and goes on with the
+// flags. A pipe can't be put back, so a pipe is read as before. `--body -`
+// reads the body from stdin on purpose, as gh's `--input -` does.
+
+// readStdinBodyFor is readStdinBody for a command built from meta, with a
+// file that isn't a body put back.
+func readStdinBodyFor(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) ([]byte, error) {
+	start, seekable := stdinFileOffset(cmd)
+	data, err := readStdinBody(cmd)
+	body := bytes.TrimSpace(data)
+	if err != nil || len(body) == 0 || !seekable || json.Valid(body) || !flagsHoldTheBody(cmd, meta, bodyFieldPath) {
+		return data, err
+	}
+	if _, err := os.Stdin.Seek(start, io.SeekStart); err != nil {
+		return data, nil // it can't go back, so it is read as before
+	}
+	return nil, nil
+}
+
+// stdinFileOffset is where vf's stdin stands, when stdin is a regular file.
+func stdinFileOffset(cmd *cobra.Command) (int64, bool) {
+	if cmd.InOrStdin() != os.Stdin {
+		return 0, false
+	}
+	stat, err := os.Stdin.Stat()
+	if err != nil || !stat.Mode().IsRegular() {
+		return 0, false
+	}
+	offset, err := os.Stdin.Seek(0, io.SeekCurrent)
+	return offset, err == nil
+}
+
+// flagsHoldTheBody reports whether body flags were given and every required
+// body field is among them.
+func flagsHoldTheBody(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) bool {
+	given := false
+	for _, m := range meta {
+		if bodyFieldPath != "" && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+			continue // a path or query parameter, not part of the body
+		}
+		set := FlagChanged(cmd, m.FlagName) || (m.Kind == FlagKindUnion && HasAnyFlagWithPrefix(cmd, m.FlagName+"."))
+		if set {
+			given = true
+		} else if m.Required {
+			return false
+		}
+	}
+	return given
+}
+
+// bodyFlagValue is the whole-body flag's value; `--body -` reads it from stdin.
+func bodyFlagValue(cmd *cobra.Command, name string) (string, error) {
+	v, _ := GetStringFlag(cmd, name)
+	if strings.TrimSpace(v) != "-" {
+		return v, nil
+	}
+	data, err := readStdinBounded(cmd.InOrStdin(), 0)
+	if err != nil {
+		return "", fmt.Errorf("failed to read stdin for --%s -: %w", name, err)
+	}
+	return strings.TrimSpace(string(data)), nil
 }
