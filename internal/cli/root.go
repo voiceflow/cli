@@ -71,7 +71,7 @@ func NewRootCommand() (*cobra.Command, error) {
 				return err
 			}
 			output.InitAgentMode(cmd)
-			return nil
+			return output.ValidateJq(cmd) // output/validate.go: a filter that can't run fails before anything is asked or sent
 		},
 	}
 	if err := agent.InitAgentRoot(rootCmd); err != nil {

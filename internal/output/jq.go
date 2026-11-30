@@ -40,7 +40,7 @@ func ApplyJqFilter(content interface{}, expression string) ([]interface{}, error
 			break
 		}
 		if err, isErr := v.(error); isErr {
-			return nil, fmt.Errorf("jq error: %w", err)
+			return nil, jqRunFailed(data, err) // jqfail.go: keeps what the filter ran on, to show it
 		}
 		results = append(results, v)
 	}

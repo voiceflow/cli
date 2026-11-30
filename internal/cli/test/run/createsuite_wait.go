@@ -31,7 +31,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itchyny/gojq"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/voiceflow/cli/internal/client"
@@ -209,11 +208,7 @@ func suiteWaitOptionsFrom(cmd *cobra.Command) (suiteWaitOptions, error) {
 	// cannot run would otherwise fail after the whole wait. Compiling catches
 	// unknown functions as well as syntax errors.
 	if expression, _ := flagutil.GetStringFlag(cmd, "jq"); expression != "" {
-		query, err := gojq.Parse(expression)
-		if err == nil {
-			_, err = gojq.Compile(query)
-		}
-		if err != nil {
+		if err := output.CompileJq(expression); err != nil {
 			return suiteWaitOptions{}, suiteError(cmd, "invalid_flag_value", fmt.Sprintf("invalid --jq expression %q: %v", expression, err),
 				[]string{"Fix the expression, or drop --jq; nothing was started"})
 		}

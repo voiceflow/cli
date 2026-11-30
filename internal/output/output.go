@@ -148,10 +148,11 @@ func ValidateGlobalServerName(cmd *cobra.Command, validNames map[string]string) 
 }
 
 // Result formats and outputs the response based on the --output-format flag.
-func Result(cmd *cobra.Command, res interface{}) error {
+func Result(cmd *cobra.Command, res interface{}) (err error) {
 	defer afterResult(cmd, res)()  // created.go: what was made, then what to do next
 	out, done := ResultWriter(cmd) // fold.go: folds a long result inside the home prompt
 	defer done()
+	defer func() { err = reportJqFailure(cmd, res, err) }() // jqfail.go: a filter that fails says the request succeeded
 	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
 	colorize := ShouldColorize(colorFlag)
 	jqExpr, _ := flagutil.GetStringFlag(cmd, "jq")
