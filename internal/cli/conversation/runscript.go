@@ -36,6 +36,7 @@ func initRunScriptCmd(parent *cobra.Command) error {
 		Aliases: []string{"rs"},
 	}
 	flagutil.RegisterFlags(cmd, runScriptCmdMeta)
+	addNoCompileFlag(cmd) // autocompile.go: --no-compile
 	if err := flagutil.ValidateMeta[operations.StableConversationControllerRunScriptRequest](runScriptCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for run-script: %w", err)
 	}
@@ -76,6 +77,9 @@ func runRunScriptCmd(cmd *cobra.Command, args []string) error {
 	}
 	if output.WantsRawJSON(cmd) {
 		sdkOpts = append(sdkOpts, operations.WithSkipDeserialization())
+	}
+	if err := compileBeforeScript(cmd, s, req); err != nil { // autocompile.go: the script runs the latest edits
+		return err
 	}
 	res, err := s.Conversation.RunScript(cmd.Context(), *req, sdkOpts...)
 	if err != nil {

@@ -13,11 +13,7 @@
 package run
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -25,6 +21,7 @@ import (
 
 	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/flagutil"
+	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
 )
@@ -41,7 +38,7 @@ func waitVerdict(cmd *cobra.Command, res *operations.StableTestRunControllerWait
 	w := res.StableTestRunWaitResponse
 	if w == nil {
 		w = &components.StableTestRunWaitResponse{}
-		if !decodeBody(res.HTTPMeta.Response, w) {
+		if !output.PeekJSON(res.HTTPMeta.Response, w) {
 			return noVerdict
 		}
 	}
@@ -57,7 +54,7 @@ func waitSuiteVerdict(cmd *cobra.Command, res *operations.StableTestRunControlle
 	w := res.StableTestRunSuiteWaitResponse
 	if w == nil {
 		w = &components.StableTestRunSuiteWaitResponse{}
-		if !decodeBody(res.HTTPMeta.Response, w) {
+		if !output.PeekJSON(res.HTTPMeta.Response, w) {
 			return noVerdict
 		}
 	}
@@ -119,24 +116,3 @@ func quoteAll(values []string) []string {
 	}
 	return out
 }
-
-// decodeBody decodes a response body the SDK left unread into v, and puts
-// the body back so output.Result prints it as it would have. A read that
-// failed is put back failing the same way, for output.Result to report.
-func decodeBody(res *http.Response, v any) bool {
-	if res == nil || res.Body == nil {
-		return false
-	}
-	raw, err := io.ReadAll(res.Body)
-	res.Body.Close()
-	if err != nil {
-		res.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), errReader{err}))
-		return false
-	}
-	res.Body = io.NopCloser(bytes.NewReader(raw))
-	return json.Unmarshal(raw, v) == nil
-}
-
-type errReader struct{ err error }
-
-func (r errReader) Read([]byte) (int, error) { return 0, r.err }
