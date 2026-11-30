@@ -138,6 +138,9 @@ func explainWith(cmd *cobra.Command, err error, status int, body string, checkAc
 	if status != 0 {
 		return explainAPI(cmd, err, status, body, extractErrorResponseHeaders(err), checkAccess)
 	}
+	if x, ok := explainCanceled(cmd, err); ok { // canceled.go: Ctrl-C isn't a network failure
+		return x
+	}
 	if x, ok := explainTransport(cmd, err); ok {
 		return x
 	}
