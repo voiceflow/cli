@@ -64,6 +64,7 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return noMessage(cmd, err) // text.go: --text or --action
 	}
+	giveEndAReason(req) // endaction.go: an end action without a reason gets one
 	s, err := client.NewClient(cmd)
 	if err != nil {
 		return err
@@ -88,7 +89,7 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	}
 	res, err := s.Conversation.Send(cmd.Context(), *req, sdkOpts...)
 	if err != nil {
-		return output.Error(cmd, err)
+		return output.Error(cmd, narrowActionError(req, err)) // endaction.go: only the complaints of the form the action meant
 	}
 
 	compiled := compileAfterStaleSend(cmd, s, req, res) // autocompile.go: a stale turn compiles the draft for the next
