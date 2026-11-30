@@ -8,17 +8,19 @@
 // `--name my agent` saved "my". The word was usually a value meant for a flag,
 // and nothing said it had been dropped.
 //
-// rejectStrayArgs gives every such command a validator, once, at startup. A
-// command that takes arguments of its own (`vf docs search <words>`) says so
-// with Args and is left alone, as is a group, whose stray words are
-// unknownSubcommand's (errors.go), and the root, whose words are the home
-// prompt's.
+// rejectStrayArgs gives every such command a validator, once, at startup,
+// and replaces cobra.NoArgs, whose error reads as if the word were a
+// subcommand. A command that takes arguments of its own (`vf docs search
+// <words>`) says so with Args and is left alone, as is a group, whose stray
+// words are unknownSubcommand's (errors.go), and the root, whose words are
+// the home prompt's.
 
 package cli
 
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -51,11 +53,17 @@ func rejectStrayArgs(root *cobra.Command) {
 		for _, sub := range c.Commands() {
 			walk(sub)
 		}
-		if c != root && !c.HasSubCommands() && c.Args == nil {
+		if c != root && !c.HasSubCommands() && (c.Args == nil || isNoArgs(c.Args)) {
 			c.Args = noArgs
 		}
 	}
 	walk(root)
+}
+
+// isNoArgs reports whether args is cobra.NoArgs, whose error, `unknown
+// command "hello" for "vf unlink"`, reads as if the word were a subcommand.
+func isNoArgs(args cobra.PositionalArgs) bool {
+	return reflect.ValueOf(args).Pointer() == reflect.ValueOf(cobra.NoArgs).Pointer()
 }
 
 // noArgs fails when args holds anything.

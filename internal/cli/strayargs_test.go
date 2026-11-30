@@ -20,7 +20,6 @@ import (
 var ownArgs = map[string]bool{
 	"vf docs search": true, // <words>
 	"vf docs get":    true, // <page>
-	"vf auth signup": true, // cobra.NoArgs
 }
 
 // Every command that takes no arguments rejects a stray word, rather than
@@ -103,5 +102,18 @@ func TestAStrayArgumentToACommandWithoutFlags(t *testing.T) {
 	x, ok := explainStrayArgs(err)
 	if !ok || x.Title != `vf version takes no arguments (got "extra")` || len(x.Next) != 0 {
 		t.Errorf("got %+v", x)
+	}
+}
+
+// A command that says cobra.NoArgs gets the same error, not cobra's
+// `unknown command "hello"`.
+func TestCobraNoArgsGetsTheSameError(t *testing.T) {
+	root := &cobra.Command{Use: "vf"}
+	unlink := &cobra.Command{Use: "unlink", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { return nil }}
+	root.AddCommand(unlink)
+	rejectStrayArgs(root)
+	err := unlink.ValidateArgs([]string{"hello"})
+	if err == nil || err.Error() != `vf unlink takes no arguments (got "hello")` {
+		t.Errorf("got %v", err)
 	}
 }
