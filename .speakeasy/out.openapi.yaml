@@ -16654,6 +16654,9 @@ components:
         description:
           nullable: true
           type: string
+        descriptionOverride:
+          nullable: true
+          type: string
         mcpServerToolID:
           type: string
       required:
