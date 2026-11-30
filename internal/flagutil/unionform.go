@@ -7,10 +7,23 @@
 // value comes from any one of several flags: --body-param, or a variant's
 // --body-param.response, or that variant's field flags. So nothing told the
 // help examples to set it, and 7 of them failed as written.
+//
+// It also keeps a form's fields from reading as required outright. Each form
+// marks the fields it needs [required], so help listed every form's under
+// Required Flags: 15 on `evaluation create`, across its boolean, number and
+// string forms, of which one is wanted. `test turn create` required the agent
+// turn's fields, which a user turn doesn't have. Such a field now says
+// "[required with --body-param.boolean.*]" among the optional flags, and is
+// annotated with its form instead of speakeasy:required. A form given without
+// one of them still fails, as before, naming it.
 
 package flagutil
 
-import "github.com/spf13/cobra"
+import (
+	"strings"
+
+	"github.com/spf13/cobra"
+)
 
 // UnionNeedsAForm annotates a union flag that must be given one of its forms.
 // Its value is the first variant's flag, or the union's own flag when its
@@ -27,4 +40,28 @@ func markUnionNeedsAForm(cmd *cobra.Command, m FlagMeta) {
 		form = m.Union.Variants[0].FlagName
 	}
 	_ = cmd.Flags().SetAnnotation(m.FlagName, UnionNeedsAForm, []string{form})
+}
+
+// RequiredWithForm annotates a field a union's form requires. Its value is
+// the form's flag, body-param.boolean: the field is required when the form is
+// given through its flags, and not otherwise.
+const RequiredWithForm = "vf:required-with-form"
+
+// markFormFields turns each of m's forms' required fields from required into
+// required with that form, in its annotations and in its help.
+func markFormFields(cmd *cobra.Command, m FlagMeta) {
+	if m.Union == nil {
+		return
+	}
+	for _, v := range m.Union.Variants {
+		for _, field := range v.Fields {
+			f := cmd.Flags().Lookup(field.FlagName)
+			if f == nil || len(f.Annotations["speakeasy:required"]) == 0 {
+				continue
+			}
+			delete(f.Annotations, "speakeasy:required")
+			_ = cmd.Flags().SetAnnotation(f.Name, RequiredWithForm, []string{v.FlagName})
+			f.Usage = strings.Replace(f.Usage, "[required]", "[required with --"+v.FlagName+".*]", 1)
+		}
+	}
 }

@@ -122,27 +122,15 @@ func quoteValues(c *cobra.Command, words []string) []string {
 }
 
 // missingRequired is " --flag <value>" for each required flag of c that
-// words don't set, in the order help lists them. A union's variants are each
-// marked required but are alternatives: when words set none of the union,
-// only the first variant's flags are added. A union that isn't optional, like
-// a body that is one as a whole, gets its first form when words set none.
+// words don't set, in the order help lists them. A union that isn't
+// optional, like a body that is one as a whole, gets its first form when
+// words set none. A form's own fields are required only with it
+// (flagutil.RequiredWithForm), so they come with the form.
 func missingRequired(c *cobra.Command, words []string) []string {
 	var add []string
-	variant := ""
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		if f.Hidden || !isRequired(f) || setIn(words, f) {
 			return
-		}
-		if dot := strings.LastIndexByte(f.Name, '.'); dot > 0 {
-			if unionSetIn(words, f.Name[:strings.IndexByte(f.Name, '.')]) {
-				return
-			}
-			if variant == "" {
-				variant = f.Name[:dot]
-			}
-			if f.Name[:dot] != variant {
-				return
-			}
 		}
 		add = append(add, "--"+f.Name)
 		if f.Value.Type() != "bool" {
@@ -159,13 +147,25 @@ func missingRequired(c *cobra.Command, words []string) []string {
 	return add
 }
 
-// aForm is the flag and value that give a union the form variant, its first:
-// the variant's first field, so the example takes a plain value where it
-// can, or else the variant as JSON.
+// aForm is the flags and values that give a union the form variant, its
+// first: the fields the form requires, or else its first field, so the
+// example takes plain values where it can, or else the form as JSON.
 func aForm(c *cobra.Command, variant string) []string {
 	use := c.Flags().Lookup(variant)
 	if use == nil {
 		return nil
+	}
+	var fields []string
+	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if with := f.Annotations[flagutil.RequiredWithForm]; !f.Hidden && len(with) > 0 && with[0] == variant {
+			fields = append(fields, "--"+f.Name)
+			if f.Value.Type() != "bool" {
+				fields = append(fields, placeholder(f))
+			}
+		}
+	})
+	if len(fields) > 0 {
+		return fields
 	}
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		if use.Name == variant && !f.Hidden && strings.HasPrefix(f.Name, variant+".") && f.Value.Type() != "bool" {

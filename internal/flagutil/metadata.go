@@ -121,6 +121,7 @@ func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
 			if m.Union != nil {
 				registerUnionFlags(cmd, m)
 				markUnionNeedsAForm(cmd, m) // unionform.go: help examples give it a form
+				markFormFields(cmd, m)      // unionform.go: a form's fields are required only with it
 			}
 		case FlagKindFile, FlagKindFileArray, FlagKindBytes:
 			registerStringFlag(cmd, m)
