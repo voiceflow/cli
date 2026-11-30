@@ -106,6 +106,7 @@ type FlagMeta struct {
 func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
 	for _, m := range meta {
 		m.Description = flagDescription(m.Description) // see description.go
+		m.Description = describeList(m)                // listflags.go: how to pass several values
 		// Skip if a flag with this name already exists — either inherited from
 		// a parent command (persistent globals/security) or already registered
 		// locally (e.g., operation security flags like username/password).
@@ -602,8 +603,12 @@ func buildFloat64Field(cmd *cobra.Command, v reflect.Value, m FlagMeta) error {
 
 func buildStringArrayField(cmd *cobra.Command, v reflect.Value, m FlagMeta) error {
 	val, changed := GetStringArrayFlag(cmd, m.FlagName)
+	val, explicit, err := ListValues(m.FlagName, val) // listflags.go: JSON arrays and commas
+	if err != nil {
+		return err
+	}
 
-	if m.Required && len(val) == 0 {
+	if m.Required && len(val) == 0 && !explicit {
 		return fmt.Errorf("missing required flag: --%s", m.FlagName)
 	}
 
