@@ -20,7 +20,7 @@
 //	message      what went wrong, in one line: the API's own message, or the headline
 //	hints        what to do next; an empty list when there is nothing to add
 //	explanation  why, when vf can tell
-//	details      the fields a request was refused for: {field, message, code}
+//	details      the fields a request was refused for: {field, flag, message, code}
 //	docs_url     the page that covers the command
 //	status_code  the HTTP status, when a response came back
 //	body         the response body as the API sent it, when one came back
@@ -44,7 +44,7 @@ import (
 // FieldError is one field a request was refused for.
 type FieldError struct {
 	Field   string `json:"field,omitempty"` // the body field's path: "data.displayName"
-	Flag    string `json:"-"`               // the flag that sets it: "--display-name"
+	Flag    string `json:"flag,omitempty"`  // the flag that sets it: "--display-name"
 	Message string `json:"message"`
 	Code    string `json:"code,omitempty"` // the API's name for the problem: "too_small"
 }

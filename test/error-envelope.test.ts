@@ -121,6 +121,17 @@ describe('an API error', () => {
     ]);
   });
 
+  it('names the flag a refused field is set with, and the headline, as human mode does', async () => {
+    const args = ['transcript', 'search', '--project-id', 'p1', '--take', '0'];
+    const human = await vf([...args, '--agent-mode=false'], { agentMode: false });
+    expect(human.stderr).toContain("Couldn't search transcripts | HTTP 400 Bad Request");
+    expect(human.stderr).toContain('take: Too small: expected number to be >=1 (--take)');
+
+    const envelope = JSON.parse((await vf(args, { agentMode: true })).stderr);
+    expect(envelope.error).toBe("Couldn't search transcripts · HTTP 400 Bad Request");
+    expect(envelope.details[0]).toMatchObject({ field: 'take', flag: '--take' });
+  });
+
   it('puts the headline in error, not the body\'s "Bad Request"', async () => {
     const result = await vf(['environment', 'list', '--project-id', 'p1'], { agentMode: true });
     const envelope = JSON.parse(result.stderr);

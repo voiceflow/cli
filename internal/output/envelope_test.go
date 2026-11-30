@@ -145,3 +145,25 @@ func TestJSONOutputGetsTheEnvelopeOutsideAgentMode(t *testing.T) {
 		t.Errorf("envelope = %v", m)
 	}
 }
+
+// Agent mode names the flag a refused field is set with, as human mode does:
+// "displayName: Required (--display-name)".
+func TestAgentModeDetailsNameTheFlag(t *testing.T) {
+	inAgentMode(t)
+	cmd := projectGet(t)
+	var stderr bytes.Buffer
+	cmd.SetErr(&stderr)
+	body := `{"message":"Validation failed","details":[{"code":"invalid_type","message":"Required","path":["data","displayName"]},{"message":"Not a field vf knows","path":["other"]}]}`
+	_ = Error(cmd, apiError(422, body, nil))
+
+	details, _ := decode(t, &stderr)["details"].([]interface{})
+	if len(details) != 2 {
+		t.Fatalf("details = %v", details)
+	}
+	if d, _ := details[0].(map[string]interface{}); d["field"] != "data.displayName" || d["flag"] != "--display-name" {
+		t.Errorf("details[0] = %v, want the field and its flag", d)
+	}
+	if d, _ := details[1].(map[string]interface{}); d["flag"] != nil {
+		t.Errorf("a field no flag sets has no flag, got %v", d)
+	}
+}
