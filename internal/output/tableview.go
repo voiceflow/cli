@@ -30,6 +30,17 @@
 // status, message or text of a field that is an object, one level down.
 // `status: {"type": "SUCCESS"}` is a STATUS column. A column no row has a
 // value for is left out, and id, name, type, status and message come first.
+//
+// And the table never looked at the terminal. At 72, 100 and 160 columns
+// its rows wrapped mid-word, a description with a newline pushed the rows
+// below it out of their columns, headers ran together (REQUESTNAME,
+// GOESTO), a project ID was repeated on every row and credits read
+// 1.0150000000000001. Now, at a terminal, the widest columns are cut with
+// "…" until the table fits, an ID never is, and the last columns are left
+// out, and named under the table, when even cut they don't fit. Anywhere,
+// a cell is one line, a number keeps at most four decimals (more for a
+// small one), headers are words (REQUEST NAME), and a project, workspace or
+// environment that every row shares isn't a column.
 
 package output
 
@@ -38,14 +49,37 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
+
+	"github.com/charmbracelet/x/ansi"
+	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 // printTableOf prints content as a table, looking through the object a
-// response wraps its data in.
-func printTableOf(out io.Writer, content any) error {
+// response wraps its data in, and fitting a terminal's width.
+func printTableOf(cmd *cobra.Command, out io.Writer, content any) error {
+	return writeTableOf(out, content, tableWidth(cmd))
+}
+
+// tableWidth is the width a table must fit in: the terminal's, when a
+// person is reading one, and 0, no limit, anywhere else.
+func tableWidth(cmd *cobra.Command) int {
+	stdout := cmd.OutOrStdout()
+	if !UI(cmd, stdout).Decorated() {
+		return 0
+	}
+	return ui.TerminalWidth(stdout)
+}
+
+// writeTableOf prints content as a table width columns wide; 0 is no limit.
+func writeTableOf(out io.Writer, content any, width int) error {
 	data, err := marshalJSON(content)
 	if err != nil {
 		return err
@@ -55,15 +89,15 @@ func printTableOf(out io.Writer, content any) error {
 		return err
 	}
 	orderByType(value, reflect.TypeOf(content))
-	return printTableValue(out, value, reflect.TypeOf(content))
+	return printTableValue(out, value, reflect.TypeOf(content), width)
 }
 
 // printTableValue prints a decoded response. t is its Go type, when known,
 // which says whether an empty list would hold rows.
-func printTableValue(out io.Writer, value any, t reflect.Type) error {
+func printTableValue(out io.Writer, value any, t reflect.Type, width int) error {
 	switch v := value.(type) {
 	case []any:
-		return tableError(printRows(out, v))
+		return tableError(printRows(out, v, width))
 	case *jsonObject:
 		types := fieldTypes(v, t)
 		var lists, records []string
@@ -82,7 +116,7 @@ func printTableValue(out io.Writer, value any, t reflect.Type) error {
 			return fmt.Errorf("-o table shows one list, and this response holds %d: %s. Use -o json or -o yaml to see them all", len(lists), strings.Join(lists, ", "))
 		case len(lists) == 1:
 			rows, _ := v.values[lists[0]].([]any)
-			if err := tableError(printRows(out, rows)); err != nil {
+			if err := tableError(printRows(out, rows, width)); err != nil {
 				return err
 			}
 			footer := recordFields(v, types, lists)
@@ -90,11 +124,11 @@ func printTableValue(out io.Writer, value any, t reflect.Type) error {
 				return nil
 			}
 			fmt.Fprintln(out)
-			return printRecord(out, footer)
+			return printRecord(out, footer, width)
 		case len(records) == 1 && !hasPlainFields(v, types):
-			return printTableValue(out, v.values[records[0]], types[records[0]])
+			return printTableValue(out, v.values[records[0]], types[records[0]], width)
 		}
-		return tableError(printRecord(out, recordFields(v, types, nil)))
+		return tableError(printRecord(out, recordFields(v, types, nil), width))
 	case nil:
 		return tableError(fmt.Errorf("nil value, nothing to display as table"))
 	}
@@ -185,9 +219,18 @@ var containers = map[string]bool{"data": true, "payload": true}
 // firstColumns come before the rest, in this order.
 var firstColumns = []string{"id", "name", "title", "type", "status", "message", "text"}
 
+// scopeFields say where a row lives. When every row has the same one, it is
+// what the command was asked about, not a column.
+var scopeFields = []string{"organizationID", "workspaceID", "projectID", "environmentID", "environmentAlias"}
+
+const (
+	columnGap = 2  // spaces between columns
+	minCell   = 16 // the narrowest a column is cut to, unless its header is wider
+)
+
 // printRows prints a list of objects as rows, and a list of anything else one
 // item per line.
-func printRows(out io.Writer, items []any) error {
+func printRows(out io.Writer, items []any, width int) error {
 	if len(items) == 0 {
 		fmt.Fprintln(out, "(empty)")
 		return nil
@@ -218,9 +261,13 @@ func printRows(out io.Writer, items []any) error {
 		}
 	}
 
-	// A column no row has a value for says nothing.
+	// A column no row has a value for says nothing, and nor does a scope
+	// every row shares.
 	kept := cols[:0]
 	for _, c := range cols {
+		if len(rows) > 1 && len(c.path) == 1 && contains(scopeFields, c.path[0]) && sameInEveryRow(rows, c.path) {
+			continue
+		}
 		for _, row := range rows {
 			if cell(row, c.path) != "" {
 				kept = append(kept, c)
@@ -246,7 +293,42 @@ func printRows(out io.Writer, items []any) error {
 		}
 		table = append(table, cells)
 	}
-	return writeTable(out, table)
+
+	natural := naturalWidths(table)
+	floors := make([]int, len(cols))
+	for i, c := range cols {
+		floors[i] = natural[i]
+		if !isIDColumn(c) {
+			floors[i] = min(natural[i], max(ansi.StringWidth(c.header), minCell))
+		}
+	}
+	widths := fitWidths(natural, floors, width, 1)
+	if err := writeTable(out, table, widths); err != nil {
+		return err
+	}
+	if hidden := headers[len(widths):]; len(hidden) > 0 {
+		note := fmt.Sprintf("(Left out to fit %d columns: %s. -o json shows everything)", width, strings.Join(hidden, ", "))
+		_, err := fmt.Fprintln(out, ansi.Wordwrap(note, width, ""))
+		return err
+	}
+	return nil
+}
+
+// sameInEveryRow reports whether every row has the same value at path.
+func sameInEveryRow(rows []*jsonObject, path []string) bool {
+	for _, row := range rows[1:] {
+		if cell(row, path) != cell(rows[0], path) {
+			return false
+		}
+	}
+	return true
+}
+
+// isIDColumn reports whether c holds IDs, which are never cut: a cut ID
+// can't be pasted into the next command.
+func isIDColumn(c column) bool {
+	leaf := c.path[len(c.path)-1]
+	return leaf == "id" || strings.HasSuffix(leaf, "ID") || strings.HasSuffix(leaf, "Id")
 }
 
 // hasPlainFields reports whether obj has a field of its own a cell can show:
@@ -296,8 +378,9 @@ func recordFields(obj *jsonObject, types map[string]reflect.Type, skip []string)
 	return fields
 }
 
-// printRecord prints fields as a vertical, two-column table.
-func printRecord(out io.Writer, fields [][2]string) error {
+// printRecord prints fields as a vertical, two-column table, with the values
+// cut to fit width.
+func printRecord(out io.Writer, fields [][2]string, width int) error {
 	if len(fields) == 0 {
 		return fmt.Errorf("no displayable fields found")
 	}
@@ -305,7 +388,9 @@ func printRecord(out io.Writer, fields [][2]string) error {
 	for i, f := range fields {
 		table[i] = []string{f[0], f[1]}
 	}
-	return writeTable(out, table)
+	natural := naturalWidths(table)
+	floors := []int{natural[0], min(natural[1], minCell)}
+	return writeTable(out, table, fitWidths(natural, floors, width, 2))
 }
 
 // nameColumns gives each column its header. A field one object down is
@@ -315,7 +400,7 @@ func nameColumns(cols []column) []column {
 	taken := map[string]bool{}
 	for i, c := range cols {
 		if len(c.path) == 1 {
-			cols[i].header = strings.ToUpper(c.path[0])
+			cols[i].header = headerText(c.path[0])
 			taken[cols[i].header] = true
 		}
 	}
@@ -328,9 +413,9 @@ func nameColumns(cols []column) []column {
 		if leaf == "type" && !containers[parent] {
 			name = parent
 		}
-		header := strings.ToUpper(name)
+		header := headerText(name)
 		if taken[header] {
-			header = strings.ToUpper(parent + "." + leaf)
+			header = headerText(parent) + " " + headerText(leaf)
 		}
 		cols[i].header = header
 		taken[header] = true
@@ -354,13 +439,97 @@ func orderColumns(cols []column) []column {
 	return cols
 }
 
-// writeTable prints rows of cells in aligned columns, two spaces apart.
-func writeTable(out io.Writer, table [][]string) error {
-	tw := newTabWriter(out)
-	for _, row := range table {
-		fmt.Fprintln(tw, strings.Join(row, "\t"))
+// headerText is a field's name as a header, in words: requestName is
+// REQUEST NAME, turnID TURN ID.
+func headerText(name string) string {
+	var b strings.Builder
+	runes := []rune(name)
+	for i, r := range runes {
+		if r == '_' || r == '-' || r == '.' {
+			b.WriteRune(' ')
+			continue
+		}
+		if i > 0 && unicode.IsUpper(r) {
+			prev := runes[i-1]
+			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+				b.WriteRune(' ')
+			}
+		}
+		b.WriteRune(unicode.ToUpper(r))
 	}
-	return tw.Flush()
+	return b.String()
+}
+
+// naturalWidths is each column's widest cell.
+func naturalWidths(table [][]string) []int {
+	var widths []int
+	for _, row := range table {
+		for i, c := range row {
+			if i == len(widths) {
+				widths = append(widths, 0)
+			}
+			widths[i] = max(widths[i], ansi.StringWidth(c))
+		}
+	}
+	return widths
+}
+
+// fitWidths is how wide each column is so that the table fits in width: the
+// widest columns are cut first, none below its floor. When even the floors
+// don't fit, the last columns are left out, keeping at least keep of them.
+// The result has a width for each column that fits. A width of 0 fits
+// everything.
+func fitWidths(natural, floors []int, width, keep int) []int {
+	n := len(natural)
+	if width <= 0 {
+		return natural
+	}
+	total := func(widths []int) int {
+		sum := columnGap * (len(widths) - 1)
+		for _, w := range widths {
+			sum += w
+		}
+		return sum
+	}
+	for n > keep && total(floors[:n]) > width {
+		n--
+	}
+	widths := append([]int(nil), natural[:n]...)
+	for excess := total(widths) - width; excess > 0; excess-- {
+		widest := -1
+		for i, w := range widths {
+			if w > floors[i] && (widest < 0 || w > widths[widest]) {
+				widest = i
+			}
+		}
+		if widest < 0 {
+			break
+		}
+		widths[widest]--
+	}
+	return widths
+}
+
+// writeTable prints the first len(widths) cells of each row, each cut to its
+// width with "…" and padded, two spaces apart.
+func writeTable(out io.Writer, table [][]string, widths []int) error {
+	gap := strings.Repeat(" ", columnGap)
+	for _, row := range table {
+		var b strings.Builder
+		for i, w := range widths {
+			text := ansi.Truncate(row[i], w, "…")
+			if i > 0 {
+				b.WriteString(gap)
+			}
+			b.WriteString(text)
+			b.WriteString(strings.Repeat(" ", w-ansi.StringWidth(text)))
+		}
+		if _, err := fmt.Fprintln(out, strings.TrimRight(b.String(), " ")); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // cell is the text of the field at path in row: empty when it is missing or
@@ -377,16 +546,19 @@ func cell(row *jsonObject, path []string) string {
 	return cellText(value)
 }
 
-// cellText is a value as a cell shows it: a list of plain values joined by
-// commas, and an object as compact JSON.
+// cellText is a value as a cell shows it, on one line: a list of plain
+// values joined by commas, and an object as compact JSON.
 func cellText(value any) string {
 	switch v := value.(type) {
 	case nil:
 		return ""
 	case string:
+		if strings.ContainsAny(v, "\n\r\t") {
+			return strings.Join(strings.Fields(v), " ")
+		}
 		return v
 	case json.Number:
-		return v.String()
+		return numberText(v)
 	case bool:
 		if v {
 			return "true"
@@ -405,6 +577,23 @@ func cellText(value any) string {
 		return compactJSON(v)
 	}
 	return fmt.Sprint(value)
+}
+
+// numberText is n as written when it is a whole number, and otherwise
+// rounded to four decimals, or to three significant digits when it is
+// smaller: 1.0150000000000001 is 1.015, 0.000012345 is 0.0000123.
+func numberText(n json.Number) string {
+	literal := n.String()
+	f, err := n.Float64()
+	if !strings.ContainsAny(literal, ".eE") || err != nil {
+		return literal
+	}
+	decimals := 4
+	if a := math.Abs(f); a > 0 && a < 1 {
+		decimals = max(decimals, int(-math.Floor(math.Log10(a)))+2)
+	}
+	scale := math.Pow(10, float64(decimals))
+	return strconv.FormatFloat(math.Round(f*scale)/scale, 'f', -1, 64)
 }
 
 // compactJSON is value as one line of JSON.

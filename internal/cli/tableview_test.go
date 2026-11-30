@@ -62,7 +62,7 @@ func TestOutputTableShowsAUnionListAsTheKindsItHolds(t *testing.T) {
 		{"id":"6b0d-tool2","type":"workflow","workflowID":"wf1","description":"Legacy","requiredVariables":[],"createdAt":"2026-11-30T17:24:13Z","updatedAt":"2026-11-30T17:24:13Z"}]}`,
 		"tool", "list", "--project-id", "p1", "-e", "main")
 	wantLines(t, lines,
-		"ID TYPE CREATEDAT UPDATEDAT DESCRIPTION FUNCTIONID ASYNCEXECUTION WORKFLOWID",
+		"ID TYPE CREATED AT UPDATED AT DESCRIPTION FUNCTION ID ASYNC EXECUTION WORKFLOW ID",
 		"6b0d-tool1 function 2026-11-30T17:24:13Z 2026-11-30T17:24:13Z Looks up the weather fn1 false",
 		"6b0d-tool2 workflow 2026-11-30T17:24:13Z 2026-11-30T17:24:13Z Legacy wf1")
 }
@@ -75,7 +75,7 @@ func TestOutputTableShowsADocumentsNameTypeAndStatus(t *testing.T) {
 		{"id":"6b0d-doc2","data":{"type":"url","name":"https://example.com/hours","url":"https://example.com/hours"},"status":{"type":"ERROR","data":{"message":"HTTP 429"}},"folderID":"f1"}]}`,
 		"document", "list", "-p", "p1", "-e", "main")
 	wantLines(t, lines,
-		"ID NAME TYPE STATUS FOLDERID",
+		"ID NAME TYPE STATUS FOLDER ID",
 		"6b0d-doc1 faq.txt text SUCCESS",
 		"6b0d-doc2 https://example.com/hours url ERROR f1")
 }
@@ -91,7 +91,7 @@ func TestOutputTableShowsWhatAConversationSaid(t *testing.T) {
 	wantLines(t, lines,
 		"TYPE MESSAGE TIME",
 		"text We open at 8. 1796059460999",
-		"NEEDSRECOMPILE false")
+		"NEEDS RECOMPILE false")
 }
 
 // fix-verifier:N5: a test run's logs printed as `UNKNOWNRAW  TYPE`, then
@@ -102,7 +102,7 @@ func TestOutputTableShowsATestRunsLogs(t *testing.T) {
 		        {"id":"l2","type":"trace","payload":{"type":"text","payload":{"message":"Hi"}},"createdAt":"2026-11-30T17:24:15Z","seq":2}]}}`,
 		"test", "run", "get", "-p", "p1", "-e", "main", "--run-id", "R1")
 	wantLines(t, lines,
-		"ID TYPE PAYLOAD.TYPE CREATEDAT SEQ",
+		"ID TYPE PAYLOAD TYPE CREATED AT SEQ",
 		"l1 action launch 2026-11-30T17:24:14Z 1",
 		"l2 trace text 2026-11-30T17:24:15Z 2",
 		"STATUS passed")
