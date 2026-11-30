@@ -79,6 +79,7 @@ func warnUnknownKeys(cmd *cobra.Command, source string, data []byte, into reflec
 			w.Hints = append(w.Hints, parent+" takes: "+keys)
 		}
 	}
+	w.Hints = append(w.Hints, helpListsFields(cmd))
 	emitWarning(cmd, w)
 }
 

@@ -104,6 +104,7 @@ type FlagMeta struct {
 // Flags that already exist as inherited persistent flags (e.g., global security
 // credentials) are skipped to prevent local flags from shadowing them.
 func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
+	rememberCommand(cmd, meta)                   // forms.go: ValidateMeta describes the forms' flags; before the shorthands, which may copy meta
 	meta = withConventionalShorthands(cmd, meta) // shorthands.go: -p and -e mean one thing everywhere
 	for _, m := range meta {
 		m.Description = flagDescription(m.Description) // see description.go
@@ -180,6 +181,7 @@ func registerStringFlag(cmd *cobra.Command, m FlagMeta) {
 func ValidateMeta[T any](meta []FlagMeta) error {
 	var zero T
 	v := reflect.ValueOf(&zero).Elem()
+	describeForms(v.Type(), meta) // forms.go: each union form's flag shows its JSON
 	for _, m := range meta {
 		if m.Kind == FlagKindUnion {
 			// Validate that the union FieldPath resolves; variant fields are validated at build time

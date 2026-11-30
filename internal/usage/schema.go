@@ -477,6 +477,7 @@ func selectedCommandPath(cmd *cobra.Command) []string {
 func EmitSchema(cmd *cobra.Command, w io.Writer) error {
 	path := strings.Join(selectedCommandPath(cmd), " ")
 	if schema, ok := usageSchemas[path]; ok {
+		schema = withOwnHelp(cmd, schema) // ownhelp.go: flags whose help vf writes
 		_, err := io.WriteString(w, schema)
 		return err
 	}

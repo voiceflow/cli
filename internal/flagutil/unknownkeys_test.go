@@ -102,7 +102,7 @@ func TestAnUnknownKeyWarningIsJSONInAgentMode(t *testing.T) {
 	if err := json.Unmarshal([]byte(said), &event); err != nil {
 		t.Fatalf("%v:\n%s", err, said)
 	}
-	if event.Type != "unknown_body_keys" || !reflect.DeepEqual(event.Keys, []string{"turns"}) || len(event.Hints) != 1 {
+	if event.Type != "unknown_body_keys" || !reflect.DeepEqual(event.Keys, []string{"turns"}) || len(event.Hints) != 2 {
 		t.Errorf("got %+v", event)
 	}
 }
