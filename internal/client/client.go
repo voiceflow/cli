@@ -39,12 +39,12 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	}
 
 	// Timeout (always available)
+	var timeout time.Duration
 	if timeoutStr := resolveStringFlag(cmd, "timeout"); timeoutStr != "" {
-		timeout, err := time.ParseDuration(timeoutStr)
+		timeout, err = time.ParseDuration(timeoutStr)
 		if err != nil {
 			return nil, fmt.Errorf("invalid --timeout value %q: %w", timeoutStr, err)
 		}
-		sdkOpts = append(sdkOpts, sdk.WithTimeout(timeout))
 	}
 
 	// Diagnostics and test client composition.
@@ -53,7 +53,8 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	if testClient := testclient.NewTestHTTPClient(); testClient != nil {
 		httpClient = testClient
 	}
-	httpClient = WrapClientForSpinner(cmd, httpClient) // spinner.go: ✻ while a request is in flight
+	httpClient = WrapClientForTimeout(httpClient, timeout) // timeout.go: --timeout covers reading the response too
+	httpClient = WrapClientForSpinner(cmd, httpClient)     // spinner.go: ✻ while a request is in flight
 	httpClient = WrapClientForDiagnostics(cmd, httpClient)
 	sdkOpts = append(sdkOpts, sdk.WithClient(httpClient))
 	return sdk.New(sdkOpts...), nil

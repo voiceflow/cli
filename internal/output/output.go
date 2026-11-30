@@ -160,7 +160,7 @@ func Result(cmd *cobra.Command, res interface{}) error {
 
 	// === BINARY CHECK (must be before raw passthrough) ===
 	// Binary responses (io.ReadCloser, []byte) bypass all formatting.
-	// This prevents tryReadRawBody from consuming binary as JSON.
+	// This prevents readRawBody from consuming binary as JSON.
 	if binaryContent := extractResultContent(res); binaryContent != nil {
 		if rc, ok := binaryContent.(io.ReadCloser); ok {
 			defer rc.Close()
@@ -178,7 +178,11 @@ func Result(cmd *cobra.Command, res interface{}) error {
 	// Read it directly for lossless JSON output, avoiding the
 	// deserialize-then-reserialize round-trip.
 	if format == "json" || jqExpr != "" {
-		if rawBody := tryReadRawBody(res); len(rawBody) > 0 {
+		rawBody, readErr := readRawBody(res) // rawbody.go: a read cut off by --timeout is an error, not empty output
+		if readErr != nil {
+			return Error(cmd, readErr)
+		}
+		if len(rawBody) > 0 {
 			if includeHeaders {
 				headers := extractResponseHeaders(res)
 				var parsed interface{}
@@ -495,22 +499,6 @@ func Error(cmd *cobra.Command, err error) error {
 	printJSON(out, jsonData, colorize)
 
 	return AlreadyReported(err) // see reported.go
-}
-
-// tryReadRawBody attempts to read the raw HTTP response body from the response
-// envelope. Returns the body bytes if the body was unread (skip-deserialization
-// was active), or nil if the body was already consumed (normal deserialization).
-func tryReadRawBody(res interface{}) []byte {
-	httpRes := extractHTTPResponse(res)
-	if httpRes == nil || httpRes.Body == nil {
-		return nil
-	}
-	rawBody, err := io.ReadAll(httpRes.Body)
-	httpRes.Body.Close()
-	if err != nil || len(rawBody) == 0 {
-		return nil
-	}
-	return rawBody
 }
 
 // derefToStruct dereferences pointer/interface values and validates the result

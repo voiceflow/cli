@@ -315,6 +315,12 @@ func TestRequestsThatGotNoAnswer(t *testing.T) {
 	if x := ExplainError(cmd, cases["timeout"].err); !strings.Contains(x.Why[0], "within --timeout 300ms") {
 		t.Errorf("why = %q, want the timeout named", x.Why)
 	}
+
+	// A body read cut off by --timeout carries no URL: the setting's value is named instead.
+	cutOff := fmt.Errorf("reading the response: %w", context.DeadlineExceeded)
+	if x := ExplainError(cmd, cutOff); x.Type != "timeout" || !strings.Contains(strings.Join(x.Next, "\n"), "Check the server URL https://api.example.com, which comes from --server-url") {
+		t.Errorf("got %+v, want a timeout naming the server URL", x)
+	}
 }
 
 // Off a terminal: "Error:" and "-" for the glyphs, and commands in quotes, so

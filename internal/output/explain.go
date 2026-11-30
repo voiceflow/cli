@@ -380,7 +380,11 @@ func explainTransport(cmd *cobra.Command, err error) (Explanation, bool) {
 	}
 	serverStep := "Check your internet connection, and any VPN or proxy"
 	if source := serverURLSource(cmd); source != "" {
-		serverStep = "Check the server URL " + target + ", which comes from " + source
+		named := target
+		if named == "" { // a body read cut off has no URL in its error: name the setting's value
+			named = configuredServerURL(cmd)
+		}
+		serverStep = "Check the server URL " + named + ", which comes from " + source
 	}
 
 	var dnsErr *net.DNSError
@@ -613,6 +617,16 @@ func serverURLSource(cmd *cobra.Command) string {
 		return "server-url in " + config.GetConfigPath()
 	}
 	return ""
+}
+
+// configuredServerURL is the server URL a person set, wherever they set it.
+func configuredServerURL(cmd *cobra.Command) string {
+	if cmd != nil {
+		if f := cmd.Flags().Lookup("server-url"); f != nil && f.Changed {
+			return f.Value.String()
+		}
+	}
+	return config.GetString("server-url")
 }
 
 // waitStep says how long to wait before retrying, from a Retry-After header
