@@ -117,3 +117,19 @@ func TestCobraNoArgsGetsTheSameError(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// round-4 human-poweruser: `transcript get <id>` got a hint about quoting
+// spaces. A lone word on a command with one required ID flag not given is
+// offered as that ID.
+func TestALoneStrayWordIsOfferedAsTheID(t *testing.T) {
+	root := testRoot(t)
+	get := find(t, root, "transcript", "get")
+	if err := get.ParseFlags([]string{"-p", "p1"}); err != nil {
+		t.Fatal(err)
+	}
+	x, ok := explainStrayArgs(get.ValidateArgs([]string{"6b0dabc"}))
+	all := explained(x)
+	if !ok || !strings.Contains(all, "To give it as the ID: `vf transcript get --transcript-id 6b0dabc`") || strings.Contains(all, "needs quotes") {
+		t.Errorf("got:\n%s", all)
+	}
+}

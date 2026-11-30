@@ -33,8 +33,9 @@ import (
 type strayArgsError struct {
 	path  string
 	args  []string
-	flags bool // the command has flags of its own
-	text  bool // it has --text, so the words were likely a message
+	flags bool   // the command has flags of its own
+	text  bool   // it has --text, so the words were likely a message
+	id    string // the one required ID flag not given, which a lone word likely meant
 }
 
 func (e *strayArgsError) Error() string {
@@ -74,7 +75,27 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	// cobra checks arguments before PersistentPreRunE, the first place that
 	// applies --agent-mode, and the flags are parsed by now.
 	output.InitAgentMode(cmd)
-	return &strayArgsError{path: cmd.CommandPath(), args: args, flags: hasOwnFlags(cmd), text: cmd.Flags().Lookup("text") != nil}
+	return &strayArgsError{path: cmd.CommandPath(), args: args, flags: hasOwnFlags(cmd), text: cmd.Flags().Lookup("text") != nil, id: missingIDFlag(cmd)}
+}
+
+// missingIDFlag is cmd's one required ID flag that wasn't given, such as
+// `transcript get`'s --transcript-id, or "" when there isn't exactly one.
+// The project and workspace are left out: a link or the home prompt fills
+// them in after this check.
+func missingIDFlag(cmd *cobra.Command) string {
+	var ids []string
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		switch {
+		case f.Changed, !strings.HasSuffix(f.Name, "-id"), len(f.Annotations["speakeasy:required"]) == 0:
+		case f.Name == "project-id", f.Name == "workspace-id", f.Name == "organization-id":
+		default:
+			ids = append(ids, f.Name)
+		}
+	})
+	if len(ids) != 1 {
+		return ""
+	}
+	return ids[0]
 }
 
 // explainStrayArgs explains a strayArgsError. Nothing was run.
@@ -88,11 +109,16 @@ func explainStrayArgs(err error) (output.Explanation, bool) {
 		// `conversation send … hello there` is a message: say how to send it.
 		x.Next = append(x.Next, "To send it as a message: `--text "+shellQuote(strings.Join(e.args, " "))+"`")
 	}
+	if e.id != "" && len(e.args) == 1 && !e.text {
+		// `transcript get 6b0d…` meant the ID.
+		x.Next = append(x.Next, "To give it as the ID: `"+e.path+" --"+e.id+" "+shellWord(e.args[0])+"`")
+	}
 	if e.flags {
-		x.Next = append(x.Next, []string{
-			"`" + e.path + " --help` lists its flags",
-			"A value with spaces needs quotes: `--name \"two words\"`",
-		}...)
+		x.Next = append(x.Next, "`"+e.path+" --help` lists its flags")
+		if len(e.args) > 1 {
+			// Several words were likely one value that needed quotes.
+			x.Next = append(x.Next, "A value with spaces needs quotes: `--name \"two words\"`")
+		}
 	}
 	return x, true
 }
