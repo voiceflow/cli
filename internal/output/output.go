@@ -18,7 +18,6 @@ import (
 
 	"github.com/alpkeskin/gotoon"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/flagutil"
@@ -259,7 +258,7 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		}
 		printJSON(out, data, colorize)
 	case "yaml":
-		data, err := yaml.Marshal(content)
+		data, err := marshalYAML(res, content) // yamlkeys.go: what -o json prints, as YAML indented two spaces
 		if err != nil {
 			return fmt.Errorf("failed to marshal response as YAML: %w", err)
 		}
@@ -672,7 +671,7 @@ func outputWithHeaders(out io.Writer, content interface{}, headers http.Header, 
 
 	switch format {
 	case "yaml":
-		yamlData, err := yaml.Marshal(merged)
+		yamlData, err := marshalYAML(nil, merged) // yamlkeys.go: the JSON keys, as YAML indented two spaces
 		if err != nil {
 			return fmt.Errorf("failed to marshal response as YAML: %w", err)
 		}
