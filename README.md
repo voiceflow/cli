@@ -290,8 +290,8 @@ Every project command takes `--project-id` and `--environment-alias`. Link a
 directory once and leave them out:
 
 ```bash
-vf link 6a67842584dac97c7626ebaa                          # environment "main"
-vf link 6a67842584dac97c7626ebaa --environment-alias dev
+vf link <project-id>                          # environment "main"
+vf link <project-id> --environment-alias dev
 ```
 
 `vf link` checks that the project and environment exist, then writes

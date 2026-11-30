@@ -25,8 +25,8 @@ vf link <project-id> [flags]
 ### Examples
 
 ```
-  vf link 6a67842584dac97c7626ebaa
-  vf link 6a67842584dac97c7626ebaa --environment-alias dev
+  vf link <project-id>
+  vf link <project-id> --environment-alias dev
 ```
 
 ### Options

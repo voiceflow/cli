@@ -44,8 +44,8 @@ environment alias — nothing secret. Remove it with 'vf unlink'.
 
 The project id is in Creator under the agent's Settings → General (Metadata).
 A Creator page URL will not do: the id in it is a version id.`,
-		Example: `  vf link 6a67842584dac97c7626ebaa
-  vf link 6a67842584dac97c7626ebaa --environment-alias dev`,
+		Example: `  vf link <project-id>
+  vf link <project-id> --environment-alias dev`,
 		// --usage prints the schema and needs no project id.
 		Args: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
