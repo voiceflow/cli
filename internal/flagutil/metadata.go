@@ -324,6 +324,7 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 	}
 
 	// Priority 3: individual flags — only Changed() flags modify the struct
+	var missing missingFlags // missing.go: every missing required flag in one error
 	for _, m := range meta {
 		var err error
 		if m.Kind == FlagKindUnion {
@@ -333,9 +334,12 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 		} else {
 			err = buildFieldOnValue(cmd, v, m)
 		}
-		if err != nil {
+		if err = missing.collect(err); err != nil { // missing.go
 			return nil, err
 		}
+	}
+	if err := missing.err(); err != nil { // missing.go
+		return nil, err
 	}
 
 	return &req, nil

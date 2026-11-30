@@ -910,7 +910,7 @@ In agent mode, and with `-o json` or `--jq`, an error is printed to stderr as on
 | `message` | always | What went wrong, in one line: the API's own message, or the headline |
 | `hints` | always | What to do next; an empty list when there is nothing to add |
 | `explanation` | when vf can tell | Why it failed |
-| `details` | when the API names fields | The fields the request was refused for: `field`, the `flag` that sets it, `message`, `code` |
+| `details` | when the API names fields, or flags are missing | The fields the request was refused for: `field`, the `flag` that sets it, `message`, `code`. A `missing_flag` error lists every missing flag here |
 | `docs_url` | for most commands | The page that covers the command |
 | `status_code` | when a response came back | The HTTP status |
 | `body` | when a response came back | The response body as the API sent it, its own keys (such as `statusCode`) included |

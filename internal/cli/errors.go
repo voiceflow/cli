@@ -29,7 +29,6 @@ import (
 
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/flagutil"
-	"github.com/voiceflow/cli/internal/interactive"
 	"github.com/voiceflow/cli/internal/oauth"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/ui"
@@ -255,8 +254,12 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		x.Next = []string{help + " shows what each flag takes"}
 		return x
 	}
+	var missing *flagutil.MissingFlagsError
+	if errors.As(err, &missing) {
+		return explainMissingFlags(cmd, missing.Flags) // missingflags.go
+	}
 	if m := missingFlagRE.FindStringSubmatch(msg); m != nil {
-		return explainMissingFlag(cmd, m[1])
+		return explainMissingFlags(cmd, []string{m[1]})
 	}
 	if m := configFileRE.FindStringSubmatch(msg); m != nil {
 		x.Type = "config_error"
@@ -319,35 +322,6 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		if lines := strings.Split(strings.TrimSpace(msg), "\n"); len(lines) > 1 {
 			x.Why = trimAll(lines[1:])
 		}
-	}
-	return x
-}
-
-// explainMissingFlag says where the value of a missing flag comes from: for
-// an ID, the list command that shows it; at a terminal, the picker.
-func explainMissingFlag(cmd *cobra.Command, flag string) output.Explanation {
-	x := output.Explanation{
-		Type:  "missing_flag",
-		Title: cmd.CommandPath() + " needs --" + flag,
-	}
-	switch {
-	case output.IsAgentMode():
-		x.Why = []string{"vf doesn't ask for missing values in agent mode."}
-	case func() bool { v, _ := flagutil.GetBoolFlag(cmd, "no-interactive"); return v }():
-		x.Why = []string{"--no-interactive is set, so vf didn't ask for it."}
-	case !interactive.IsInteractive(cmd):
-		x.Why = []string{"vf asks for missing values only at a terminal, and this isn't one."}
-	}
-	if list := listCommandFor(cmd, flag); list != "" {
-		x.Next = append(x.Next, "`"+list+"` shows the values it takes")
-	}
-	x.Next = append(x.Next, "Pass it: `"+cmd.CommandPath()+" --"+flag+" <value>`")
-	if body, ok := flagutil.StdinLeftUnread(cmd, flag); ok {
-		x.Why = append(x.Why, "Body flags were given, so vf didn't read stdin.")
-		x.Next = append([]string{"If it's in the body on stdin, add --" + body + " - to read it: the flags still win"}, x.Next...)
-	}
-	if interactive.HasPicker(flag) && !output.IsAgentMode() && !interactive.IsInteractive(cmd) {
-		x.Next = append(x.Next, "At a terminal, without --no-interactive, vf lets you pick it from a list")
 	}
 	return x
 }

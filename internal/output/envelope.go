@@ -20,7 +20,8 @@
 //	message      what went wrong, in one line: the API's own message, or the headline
 //	hints        what to do next; an empty list when there is nothing to add
 //	explanation  why, when vf can tell
-//	details      the fields a request was refused for: {field, flag, message, code}
+//	details      the fields a request was refused for: {field, flag, message, code},
+//	             or the required flags a command was run without
 //	docs_url     the page that covers the command
 //	status_code  the HTTP status, when a response came back
 //	body         the response body as the API sent it, when one came back
