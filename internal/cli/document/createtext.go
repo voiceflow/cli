@@ -44,7 +44,8 @@ func initCreateTextCmd(parent *cobra.Command) error {
 		Aliases: []string{"cte"},
 	}
 	flagutil.RegisterFlags(cmd, createTextCmdMeta)
-	addWait(cmd) // docready.go: --wait waits until the document is processed
+	addWait(cmd)            // docready.go: --wait waits until the document is processed
+	describeCreateText(cmd) // createtexthelp.go: it uploads a file, not raw text
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerCreateTextRequest](createTextCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create-text: %w", err)
 	}
