@@ -45,7 +45,8 @@ func initCreateTableCmd(parent *cobra.Command) error {
 		Aliases: []string{"ct"},
 	}
 	flagutil.RegisterFlags(cmd, createTableCmdMeta)
-	addWait(cmd) // docready.go: --wait waits until the document is processed
+	addWait(cmd)     // docready.go: --wait waits until the document is processed
+	addTableCSV(cmd) // tablecsv.go: --csv reads the rows from a CSV file
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerCreateTableRequest](createTableCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create-table: %w", err)
 	}
@@ -58,6 +59,9 @@ func initCreateTableCmd(parent *cobra.Command) error {
 func runCreateTableCmd(cmd *cobra.Command, args []string) error {
 	if usage.UsageRequested(cmd) {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
+	}
+	if err := itemsFromCSV(cmd); err != nil { // tablecsv.go: --csv gives --items, and --schema unless it is given
+		return err
 	}
 	if interactive.ShouldPrompt(cmd, createTableCmdMeta) {
 		if err := interactive.PromptAndSetFlags(cmd, createTableCmdMeta); err != nil {

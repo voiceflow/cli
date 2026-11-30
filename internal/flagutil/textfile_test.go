@@ -48,7 +48,7 @@ func TestATextFlagReadsAFileOrStdin(t *testing.T) {
 func TestATextFlagSaysWhatItCouldntRead(t *testing.T) {
 	dir := t.TempDir()
 	for value, want := range map[string]string{
-		"@" + filepath.Join(dir, "nope.md"): "there is no file",
+		"@" + filepath.Join(dir, "nope.md"): "nope.md to read for --prompt; to give text that starts with @, write @@",
 		"@" + dir:                           "is a folder",
 		"-":                                 "stdin was empty",
 	} {

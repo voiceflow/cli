@@ -90,7 +90,11 @@ func readText(cmd *cobra.Command, name, value string) (string, error) {
 	case strings.HasPrefix(value, "@@"):
 		return value[1:], nil
 	case strings.HasPrefix(value, "@") && len(value) > 1:
-		return ReadTextFile(value[1:], "--"+name)
+		text, err := ReadTextFile(value[1:], "--"+name)
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("%w; to give text that starts with @, write @@", err)
+		}
+		return text, err
 	}
 	return value, nil
 }
@@ -106,7 +110,7 @@ func ReadTextFile(path, what string) (string, error) {
 	info, err := os.Stat(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		return "", fmt.Errorf("there is no file %s to read for %s; to give text that starts with @, write @@", path, what)
+		return "", noFile(fmt.Sprintf("there is no file %s to read for %s", path, what))
 	case err != nil:
 		return "", fmt.Errorf("can't read %s for %s: %w", path, what, err)
 	case info.IsDir():
@@ -118,6 +122,12 @@ func ReadTextFile(path, what string) (string, error) {
 	}
 	return string(data), nil
 }
+
+// noFile says there is no file to read; it is an os.ErrNotExist.
+type noFile string
+
+func (e noFile) Error() string        { return string(e) }
+func (e noFile) Is(target error) bool { return target == os.ErrNotExist }
 
 // textFromStdin reads the text piped in for --name -.
 func textFromStdin(cmd *cobra.Command, name string) (string, error) {
