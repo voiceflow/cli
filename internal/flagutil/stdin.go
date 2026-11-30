@@ -179,10 +179,12 @@ func (f *firstReadSignal) Read(p []byte) (int, error) {
 // which used to happen on its own, pass `--body -`: the flags still win.
 
 // bodyFlagsGiven reports whether any flag that fills part of the body was
-// given. Path and query parameters aren't part of the body.
+// given. Path and query parameters aren't part of the body. A body that is a
+// union as a whole (`test turn create`'s --body-param.user.…) is filled by a
+// flag whose field is the body itself.
 func bodyFlagsGiven(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) bool {
 	for _, m := range meta {
-		if bodyFieldPath != "" && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+		if bodyFieldPath != "" && m.FieldPath != bodyFieldPath && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
 			continue
 		}
 		if FlagChanged(cmd, m.FlagName) || (m.Kind == FlagKindUnion && HasAnyFlagWithPrefix(cmd, m.FlagName+".")) {

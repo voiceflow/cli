@@ -261,3 +261,37 @@ func TestBodyDashOnAnEmptyStdinSaysSo(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// `sleep 15 | vf test turn create --body-param.user.…` waited 10s on the pipe,
+// and a `while read` loop ran once: a body that is a union as a whole is
+// filled by a flag whose field is the body itself, which the check skipped.
+func TestAWholeBodyUnionsFlagsTurnStdinOff(t *testing.T) {
+	meta := []FlagMeta{
+		{FlagName: "project-id", FieldPath: "ProjectID", Kind: FlagKindString},
+		{FlagName: "body-param", FieldPath: "Body", Kind: FlagKindUnion},
+	}
+	for _, args := range [][]string{
+		{"--project-id", "p1", "--body-param.user.text", "hi"},
+		{"--project-id", "p1", "--body-param", `{"type":"user"}`},
+	} {
+		cmd := &cobra.Command{Use: "create"}
+		cmd.Flags().String("project-id", "", "")
+		cmd.Flags().String("body-param", "", "")
+		cmd.Flags().String("body-param.user.text", "", "")
+		if err := cmd.ParseFlags(args); err != nil {
+			t.Fatal(err)
+		}
+		if !bodyFlagsGiven(cmd, meta, "Body") {
+			t.Errorf("%q: the body's own flag wasn't counted, so stdin would be read", args)
+		}
+	}
+	cmd := &cobra.Command{Use: "create"}
+	cmd.Flags().String("project-id", "", "")
+	cmd.Flags().String("body-param", "", "")
+	if err := cmd.ParseFlags([]string{"--project-id", "p1"}); err != nil {
+		t.Fatal(err)
+	}
+	if bodyFlagsGiven(cmd, meta, "Body") {
+		t.Error("a path parameter alone isn't a body flag")
+	}
+}
