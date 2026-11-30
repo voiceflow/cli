@@ -53,7 +53,7 @@ func TestEveryFormFlagShowsItsJSON(t *testing.T) {
 		return strings.Join(strings.Fields(buf.String()), " ") // the flag column's padding varies with the longest flag
 	}
 	for _, want := range []string{
-		`--body-param.user string The user form as JSON: { testID: string, payload: { response: string, variableStates: string | [{ id: string, variableID?: string, value?: string }] } }`,
+		`--body-param.user string The user form as JSON: { testID: string, payload: { response: string, variableStates: string | [{ id: string, variableID: string | null, value: string | null }] } }`,
 		`JSON value in one of 3 forms, named by its "type": user, agent or simulation.`,
 	} {
 		if got := help("test", "turn", "create"); !strings.Contains(got, want) {
@@ -67,7 +67,7 @@ func TestEveryFormFlagShowsItsJSON(t *testing.T) {
 
 // --usage gives the same JSON, for a command and for vf as a whole.
 func TestUsageShowsEachFormsJSON(t *testing.T) {
-	want := `flag "--body-param.user <body_param_user>" help="The user form as JSON: { testID: string, payload: { response: string, variableStates: string | [{ id: string, variableID?: string, value?: string }] } }"`
+	want := `flag "--body-param.user <body_param_user>" help="The user form as JSON: { testID: string, payload: { response: string, variableStates: string | [{ id: string, variableID: string | null, value: string | null }] } }"`
 	for _, args := range [][]string{{"test", "turn", "create", "--usage"}, {"--usage"}} {
 		root := testRoot(t)
 		var buf bytes.Buffer

@@ -105,8 +105,11 @@ describe('structured flags still reject raw text', () => {
     assertMode(r.stderr, 'human');
     expect(r.stderr).toContain('expected a JSON value');
     expect(r.stderr).toContain('you passed: gpt-4');
-    expect(r.stderr).toContain(`--llm '{"key":"value"}'`);
-    expect(r.stderr).toContain('--llm null');
+    // The keys and the example come from the field's type. Null isn't
+    // offered: on --llm it leaves the field out rather than clearing it.
+    expect(r.stderr).toContain('--llm takes { priorityProcessing?: boolean, defaults?: {');
+    expect(r.stderr).toContain(`for example: --llm '{"defaults":{"model":"<model>"}}'`);
+    expect(r.stderr).not.toContain('--llm null');
   });
 
   it('emits a structured envelope in agent mode', async () => {
@@ -278,7 +281,7 @@ describe('rejection messages are actionable, not circular', () => {
     it(`--${flag}: the suggested example is one the CLI accepts`, async () => {
       const rejected = await run([...BASE, ...extra, `--${flag}`, 'not json at all']);
       const suggestion = (rejected.stderr + rejected.stdout).match(
-        new RegExp(`expected shape: --${flag} '(.+)'`),
+        new RegExp(`for example: --${flag} '(.+)'`),
       )?.[1];
       expect(suggestion, `no shape hint offered for --${flag}`).toBeDefined();
 

@@ -130,12 +130,14 @@ func (w *shapeWriter) writeObject(t reflect.Type, omit string, seen []reflect.Ty
 		if !f.IsExported() || name == "-" || name == omit {
 			continue
 		}
-		if optionalField(f) {
-			name += "?"
-		}
 		value := enumLiteral(shapeType(f.Type), t)
 		if value == "" {
 			value = w.write(f.Type, "", false, seen)
+		}
+		if optionalField(f) {
+			name += "?"
+		} else if f.Type.Kind() == reflect.Ptr {
+			value += " | null"
 		}
 		keys = append(keys, name+": "+value)
 	}
@@ -229,7 +231,9 @@ func shapeType(t reflect.Type) reflect.Type {
 	}
 }
 
-// optionalField reports whether field f may be left out of the JSON.
+// optionalField reports whether field f may be left out of the JSON: the SDK
+// leaves out an empty optional field, or fills in its default. A pointer
+// alone is no sign; a required field may be null.
 func optionalField(f reflect.StructField) bool {
-	return strings.Contains(f.Tag.Get("json"), ",omit") || f.Type.Kind() == reflect.Ptr || shapeType(f.Type) != f.Type
+	return strings.Contains(f.Tag.Get("json"), ",omit") || f.Tag.Get("default") != ""
 }

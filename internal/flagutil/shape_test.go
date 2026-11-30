@@ -13,7 +13,7 @@ import (
 
 func TestTypeShapeWritesTheKeysAndWhatTheyHold(t *testing.T) {
 	user := typeShape(reflect.TypeOf(components.StableTestTurnCreateRequestUser{}), "type")
-	if want := "{ testID: string, payload: { response: string, variableStates: string | [{ id: string, variableID?: string, value?: string }] } }"; user != want {
+	if want := "{ testID: string, payload: { response: string, variableStates: string | [{ id: string, variableID: string | null, value: string | null }] } }"; user != want {
 		t.Errorf("user turn:\n got %s\nwant %s", user, want)
 	}
 	check := typeShape(reflect.TypeOf(components.StableTestCheckCreateRequestResponse{}), "type")

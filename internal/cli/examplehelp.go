@@ -91,6 +91,13 @@ func isCommandWord(word string) bool {
 	return true
 }
 
+// exampleValues replaces values the generator made up that run but
+// mislead. The traffic split's '{"key":1314.98,"key1":2310.29}' named no
+// environment and didn't add up to the 100 the API requires.
+var exampleValues = map[string]string{
+	"vf environment update-traffic-split --traffic": `'{"production":90,"staging":10}'`,
+}
+
 // quoteValues single-quotes a flag value the example spread over several
 // words, so the shell passes it as one: `--description provided quietly
 // carpool` becomes `--description 'provided quietly carpool'`. A flag left
@@ -104,6 +111,13 @@ func quoteValues(c *cobra.Command, words []string) []string {
 		}
 		f := c.Flags().Lookup(strings.TrimPrefix(words[i], "--"))
 		if f == nil || f.Value.Type() == "bool" {
+			continue
+		}
+		if v, ok := exampleValues[c.CommandPath()+" --"+f.Name]; ok {
+			out = append(out, v)
+			if i+1 < len(words) && !strings.HasPrefix(words[i+1], "-") {
+				i++
+			}
 			continue
 		}
 		j := i + 1
@@ -219,8 +233,11 @@ func setIn(words []string, f *pflag.Flag) bool {
 }
 
 // placeholder is the value an example shows for f, in the generator's style.
+// A JSON flag gets JSON it takes, written from its type: `<value>` isn't.
 func placeholder(f *pflag.Flag) string {
-	switch {
+	switch json := f.Annotations[flagutil.TakesJSON]; {
+	case len(json) > 0 && json[0] != "":
+		return shellQuote(json[0])
 	case strings.HasPrefix(f.Usage, "Path to file"):
 		return "<file>"
 	case strings.HasSuffix(f.Name, "-id"), strings.HasSuffix(f.Name, "-ids"),

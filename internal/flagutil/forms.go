@@ -47,6 +47,7 @@ func describeForms(t reflect.Type, meta []FlagMeta) {
 	if cmd == nil {
 		return
 	}
+	markJSONFlags(cmd, t, meta) // jsonexample.go
 	for _, m := range meta {
 		if m.Kind != FlagKindUnion || m.Union == nil || !m.Union.Discriminated || len(m.Union.Variants) == 0 {
 			continue

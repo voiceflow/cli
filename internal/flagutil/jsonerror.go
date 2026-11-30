@@ -45,51 +45,21 @@ func jsonValueError(t reflect.Type, val string, m FlagMeta, cause error) error {
 		hints = append(hints, "the value is not valid JSON")
 	}
 
-	if example := jsonShapeExample(t); example != "" {
-		hints = append(hints, fmt.Sprintf("expected shape: --%s '%s'", m.FlagName, example))
+	// The keys and an example come from the field's own type (jsonexample.go).
+	if shape := jsonShape(t); shape != "" {
+		hints = append(hints, "--"+m.FlagName+" takes "+shape)
+	}
+	if example := jsonExample(t, m.Annotations); example != "" {
+		hints = append(hints, fmt.Sprintf("for example: --%s '%s'", m.FlagName, example))
 	}
 	if detail := unmarshalDetail(cause); detail != "" {
 		hints = append(hints, detail)
 	}
-	hints = append(hints, "pass null to clear the field: --"+m.FlagName+" null")
+	if !m.Required && sendsNull(t, m.Annotations) {
+		hints = append(hints, "pass null to clear the field: --"+m.FlagName+" null")
+	}
 
 	return &FlagValueError{Flag: m.FlagName, Value: val, Expected: expected, Hints: hints, Cause: cause}
-}
-
-// jsonShapeExample returns a value of the right shape for t, or "" when the
-// shape cannot be stated confidently.
-//
-// The example must be something the CLI would actually accept. The first
-// version of this hint hardcoded an object for every destination, so on the
-// array-valued flags it told the caller to pass a value the same binary
-// rejects — and a caller following the instruction exactly got back the
-// identical error, with nothing new to try. A wrong example is worse than no
-// example, so an unrecognized shape returns "" and the hint is omitted.
-func jsonShapeExample(t reflect.Type) string {
-	for t.Kind() == reflect.Ptr {
-		t = t.Elem()
-	}
-	// OptionalNullable[T] == map[bool]*T — unwrap to the value it carries.
-	if t.Kind() == reflect.Map && t.Key().Kind() == reflect.Bool && t.Elem().Kind() == reflect.Ptr {
-		t = t.Elem().Elem()
-		for t.Kind() == reflect.Ptr {
-			t = t.Elem()
-		}
-	}
-
-	switch t.Kind() {
-	case reflect.Slice, reflect.Array:
-		return `[{"key":"value"}]`
-	case reflect.Map, reflect.Struct:
-		return `{"key":"value"}`
-	case reflect.String:
-		// A nullable string is JSON-typed so that null can be expressed at all,
-		// which is why prose has to arrive JSON-quoted. Nothing said so before;
-		// the error named the first character of the sentence and stopped.
-		return `"your text here"`
-	default:
-		return ""
-	}
 }
 
 // unmarshalDetail surfaces what the JSON decoder objected to, minus a prefix
