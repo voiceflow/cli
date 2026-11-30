@@ -92,6 +92,10 @@ func TestEveryExampleRunsAsWritten(t *testing.T) {
 				t.Errorf("%s: example %q: %v", c.CommandPath(), line, err)
 				continue
 			}
+			if err := found.ValidateArgs(found.Flags().Args()); err != nil { // strayargs.go
+				t.Errorf("%s: example %q: %v", c.CommandPath(), line, err)
+				continue
+			}
 			if i == 0 {
 				c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 					if !isRequired(f) || needsAForm(f) || f.Hidden || f.Changed || flagutil.StoodInFor(c, flagsIn(args), f.Name) {

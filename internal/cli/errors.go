@@ -165,6 +165,9 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 	msg := err.Error()
 	help := "`" + cmd.CommandPath() + " --help`"
 	x := output.Explanation{Type: "usage_error", Title: firstLine(msg)}
+	if sx, ok := explainStrayArgs(err); ok { // strayargs.go
+		return sx
+	}
 
 	if errors.Is(err, oauth.ErrSessionEnded) {
 		x.Type = "auth_session_ended"
