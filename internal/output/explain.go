@@ -181,7 +181,7 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 		Type:    classifyErrorType(status),
 		Title:   action(cmd) + " · HTTP " + strconv.Itoa(status) + " " + http.StatusText(status),
 		Message: vfCommandNames(cmd, serverMessage(status, fields, body)), // hintfit.go
-		Details: fieldErrors(cmd, fields),
+		Details: fieldErrors(cmd, readableFormats(fields)),                // fieldformat.go: a format, not its regex
 		Docs:    docsFor(cmd),
 		Status:  status,
 	}

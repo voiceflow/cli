@@ -97,6 +97,9 @@ func ErrorEnvelope(x Explanation, err error) map[string]interface{} {
 		if body := strings.TrimSpace(extractErrorBody(err)); body != "" {
 			var parsed interface{}
 			if json.Unmarshal([]byte(body), &parsed) == nil {
+				if fields, ok := parsed.(map[string]interface{}); ok {
+					parsed = readableFormats(fields) // fieldformat.go: a format in words, not its 300-character regex
+				}
 				m["body"] = parsed
 			} else {
 				m["body"] = body
