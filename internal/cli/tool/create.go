@@ -40,6 +40,7 @@ func initCreateCmd(parent *cobra.Command) error {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
+	explainInputs(cmd) // wiring.go: help spells out a function tool's inputVariables
 	parent.AddCommand(cmd)
 	return nil
 }
@@ -81,6 +82,7 @@ func runCreateCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return output.Error(cmd, err)
 	}
+	defer checkCreatedInputs(cmd, s, req, res)() // wiring.go: names the function's inputs the tool doesn't pass
 
 	if err := output.Result(cmd, res); err != nil {
 		return err
