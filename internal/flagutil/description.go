@@ -43,10 +43,13 @@
 package flagutil
 
 import (
+	"reflect"
 	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // flagDescription prepares an OpenAPI description for use as a pflag usage
@@ -75,6 +78,16 @@ var commonFlags = map[string]string{
 	"timezone": "A time zone name, such as America/New_York.",
 	"cursor":   "The cursor the previous page returned, to get the next one.",
 	"global":   "The agent's own, not a playbook's.",
+	// A knowledge base document's options, which the spec describes on the
+	// SDK's fields but not on the flags: help said only "true or false".
+	"overwrite":                 "Replace the document with the same name or URL, if there is one.",
+	"single-chunk":              "Store the whole document as one chunk, so retrieval returns it in full. One over about 30,000 characters is chunked as usual.",
+	"max-chunk-size":            "Tokens per chunk, 500 to 1500 (a number; 1000 when left out). Smaller chunks answer faster from less context.",
+	"markdown-conversion":       "Deprecated, and may be ignored: convert HTML to markdown before chunking. --single-chunk keeps a document whole.",
+	"llm-based-chunks":          "Deprecated, and may be ignored: have an LLM split the content into sections by topic.",
+	"llm-generated-q":           "Deprecated, and may be ignored: have an LLM write a question for each chunk and put it first.",
+	"llm-content-summarization": "Deprecated, and may be ignored: have an LLM summarize and rewrite the content for retrieval.",
+	"llm-prepend-context":       "Deprecated, and may be ignored: have an LLM put a summary of the document's context before each chunk.",
 }
 
 // placeholders are what the generator writes for an undescribed field: its
@@ -88,6 +101,13 @@ func describeFlag(m FlagMeta) FlagMeta {
 	if m.Union != nil {
 		u := *m.Union // the generated metadata is shared; leave it as it is
 		u.TypeDescription = unionValues(u.TypeDescription)
+		// Errors name the values from the generated metadata, not this.
+		if text := commonFlags[m.FlagName]; text != "" && !u.Discriminated {
+			if u.TypeDescription == "true or false" {
+				text += " (true or false)"
+			}
+			u.TypeDescription = text
+		}
 		u.Variants = append([]UnionVariantMeta(nil), u.Variants...)
 		for i, v := range u.Variants {
 			if generated, ok := strings.CutSuffix(v.Description, " variant as JSON"); ok && !strings.Contains(generated, " ") {
@@ -144,6 +164,30 @@ func describe(name string, kind FlagKind, description string) string {
 		out = strings.TrimSpace(out + " [required]")
 	}
 	return out
+}
+
+// shapeOnly is what the generator writes for a JSON field it has no
+// description for: what kind of JSON, which says less than its shape.
+var shapeOnly = map[string]bool{"": true, "JSON object": true, "list of values": true}
+
+// describeShape gives JSON flag name on cmd, of type t, the JSON it takes
+// when the spec said only "JSON object", or nothing: --settings showed
+// "JSON object", and now `JSON: { model?: …, maxTokens?: number, … }`.
+func describeShape(cmd *cobra.Command, name string, t reflect.Type) {
+	f := cmd.Flags().Lookup(name)
+	if f == nil {
+		return
+	}
+	text, required := strings.CutSuffix(strings.TrimSpace(f.Usage), "[required]")
+	shape := jsonShape(t)
+	if !shapeOnly[strings.TrimSpace(text)] || shape == "" {
+		return
+	}
+	f.Usage = "JSON: " + shape
+	if required {
+		f.Usage += " [required]"
+	}
+	_ = cmd.Flags().SetAnnotation(name, usage.OwnHelp, []string{"true"}) // its keys are keys, not flags (namehelp.go)
 }
 
 // booleanOrEnum is a union of a boolean and its string form, which the

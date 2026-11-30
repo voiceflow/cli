@@ -25,8 +25,9 @@ import (
 	"github.com/spf13/pflag"
 )
 
-// textHelp is what a flag that reads text says about it.
-const textHelp = "@file reads the text from a file, and - from stdin."
+// TextHelp is what a flag that reads text says about it. A flag the spec left
+// undescribed says only this until internal/cli/barehelp.go describes it.
+const TextHelp = "@file reads the text from a file, and - from stdin."
 
 // textValue is a flag's value that reads @path and - before it is set.
 type textValue struct {
@@ -55,11 +56,7 @@ func ReadsText(cmd *cobra.Command, names ...string) {
 			continue
 		}
 		f.Value = &textValue{Value: f.Value, cmd: cmd, name: name}
-		if strings.TrimSpace(f.Usage) == "" {
-			f.Usage = "The text itself, @file to read it from a file, or - to read it from stdin."
-		} else {
-			f.Usage = strings.TrimSpace(f.Usage) + " " + textHelp
-		}
+		f.Usage = strings.TrimSpace(strings.TrimSpace(f.Usage) + " " + TextHelp)
 	}
 }
 

@@ -243,6 +243,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	fixExamples(rootCmd)       // examplehelp.go: every example runs as written
 	rejectStrayArgs(rootCmd)   // strayargs.go: a command that takes no arguments says so
 	askFirst(rootCmd)          // confirm.go: deletes and merges ask before they send, at a terminal
+	describeBareFlags(rootCmd) // barehelp.go: a flag the spec left undescribed says what it is
 
 	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
