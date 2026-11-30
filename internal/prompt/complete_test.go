@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/flagutil"
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 // tree is a small command tree shaped like vf's: groups with operations
@@ -265,5 +268,43 @@ func TestFilledFlagsSayWhatFillsThem(t *testing.T) {
 	}
 	if !got[0].Required || got[1].Required || !got[1].Filled || got[1].Detail != "uses Help bot (current)" {
 		t.Errorf("markers: %+v", got[:2])
+	}
+}
+
+// `conversation send ` led with --action ("required · JSON value (one of: {
+// type: string, …"), and --text, the plain way to give it, came last, under
+// "↓ 3 more". A flag that stands in for a required one now leads, and the
+// one it stands for waits among the optional, each naming the other. Once
+// one of the pair is on the line, the other isn't offered.
+func TestAStandInLeadsTheFlagsItGives(t *testing.T) {
+	root := tree()
+	send := &cobra.Command{Use: "send", Run: func(*cobra.Command, []string) {}}
+	for _, name := range []string{"action", "user-id"} {
+		send.Flags().String(name, "", "The "+name+" [required]")
+		_ = send.Flags().SetAnnotation(name, "speakeasy:required", []string{"true"})
+	}
+	send.Flags().String("text", "", "The message")
+	send.Flags().Bool("no-compile", false, "Run the last build")
+	flagutil.StandIn(send, "text", "action")
+	root.AddCommand(send)
+	complete := Commands(root, nil)
+
+	got := complete("send ")
+	if want := []string{"--text", "--user-id", "--action", "--no-compile"}; !reflect.DeepEqual(labels(got), want) {
+		t.Fatalf("got %v, want %v", labels(got), want)
+	}
+	or := " " + ui.Separator.Symbol() + " "
+	if !got[0].Required || got[0].Detail != "or --action"+or+"The message" {
+		t.Errorf("--text: %+v", got[0])
+	}
+	if got[2].Required || got[2].Detail != "or --text"+or+"The action" {
+		t.Errorf("--action: %+v", got[2])
+	}
+	rest := []string{"--user-id", "--no-compile", "--debug", "--output-format"}
+	if got := labels(complete("send --text hi --")); !reflect.DeepEqual(got, rest) {
+		t.Errorf("with --text given: %v, want %v", got, rest)
+	}
+	if got := labels(complete(`send --action '{"type":"launch"}' --`)); !reflect.DeepEqual(got, rest) {
+		t.Errorf("with --action given: %v, want %v", got, rest)
 	}
 }
