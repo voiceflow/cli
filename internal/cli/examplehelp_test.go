@@ -10,6 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/voiceflow/cli/internal/flagutil"
 )
 
 // shellWords splits line as a POSIX shell would, for the quoting examples use.
@@ -102,6 +104,13 @@ func TestEveryExampleRunsAsWritten(t *testing.T) {
 					}
 					t.Errorf("%s: example %q leaves out required --%s", c.CommandPath(), line, f.Name)
 				})
+				// A union that isn't optional, like a body that is one as a
+				// whole, needs one of its forms.
+				c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+					if len(f.Annotations[flagutil.UnionNeedsAForm]) > 0 && !f.Hidden && !unionSetIn(args, f.Name) {
+						t.Errorf("%s: example %q gives --%s none of its forms", c.CommandPath(), line, f.Name)
+					}
+				})
 			}
 			checked++
 		}
@@ -137,6 +146,42 @@ func TestFixExample(t *testing.T) {
 	for in, want := range cases {
 		if got := fixExample(create, in); got != want {
 			t.Errorf("fixExample(%q)\n got %q\nwant %q", in, got, want)
+		}
+	}
+}
+
+// A body that is a union as a whole isn't marked required, but sent empty it
+// is "none of its forms". The example gives it its first form: a field of the
+// variant where there is one, or else the variant as JSON.
+func TestFixExampleGivesAWholeBodyUnionAForm(t *testing.T) {
+	root := &cobra.Command{Use: "vf"}
+	branch := &cobra.Command{Use: "update-branch"}
+	check := &cobra.Command{Use: "create"}
+	root.AddCommand(branch, check)
+	for _, c := range []*cobra.Command{branch, check} {
+		c.Flags().String("project-id", "", "")
+		_ = c.Flags().SetAnnotation("project-id", "speakeasy:required", []string{"true"})
+		c.Flags().String("body-param", "", "")
+	}
+	for _, name := range []string{"buttons", "buttons.label", "buttons.url", "card"} {
+		branch.Flags().String("body-param."+name, "", "")
+	}
+	_ = branch.Flags().SetAnnotation("body-param", flagutil.UnionNeedsAForm, []string{"body-param.buttons"})
+	check.Flags().String("body-param.response", "", "")
+	_ = check.Flags().SetAnnotation("body-param", flagutil.UnionNeedsAForm, []string{"body-param.response"})
+
+	cases := []struct {
+		c        *cobra.Command
+		in, want string
+	}{
+		{branch, "  vf update-branch --project-id <id>", "  vf update-branch --project-id <id> --body-param.buttons.label <value>"},
+		{check, "  vf create", "  vf create --project-id <id> --body-param.response <value>"},
+		{check, "  vf create --body-param '{}'", "  vf create --body-param '{}' --project-id <id>"},
+		{branch, "  vf update-branch --body-param.card.label x", "  vf update-branch --body-param.card.label x --project-id <id>"},
+	}
+	for _, tc := range cases {
+		if got := fixExample(tc.c, tc.in); got != tc.want {
+			t.Errorf("fixExample(%q)\n got %q\nwant %q", tc.in, got, tc.want)
 		}
 	}
 }

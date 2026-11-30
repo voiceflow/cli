@@ -20,6 +20,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/voiceflow/cli/internal/flagutil"
 )
 
 // fixExamples gives every command under root an example that runs as written.
@@ -122,7 +124,8 @@ func quoteValues(c *cobra.Command, words []string) []string {
 // missingRequired is " --flag <value>" for each required flag of c that
 // words don't set, in the order help lists them. A union's variants are each
 // marked required but are alternatives: when words set none of the union,
-// only the first variant's flags are added.
+// only the first variant's flags are added. A union that isn't optional, like
+// a body that is one as a whole, gets its first form when words set none.
 func missingRequired(c *cobra.Command, words []string) []string {
 	var add []string
 	variant := ""
@@ -146,7 +149,30 @@ func missingRequired(c *cobra.Command, words []string) []string {
 			add = append(add, placeholder(f))
 		}
 	})
+	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		form := f.Annotations[flagutil.UnionNeedsAForm]
+		if f.Hidden || len(form) == 0 || unionSetIn(slices.Concat(words, add), f.Name) {
+			return
+		}
+		add = append(add, aForm(c, form[0])...)
+	})
 	return add
+}
+
+// aForm is the flag and value that give a union the form variant, its first:
+// the variant's first field, so the example takes a plain value where it
+// can, or else the variant as JSON.
+func aForm(c *cobra.Command, variant string) []string {
+	use := c.Flags().Lookup(variant)
+	if use == nil {
+		return nil
+	}
+	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if use.Name == variant && !f.Hidden && strings.HasPrefix(f.Name, variant+".") && f.Value.Type() != "bool" {
+			use = f
+		}
+	})
+	return []string{"--" + use.Name, placeholder(use)}
 }
 
 // unionSetIn reports whether words set the union flag base, as JSON
