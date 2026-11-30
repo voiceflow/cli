@@ -14,19 +14,19 @@ import (
 	"github.com/voiceflow/cli/internal/output"
 )
 
-// `vf variable create -p p1 -n "two words"` is missing two flags, and one run
+// `vf function create -p p1 -n "two words"` is missing two flags, and one run
 // names both, and the command line keeps the flags already given.
 func TestEveryMissingFlagIsNamedInOneRun(t *testing.T) {
-	x := runWithStdin(t, "", "variable", "create", "-p", "p1", "-n", "two words")
+	x := runWithStdin(t, "", "function", "create", "-p", "p1", "-n", "two words")
 	if x.Type != "missing_flag" {
 		t.Fatalf("type = %q:\n%s", x.Type, explained(x))
 	}
 	all := explained(x)
 	for _, want := range []string{
-		"vf variable create needs --environment-alias and --color-param",
+		"vf function create needs --environment-alias and --code",
 		"--no-interactive is set, so vf didn't ask for them.",
 		"`vf environment list` shows the values --environment-alias takes",
-		"Pass them: `vf variable create --name \"two words\" --project-id p1 --environment-alias <value> --color-param <value>`",
+		"Pass them: `vf function create --name \"two words\" --project-id p1 --environment-alias <value> --code <value>`",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in:\n%s", want, all)
@@ -42,13 +42,13 @@ func TestMissingFlagsAreDetailsInJSON(t *testing.T) {
 	root := testRoot(t)
 	t.Setenv("FORCE_AGENT_MODE", "1")
 	output.InitAgentMode(root)
-	create := find(t, root, "variable", "create")
-	x := explainMissingFlags(create, []string{"environment-alias", "color-param"})
+	create := find(t, root, "function", "create")
+	x := explainMissingFlags(create, []string{"environment-alias", "code"})
 	var flags []string
 	for _, d := range x.Details {
 		flags = append(flags, d.Flag)
 	}
-	if strings.Join(flags, " ") != "--environment-alias --color-param" {
+	if strings.Join(flags, " ") != "--environment-alias --code" {
 		t.Errorf("details = %+v", x.Details)
 	}
 }
