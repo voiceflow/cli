@@ -282,7 +282,7 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 	}
 
 	if !bodyPrePopulated && bodyFlagsGiven(cmd, meta, bodyFieldPath) {
-		warnUnreadBody(cmd, bodyFlagName) // stdin.go: a JSON file on stdin that the flags left unread
+		stdinLeftUnread(cmd, meta, bodyFieldPath, bodyFlagName) // stdin.go: say so when a body on stdin went unread
 	}
 
 	// When body provided via --body flag or stdin, relax Required checks for body fields

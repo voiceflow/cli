@@ -184,6 +184,11 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		x.Next = []string{"Check your internet connection and run it again", "If it keeps failing, sign in again: `vf auth login`"}
 		return x
 	}
+	if errors.Is(err, flagutil.ErrStdinEmpty) {
+		x.Type = "stdin_empty"
+		x.Next = trimAll(strings.Split(msg, "\n")[1:])
+		return x
+	}
 	if errors.Is(err, flagutil.ErrStdinTimeout) {
 		lines := strings.Split(msg, "\n")
 		x.Type = "stdin_timeout"
@@ -317,6 +322,10 @@ func explainMissingFlag(cmd *cobra.Command, flag string) output.Explanation {
 		x.Next = append(x.Next, "`"+list+"` shows the values it takes")
 	}
 	x.Next = append(x.Next, "Pass it: `"+cmd.CommandPath()+" --"+flag+" <value>`")
+	if body, ok := flagutil.StdinLeftUnread(cmd, flag); ok {
+		x.Why = append(x.Why, "Body flags were given, so vf didn't read stdin.")
+		x.Next = append([]string{"If it's in the body on stdin, add --" + body + " - to read it: the flags still win"}, x.Next...)
+	}
 	if interactive.HasPicker(flag) && !output.IsAgentMode() && !interactive.IsInteractive(cmd) {
 		x.Next = append(x.Next, "At a terminal, without --no-interactive, vf lets you pick it from a list")
 	}
