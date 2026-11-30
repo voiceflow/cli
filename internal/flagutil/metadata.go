@@ -246,11 +246,11 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 					return nil, fmt.Errorf("failed to resolve body field %q: %w", bodyFieldPath, err)
 				}
 				if err := unmarshalIntoField(bodyField, []byte(bodyJSON)); err != nil {
-					return nil, fmt.Errorf("failed to parse --%s as JSON: %w", bodyFlagName, err)
+					return nil, bodyError(bodyFlagName, false, bodyJSON, bodyField.Type(), err) // inputerror.go: says what's wrong in plain words
 				}
 			} else {
 				if err := json.Unmarshal([]byte(bodyJSON), &req); err != nil {
-					return nil, fmt.Errorf("failed to parse --%s as JSON: %w", bodyFlagName, err)
+					return nil, bodyError(bodyFlagName, false, bodyJSON, v.Type(), err) // inputerror.go
 				}
 				v = reflect.ValueOf(&req).Elem() // refresh after unmarshal
 			}
@@ -278,11 +278,11 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 					return nil, fmt.Errorf("failed to resolve body field %q: %w", bodyFieldPath, err)
 				}
 				if err := unmarshalIntoField(bodyField, stdinData); err != nil {
-					return nil, fmt.Errorf("failed to parse stdin as JSON: %w", err)
+					return nil, bodyError(bodyFlagName, true, string(stdinData), bodyField.Type(), err) // inputerror.go
 				}
 			} else {
 				if err := json.Unmarshal(stdinData, &req); err != nil {
-					return nil, fmt.Errorf("failed to parse stdin as JSON: %w", err)
+					return nil, bodyError(bodyFlagName, true, string(stdinData), v.Type(), err) // inputerror.go
 				}
 				v = reflect.ValueOf(&req).Elem() // refresh after unmarshal
 			}
@@ -381,7 +381,7 @@ func BuildRequestBody[T any](cmd *cobra.Command, flagName string, annotations st
 		return &req, nil
 	}
 	if err := utils.UnmarshalJsonFromString(requestData, &req, annotations); err != nil {
-		return nil, fmt.Errorf("invalid %s: %w", flagName, err)
+		return nil, bodyError(flagName, !FlagChanged(cmd, flagName), requestData, reflect.TypeOf(&req).Elem(), err) // inputerror.go
 	}
 	warnUnknownKeys(cmd, bodySource(cmd, flagName), []byte(requestData), reflect.ValueOf(&req).Elem()) // unknownkeys.go: say which keys the SDK dropped
 	return &req, nil
@@ -1197,7 +1197,7 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 		jsonStr, _ := GetStringFlag(cmd, m.FlagName)
 		target := reflect.New(unionType)
 		if err := utils.UnmarshalJsonFromString(jsonStr, target.Interface(), ""); err != nil {
-			return fmt.Errorf("invalid value for --%s: %w", m.FlagName, err)
+			return unionError(m.FlagName, unionTakes(u.TypeDescription), jsonStr, nil, err) // inputerror.go: says what's wrong, and the forms it takes
 		}
 		setUnionFieldValue(unionField, target, isPtr)
 		warnUnknownKeys(cmd, "--"+m.FlagName, []byte(jsonStr), target) // unknownkeys.go: say which keys the SDK dropped
@@ -1224,7 +1224,7 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 			jsonStr, _ := GetStringFlag(cmd, v.FlagName)
 			variantPtr := reflect.New(variantType)
 			if err := utils.UnmarshalJsonFromString(jsonStr, variantPtr.Interface(), ""); err != nil {
-				return fmt.Errorf("invalid value for --%s: %w", v.FlagName, err)
+				return unionError(v.FlagName, variantTakes(u.TypeDescription, v.DiscriminatorValue), jsonStr, variantType, err) // inputerror.go
 			}
 			injectDiscriminator(variantPtr.Elem(), u.DiscriminatorKey, v.DiscriminatorValue)
 			warnUnknownKeys(cmd, "--"+v.FlagName, []byte(jsonStr), variantPtr) // unknownkeys.go: say which keys the SDK dropped

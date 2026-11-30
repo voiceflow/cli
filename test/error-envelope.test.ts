@@ -105,6 +105,31 @@ describe('every error has one JSON shape', () => {
   }
 });
 
+describe('malformed JSON input', () => {
+  // These said "Go value of type components.StableProjectUpdateRequest",
+  // "int64", or "error unmarshalling json response body" for the user's own
+  // flag value, and never which field was wrong.
+  const inputs: Array<[args: string[], error: string, type: string]> = [
+    [['transcript', 'search', '--project-id', 'p1', '--body', '{"take":"ten"}'], 'invalid --body: take should be a whole number, not "ten"', 'invalid_body'],
+    [['project', 'update', '--project-id', 'p1', '--body', '[1,2]'], 'invalid --body: it should be an object, not a list', 'invalid_body'],
+    [['document', 'create-text', '--project-id', 'p1', '--environment-alias', 'main', '--max-chunk-size', 'big'], 'invalid value for --max-chunk-size: it isn\'t JSON', 'invalid_flag_value'],
+    [['document', 'create-text', '--project-id', 'p1', '--environment-alias', 'main', '--max-chunk-size', '{"a":1}'], 'invalid value for --max-chunk-size: it isn\'t any of the forms --max-chunk-size takes', 'invalid_flag_value'],
+  ];
+  for (const [args, error, type] of inputs) {
+    it(`${args.at(-2)} ${args.at(-1)}: ${error}`, async () => {
+      const result = await vf([...args, '--dry-run'], { agentMode: true });
+      expect(result.exitCode).toBe(2);
+      const envelope = JSON.parse(result.stderr);
+      expect(envelope.error).toBe(error);
+      expect(envelope.error_type).toBe(type);
+      expect(JSON.stringify(envelope.hints)).toMatch(/takes (an object|JSON, one of: string \| number)/);
+      for (const internal of ['Go value', 'response body', 'union types', 'components.', 'int64']) {
+        expect(result.stderr).not.toContain(internal);
+      }
+    });
+  }
+});
+
 describe('an API error', () => {
   it('has one status code, the HTTP status, and keeps the body as the API sent it', async () => {
     const result = await vf(['transcript', 'search', '--project-id', 'p1', '--take', '0'], { agentMode: true });

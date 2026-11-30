@@ -19,7 +19,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
-	"strings"
 )
 
 // notJSONError explains why a structured JSON flag rejected its value.
@@ -52,7 +51,7 @@ func jsonValueError(t reflect.Type, val string, m FlagMeta, cause error) error {
 	if example := jsonExample(t, m.Annotations); example != "" {
 		hints = append(hints, fmt.Sprintf("for example: --%s '%s'", m.FlagName, example))
 	}
-	if detail := unmarshalDetail(cause); detail != "" {
+	if detail := unmarshalDetail(cause, t, val); detail != "" {
 		hints = append(hints, detail)
 	}
 	if !m.Required && sendsNull(t, m.Annotations) {
@@ -62,24 +61,12 @@ func jsonValueError(t reflect.Type, val string, m FlagMeta, cause error) error {
 	return &FlagValueError{Flag: m.FlagName, Value: val, Expected: expected, Hints: hints, Cause: cause}
 }
 
-// unmarshalDetail surfaces what the JSON decoder objected to, minus a prefix
-// that is wrong in this context.
-//
-// The SDK's unmarshaler labels every failure "error unmarshalling json response
-// body", but a flag value is a request the CLI has not sent yet — there is no
-// response. Left intact it sends the reader looking for a server problem that
-// does not exist. The remainder is worth keeping: it names the Go type that was
-// expected, which is the only place that information appears at all.
-func unmarshalDetail(cause error) string {
+// unmarshalDetail says what the JSON decoder objected to, in plain words
+// (inputerror.go): "it should be an object, not a list", where the decoder
+// said "cannot unmarshal array into Go value of type map[string]jsontext.Value".
+func unmarshalDetail(cause error, t reflect.Type, val string) string {
 	if cause == nil {
 		return ""
 	}
-	detail := cause.Error()
-	for _, prefix := range []string{"error unmarshalling json response body: ", "json: "} {
-		detail = strings.TrimPrefix(detail, prefix)
-	}
-	if detail == "" {
-		return ""
-	}
-	return "decoder reported: " + detail
+	return jsonProblem(cause, t, val)
 }

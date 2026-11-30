@@ -193,6 +193,21 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		x.Next = []string{"Check your internet connection and run it again", "If it keeps failing, sign in again: `vf auth login`"}
 		return x
 	}
+	var body *flagutil.BodyError
+	if errors.As(err, &body) {
+		x.Type = "invalid_body"
+		x.Why = []string{"The request wasn't sent.", "You passed: " + body.DisplayValue()}
+		takes := "The body"
+		if !body.Stdin && body.Flag != "" {
+			takes = "--" + body.Flag
+		}
+		if body.Takes != "" {
+			x.Next = append(x.Next, takes+" takes "+body.Takes+": "+help+" shows what goes in it")
+		} else {
+			x.Next = append(x.Next, help+" shows what the body takes")
+		}
+		return x
+	}
 	if errors.Is(err, flagutil.ErrStdinEmpty) {
 		x.Type = "stdin_empty"
 		x.Next = trimAll(strings.Split(msg, "\n")[1:])

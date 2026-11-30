@@ -301,9 +301,10 @@ describe('rejection messages are actionable, not circular', () => {
     expect(r.stderr).not.toContain('the value is not valid JSON');
   });
 
-  it('surfaces what the decoder objected to, without the misleading response-body prefix', async () => {
+  it('says what the decoder objected to in plain words, without the misleading response-body prefix', async () => {
     const r = await run([...BASE, '--llm', '[1,2]']);
-    expect(r.stderr).toContain('cannot unmarshal array');
+    expect(r.stderr).toContain('it should be an object, not a list');
+    expect(r.stderr).not.toContain('Go value'); // it said "cannot unmarshal array into Go value of type map[string]jsontext.Value"
     // A flag value is a request that was never sent; there is no response body.
     expect(r.stderr).not.toContain('response body');
   });
