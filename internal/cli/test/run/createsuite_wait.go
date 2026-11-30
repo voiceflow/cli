@@ -518,7 +518,7 @@ func suiteWaitFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 func suiteAPIFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 	resume := "The suite keeps running; once that is fixed, keep waiting with: " + target.resume()
 	stderr := cmd.ErrOrStderr()
-	if !output.IsAgentMode() {
+	if !output.WantsJSONError(cmd) {
 		reported := output.Error(cmd, err)
 		if reported.Error() == "" {
 			fmt.Fprintln(stderr, resume)
@@ -539,7 +539,7 @@ func suiteAPIFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 	hints, _ := fields["hints"].([]any)
 	fields["hints"] = append(hints, resume)
 	fields["bulkID"] = target.bulkID
-	data, _ := json.MarshalIndent(fields, "", "  ")
+	data := output.MarshalEnvelope(fields)
 	fmt.Fprintln(stderr, string(data))
 	return reported
 }

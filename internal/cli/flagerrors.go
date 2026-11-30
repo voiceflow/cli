@@ -6,8 +6,8 @@
 // an import cycle. cli.Execute is the first point that has both the resolved
 // *cobra.Command and permission to import output, so the rendering happens here.
 //
-// In agent mode this reuses output.AgentModeError, which is already the accepted
-// envelope for non-API CLI errors (see configure.go and auth.go) and is already
+// In agent mode, or with -o json or --jq, this reuses output.AgentModeError, the
+// envelope every error has (see output/envelope.go), and is already
 // asserted by test/errors-teach.test.ts. Human mode keeps the plain multi-line
 // form, which reads better in a terminal than JSON.
 
@@ -35,7 +35,7 @@ import (
 // and can reproduce a secret that happened to be inside it.
 func renderFlagValueError(cmd *cobra.Command, err error) error {
 	var fve *flagutil.FlagValueError
-	if !errors.As(err, &fve) || !output.IsAgentMode() {
+	if !errors.As(err, &fve) || !output.WantsJSONError(cmd) {
 		return err
 	}
 

@@ -129,13 +129,16 @@ func renderError(cmd *cobra.Command, err error) error {
 	if cmd == nil {
 		cmd = rootCmd
 	}
+	if msg := err.Error(); unknownFlagRE.MatchString(msg) || needsValueRE.MatchString(msg) || badArgumentRE.MatchString(msg) {
+		parseFlagsAfterError(cmd)
+	}
 	if errors.Is(err, huh.ErrUserAborted) || errors.Is(err, context.Canceled) {
 		fmt.Fprintln(cmd.ErrOrStderr(), output.UI(cmd, cmd.ErrOrStderr()).Status(ui.StatusFailed, "Canceled"))
 		return output.AlreadyReported(err)
 	}
 	var fve *flagutil.FlagValueError
 	if errors.As(err, &fve) {
-		if output.IsAgentMode() {
+		if output.WantsJSONError(cmd) {
 			return renderFlagValueError(cmd, err) // flagerrors.go: its envelope is pinned by tests
 		}
 		var under []string
@@ -397,6 +400,27 @@ func unknownSubcommand(root *cobra.Command, args []string) (*cobra.Command, erro
 	_ = cmd.ParseFlags(rest)
 	output.InitAgentMode(cmd)
 	return cmd, fmt.Errorf("unknown command %q for %q", flags.Arg(0), cmd.CommandPath())
+}
+
+// parseFlagsAfterError reads the flags cobra didn't reach because a flag
+// before them was wrong, so -o json, --jq and --agent-mode decide how that
+// error is reported, as they do for any other: 'vf project get --nosuch
+// -o json' is reported as JSON. Unknown flags are skipped; a flag that is
+// wrong in another way stops it again.
+func parseFlagsAfterError(cmd *cobra.Command) {
+	_, rest, err := cmd.Root().Find(commandLine())
+	if err != nil {
+		return
+	}
+	flags := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
+	flags.SetOutput(discard{})
+	flags.ParseErrorsAllowlist.UnknownFlags = true
+	flags.AddFlagSet(cmd.Flags())
+	flags.AddFlagSet(cmd.InheritedFlags())
+	_ = flags.Parse(rest)
+	if f := flags.Lookup("agent-mode"); f != nil && f.Changed {
+		output.InitAgentMode(cmd)
+	}
 }
 
 // commandLine is the arguments Execute runs, which cobra reads from os.Args.

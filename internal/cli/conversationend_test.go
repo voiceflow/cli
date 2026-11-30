@@ -156,17 +156,19 @@ func TestSendActionErrorNamesTheForm(t *testing.T) {
 		}
 		var e struct {
 			Details []struct {
-				Path    []string `json:"path"`
-				Message string   `json:"message"`
+				Field   string `json:"field"`
+				Message string `json:"message"`
 			} `json:"details"`
 		}
 		if err := json.Unmarshal([]byte(errOut), &e); err != nil {
 			t.Fatalf("not JSON: %v\n%s", err, errOut)
 		}
-		if len(e.Details) != 1 || strings.Join(e.Details[0].Path, ".") != "action.payload.reason" || !strings.Contains(e.Details[0].Message, `type "end"`) {
+		if len(e.Details) != 1 || e.Details[0].Field != "action.payload.reason" || !strings.Contains(e.Details[0].Message, `type "end"`) {
 			t.Errorf("details = %+v, want only action.payload.reason for type end", e.Details)
 		}
-		if n := strings.Count(errOut, "\n"); n > 30 {
+		// The envelope repeats the narrowed body under "body"; it was 230-310
+		// lines before narrowing.
+		if n := strings.Count(errOut, "\n"); n > 50 {
 			t.Errorf("the error is %d lines:\n%s", n, errOut)
 		}
 	})

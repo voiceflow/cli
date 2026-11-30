@@ -422,67 +422,7 @@ func Error(cmd *cobra.Command, err error) error {
 	colorize := ShouldColorize(colorFlag)
 	explained := explain(cmd, err, statusCode, body) // explain.go: added to the JSON as explanation, hints and docs_url
 
-	// Try to extract the raw body from error types via reflection.
-	// Works with APIError and typed SDK errors that have a Body field.
-	var jsonData []byte
-
-	if body != "" && isValidJSON(body) {
-		// Error body is valid JSON — parse it to inject metadata.
-		jsonData = []byte(body)
-		var parsed interface{}
-		if parseErr := json.Unmarshal(jsonData, &parsed); parseErr == nil {
-			if m, ok := parsed.(map[string]interface{}); ok {
-				if statusCode != 0 {
-					if _, hasStatus := m["status_code"]; !hasStatus {
-						m["status_code"] = statusCode
-					}
-				}
-				Envelope(m, explained) // explain.go
-				if IsAgentMode() {
-					enrichAgentError(m, err, statusCode)
-				}
-				if enriched, mergeErr := json.MarshalIndent(m, "", "  "); mergeErr == nil {
-					jsonData = enriched
-				}
-			} else {
-				// Non-object JSON body (array, primitive) — wrap in envelope to inject metadata
-				envelope := map[string]interface{}{
-					"error": err.Error(),
-					"body":  parsed,
-				}
-				if statusCode != 0 {
-					envelope["status_code"] = statusCode
-				}
-				Envelope(envelope, explained) // explain.go
-				if IsAgentMode() {
-					enrichAgentError(envelope, err, statusCode)
-				}
-				if enriched, mergeErr := json.MarshalIndent(envelope, "", "  "); mergeErr == nil {
-					jsonData = enriched
-				}
-			}
-		}
-	} else {
-		// Fallback: wrap error info in a consistent JSON envelope
-		envelope := map[string]interface{}{
-			"error": explained.Title, // explain.go: the SDK's message repeats the whole body
-		}
-		if statusCode != 0 {
-			envelope["status_code"] = statusCode
-		}
-		if body != "" {
-			envelope["body"] = body
-		}
-		Envelope(envelope, explained) // explain.go
-		if IsAgentMode() {
-			enrichAgentError(envelope, err, statusCode)
-		}
-		var marshalErr error
-		jsonData, marshalErr = json.MarshalIndent(envelope, "", "  ")
-		if marshalErr != nil {
-			return err
-		}
-	}
+	jsonData := MarshalEnvelope(ErrorEnvelope(explained, err)) // envelope.go: one shape for every error, with the response body under body
 
 	// Inject response headers if --include-headers is set
 	if includeHeaders {

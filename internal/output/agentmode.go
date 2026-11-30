@@ -4,7 +4,6 @@
 package output
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -171,26 +170,5 @@ func enrichAgentError(m map[string]interface{}, err error, statusCode int) {
 // Single-print contract: outputs structured JSON exactly once to stderr,
 // then returns the error. Callers must NOT print the error again.
 func AgentModeError(cmd *cobra.Command, errorType, message string, hints []string) error {
-	out := cmd.ErrOrStderr()
-
-	envelope := map[string]interface{}{
-		"error":      message,
-		"error_type": errorType,
-		"exit_code":  ExitCodeFor(errorType, 0), // exitcode.go: the code the process exits with
-		"message":    message,
-	}
-	if len(hints) > 0 {
-		envelope["hints"] = hints
-	}
-
-	jsonData, err := json.MarshalIndent(envelope, "", "  ")
-	if err != nil {
-		fmt.Fprintln(out, message)
-		return WithExitCode(AlreadyReported(fmt.Errorf("%s", message)), ExitCodeFor(errorType, 0)) // see reported.go, exitcode.go
-	}
-
-	// No colorization in agent mode.
-	fmt.Fprintln(out, string(jsonData))
-
-	return WithExitCode(AlreadyReported(fmt.Errorf("%s", message)), ExitCodeFor(errorType, 0)) // see reported.go, exitcode.go
+	return agentModeError(cmd, errorType, message, hints) // envelope.go: the JSON every error has
 }

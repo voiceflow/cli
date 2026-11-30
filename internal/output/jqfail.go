@@ -11,7 +11,7 @@
 //
 // Now the error says the request succeeded and, for a command that makes or
 // changes something, not to run it again. It gives the response's ID, or the
-// response itself when it has no ID, and in agent mode it carries
+// response itself. Like every error under --jq it is the JSON envelope, with
 // `error_type: "jq_error"`, `request_succeeded`, `id` and `response`. The
 // command still exits non-zero: the output it was asked for wasn't printed.
 //
@@ -21,7 +21,6 @@
 package output
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -78,36 +77,21 @@ func reportJqFailure(cmd *cobra.Command, res interface{}, err error) error {
 		x.Why = []string{"The request itself succeeded" + status + "; only the filter failed."}
 	}
 	if id != "" {
-		x.Details = []string{"Its id: " + id}
+		x.Why = append(x.Why, "Its id: "+id)
 	}
 	x.Next = append(x.Next, "Fix the filter; `--jq .` prints the whole response to start from")
 
-	if IsAgentMode() {
-		m := map[string]interface{}{"error": x.Title, "request_succeeded": true}
-		Envelope(m, x)
-		if id != "" {
-			m["id"] = id
-		}
-		if write {
-			m["response"] = failed.input
-		}
-		enc := json.NewEncoder(cmd.ErrOrStderr())
-		enc.SetEscapeHTML(false)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(m)
-		return AlreadyReported(err)
+	// --jq makes every error the JSON envelope (envelope.go), this one too.
+	m := ErrorEnvelope(x, err)
+	m["request_succeeded"] = true
+	if id != "" {
+		m["id"] = id
 	}
-
-	Render(cmd, x)
-	if write && id == "" {
-		w := cmd.ErrOrStderr()
-		u := UI(cmd, w)
-		if data, marshalErr := json.MarshalIndent(failed.input, "    ", "  "); marshalErr == nil {
-			fmt.Fprintln(w, "  "+u.Bold("Response:"))
-			fmt.Fprintln(w, "    "+string(data))
-		}
+	if write {
+		m["response"] = failed.input
 	}
-	return AlreadyReported(err)
+	_, _ = cmd.ErrOrStderr().Write(append(MarshalEnvelope(m), '\n'))
+	return reported(x, err)
 }
 
 // isReadCommand reports whether cmd only reads: its request was a GET, or

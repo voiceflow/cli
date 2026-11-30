@@ -28,11 +28,14 @@ func TestAJqThatFailsAfterAWriteSaysTheWriteHappened(t *testing.T) {
 	if stdout != "" {
 		t.Errorf("stdout should hold only what --jq printed, got %q", stdout)
 	}
+	// --jq makes the error the JSON envelope, outside agent mode too.
 	for _, want := range []string{
 		"--jq failed on the response: expected an object but got: string",
-		"The request itself succeeded (HTTP 201): `vf variable create` went through",
+		"The request itself succeeded (HTTP 201)",
+		"went through",
 		"Its id: 6b0d-variable",
 		"Don't run it again",
+		`"request_succeeded": true`,
 	} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("stderr lacks %q:\n%s", want, stderr)
@@ -64,10 +67,15 @@ func TestAJqThatFailsAfterAWriteGivesAnAgentTheResponse(t *testing.T) {
 	}
 }
 
-// A write whose response has no ID shows the response itself.
+// A write whose response has no ID gives the response itself.
 func TestAJqThatFailsAfterAWriteWithoutAnIDShowsTheResponse(t *testing.T) {
 	_, stderr, err := runAgainstStdout(t, false, `{"message":"Project updated"}`, "project", "update", "-p", "p1", "--name", "x", "--jq", ".message.foo")
-	if err == nil || !strings.Contains(stderr, "went through") || !strings.Contains(stderr, "Response:") || !strings.Contains(stderr, `"message": "Project updated"`) {
+	var envelope struct {
+		Response struct {
+			Message string `json:"message"`
+		} `json:"response"`
+	}
+	if err == nil || !strings.Contains(stderr, "went through") || json.Unmarshal([]byte(stderr), &envelope) != nil || envelope.Response.Message != "Project updated" {
 		t.Errorf("got %v:\n%s", err, stderr)
 	}
 }
@@ -76,7 +84,7 @@ func TestAJqThatFailsAfterAWriteWithoutAnIDShowsTheResponse(t *testing.T) {
 func TestAJqThatFailsAfterAReadSaysOnlyTheFilterFailed(t *testing.T) {
 	_, stderr, err := runAgainstStdout(t, false, jqProject, "project", "get", "-p", "p1", "--jq", ".project.id.foo")
 	if err == nil || !strings.Contains(stderr, "The request itself succeeded (HTTP 200); only the filter failed.") ||
-		strings.Contains(stderr, "run it again") || strings.Contains(stderr, "Response:") {
+		strings.Contains(stderr, "run it again") || strings.Contains(stderr, `"response"`) {
 		t.Errorf("got %v:\n%s", err, stderr)
 	}
 }

@@ -898,7 +898,36 @@ Each kind of failure has its own exit code, so a script can tell them apart with
 | `5` | Timed out: `--timeout`, or a wait's `--max-wait` ran out with runs still going |
 | `6` | A test run didn't pass: `test run wait`, `test run wait-suite`, `test run create-suite --wait` |
 
-`vf --help` lists them too, and the JSON error that agent mode prints carries the same code as `exit_code`.
+`vf --help` lists them too.
+
+In agent mode, and with `-o json` or `--jq`, an error is printed to stderr as one JSON object, with the same keys whether vf found the problem itself or the API answered with it:
+
+| Key | When | Meaning |
+|-----|------|---------|
+| `error` | always | The headline a person sees: `Couldn't get project · HTTP 404 Not Found` |
+| `error_type` | always | The kind of failure: `not_found`, `missing_flag`, `validation_error`, … |
+| `exit_code` | always | The code the process exits with |
+| `message` | always | What went wrong, in one line: the API's own message, or the headline |
+| `hints` | always | What to do next; an empty list when there is nothing to add |
+| `explanation` | when vf can tell | Why it failed |
+| `details` | when the API names fields | The fields the request was refused for: `field`, `message`, `code` |
+| `docs_url` | for most commands | The page that covers the command |
+| `status_code` | when a response came back | The HTTP status |
+| `body` | when a response came back | The response body as the API sent it, its own keys (such as `statusCode`) included |
+
+```json
+{
+  "error": "Couldn't get project · HTTP 404 Not Found",
+  "error_type": "not_found",
+  "exit_code": 4,
+  "message": "Project not found",
+  "explanation": "Check --project-id abc: it may be wrong, or belong to another workspace or environment.",
+  "hints": ["'vf project list' lists the IDs you can use"],
+  "docs_url": "https://www.voiceflow.com/docs/cli/commands/project",
+  "status_code": 404,
+  "body": { "statusCode": 404, "message": "Project not found" }
+}
+```
 
 On success, the response data is printed to **stdout**. On failure, error details are printed to **stderr**.
 

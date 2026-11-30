@@ -135,7 +135,7 @@ describe('required-flag preflight', () => {
     ]);
     // The mock replies 401 — reaching it proves the body path was not blocked locally.
     const envelope = parseEnvelope(result.stderr);
-    expect(envelope.statusCode).toBe(401);
+    expect(envelope.status_code).toBe(401);
   });
 });
 
