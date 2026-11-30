@@ -60,6 +60,54 @@ func TestHelpNamesVFCommandsAndFlags(t *testing.T) {
 	}
 }
 
+// R4 #24: help still said "MCP clients must omit the value", "the IDs 'vf
+// test run create' or create_many_runs returned", and that --version-scope
+// "takes precedence over 'versionIDs' and 'environmentID'", fields of the
+// MCP tool's request that vf has no flag for.
+func TestHelpSaysNothingMeantForTheMCPServer(t *testing.T) {
+	root := testRoot(t)
+	manyOperation := regexp.MustCompile(`\b[a-z]+_many_[a-z]+\b`)
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+		check := func(where, text string) {
+			for _, stale := range []string{"MCP client", "projectEnvironmentID", "versionIDs", "'environmentID'"} {
+				if strings.Contains(text, stale) {
+					t.Errorf("%s says %s: %s", where, stale, text)
+				}
+			}
+			if name := manyOperation.FindString(text); name != "" {
+				t.Errorf("%s names the MCP operation %s: %s", where, name, text)
+			}
+		}
+		check(c.CommandPath(), c.Short+"\n"+c.Long)
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) { check(c.CommandPath()+" --"+f.Name, f.Usage) })
+	}
+	walk(root)
+
+	for _, tc := range []struct {
+		path       []string
+		flag, want string
+	}{
+		{[]string{"test", "run", "wait"}, "run-ids", "The runs to wait for: the IDs 'vf test run create' returned (each run's 'id'"},
+		{[]string{"analytics", "query", "call-count"}, "version-scope", "every past release of the environment --environment-alias names"},
+		{[]string{"secret", "create"}, "", "Create a new secret. The value, if given, is written to the vault and never returned."},
+		{[]string{"mcp-server", "create"}, "", "by name with a {name} token."},
+		{[]string{"phone-number", "create"}, "", "Create a new phone number."},
+	} {
+		c := find(t, root, tc.path...)
+		help := c.Long
+		if tc.flag != "" {
+			help = c.Flags().Lookup(tc.flag).Usage
+		}
+		if !strings.Contains(help, tc.want) {
+			t.Errorf("vf %s %s: want %q in %q", strings.Join(tc.path, " "), tc.flag, tc.want, help)
+		}
+	}
+}
+
 // round-4 fix-verifier F2: the rename turned the kinds a form is named by,
 // goToBlock and callForward, into flag names, so the value to type in the
 // JSON was nowhere in help. A union's help from its types is left alone.

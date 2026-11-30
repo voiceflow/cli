@@ -19,7 +19,11 @@
 //     stays, as does one in a JSON shape ("{ testID: string }") or a list of
 //     options, where it is a key or a value rather than a flag.
 //
-// A name with no such command or flag is left as it is.
+// A name with no such command or flag is left as it is. An MCP tool or
+// operation that does several at once, create_many_runs, is the command that
+// does one if vf has no other: `vf test run create`, said once where the text
+// names both. Help also leaves out what the spec tells MCP clients ("MCP
+// clients must omit the value"): vf is not one, so it only misleads.
 
 package flagutil
 
@@ -40,8 +44,9 @@ func VFNamesInMessage(cmd *cobra.Command, message string) string {
 
 // VFNamesInHelp rewrites them in the help of cmd, or of its flag flag, with
 // commands in single quotes: pflag would read backticks as a placeholder.
+// What the help tells MCP clients is left out.
 func VFNamesInHelp(cmd *cobra.Command, flag, text string) string {
-	return vfNames(cmd, text, "'", flag)
+	return withoutMCPClientNotes(vfNames(cmd, text, "'", flag))
 }
 
 var (
@@ -52,6 +57,14 @@ var (
 	operation = regexp.MustCompile("[`']?\\b[a-z]+(?:_[a-z]+)+\\b[`']?")
 	// apiField is a camelCase field name: environmentAlias, toolID, versionIDs.
 	apiField = regexp.MustCompile("[`']?\\b[a-z][a-z0-9]*(?:[A-Z][A-Za-z0-9]*)+\\b[`']?")
+	// sameTwice is two commands joined, which may be one command twice once
+	// create_many_runs is `vf test run create`: "'vf test run create' or
+	// 'vf test run create' returned".
+	sameTwice = regexp.MustCompile("[`']vf [^`']+[`'](?:,? or |,? and |, )[`']vf [^`']+[`']")
+	// mcpClientClause and mcpClientNote are what the spec tells MCP clients:
+	// a clause after a semicolon, or a sentence.
+	mcpClientClause = regexp.MustCompile(`;[ \t]*[^.;\n]*\bMCP clients?\b[^.\n]*\.`)
+	mcpClientNote   = regexp.MustCompile(`[ \t]*[^.\n]*\bMCP clients?\b[^.\n]*\.`)
 )
 
 func vfNames(cmd *cobra.Command, text, quote, flag string) string {
@@ -61,16 +74,23 @@ func vfNames(cmd *cobra.Command, text, quote, flag string) string {
 	named := func(c *cobra.Command) string { return quote + c.CommandPath() + quote }
 	text = renameEach(mcpTool, text, func(name string, _, _ int) (string, bool) {
 		name = strings.TrimPrefix(strings.TrimPrefix(name, "voiceflow_"), "vf_")
-		if c := commandNamed(cmd.Root(), nameWords(name)); c != nil {
+		if c := orOne(nameWords(name), func(w []string) *cobra.Command { return commandNamed(cmd.Root(), w) }); c != nil {
 			return named(c), true
 		}
 		return "", false
 	})
 	text = renameEach(operation, text, func(name string, _, _ int) (string, bool) {
-		if c := operationOf(cmd, nameWords(name)); c != nil {
+		if c := orOne(nameWords(name), func(w []string) *cobra.Command { return operationOf(cmd, w) }); c != nil {
 			return named(c), true
 		}
 		return "", false
+	})
+	text = sameTwice.ReplaceAllStringFunc(text, func(both string) string {
+		first := both[:strings.IndexByte(both[1:], both[0])+2]
+		if strings.HasSuffix(both, " "+first) {
+			return first
+		}
+		return both
 	})
 	literal := literalSpans(text)
 	return renameEach(apiField, text, func(field string, start, end int) (string, bool) {
@@ -127,6 +147,37 @@ func nameWords(name string) []string {
 	}
 	slices.Sort(words)
 	return words
+}
+
+// orOne is the command find finds for words or, when words do several at
+// once (create many run) and it finds none, for the command that does one.
+func orOne(words []string, find func([]string) *cobra.Command) *cobra.Command {
+	if c := find(words); c != nil {
+		return c
+	}
+	if i := slices.Index(words, "many"); i >= 0 {
+		return find(slices.Delete(slices.Clone(words), i, i+1))
+	}
+	return nil
+}
+
+// withoutMCPClientNotes is help without what it tells MCP clients.
+func withoutMCPClientNotes(text string) string {
+	if !strings.Contains(text, "MCP client") {
+		return text
+	}
+	text = mcpClientClause.ReplaceAllString(text, ".")
+	var b strings.Builder
+	last := 0
+	for _, loc := range mcpClientNote.FindAllStringIndex(text, -1) {
+		b.WriteString(text[last:loc[0]])
+		last = loc[1]
+		if loc[0] == 0 || text[loc[0]-1] == '\n' {
+			last += len(text[last:]) - len(strings.TrimLeft(text[last:], " "))
+		}
+	}
+	b.WriteString(text[last:])
+	return strings.TrimSpace(b.String())
 }
 
 // commandNamed is the command under root whose path has the words of an MCP

@@ -223,7 +223,7 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 	}
 
 	// === TYPED OUTPUT PATH ===
-	content := extractResultContent(res)
+	content := vfNamesInResult(cmd, extractResultContent(res)) // messagenames.go: a message names vf's commands
 	if content == nil && !includeHeaders {
 		return nil
 	}
