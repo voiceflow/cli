@@ -28,7 +28,7 @@ vf context [flags]
 
 ```
   vf context
-  vf context --project-id 6a67842584dac97c7626ebaa --environment-alias dev
+  vf context --project-id <id> --environment-alias dev
   vf context --output-format json
 ```
 

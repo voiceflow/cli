@@ -54,7 +54,7 @@ anything the outline leaves out.
 If part of the project cannot be read, the outline still prints and warnings
 names what is missing.`,
 		Example: `  vf context
-  vf context --project-id 6a67842584dac97c7626ebaa --environment-alias dev
+  vf context --project-id <id> --environment-alias dev
   vf context --output-format json`,
 		Args: cobra.NoArgs,
 		RunE: runContextCmd,
