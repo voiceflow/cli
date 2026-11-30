@@ -65,3 +65,34 @@ func TestATableOfTwoListsFailsAndSaysWhatToUse(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// The SDK marshals through a map, so its JSON comes with sorted keys. The
+// columns follow the Go type's fields instead, which is the API's order,
+// with the id and name first.
+func TestATableKeepsTheAPIsColumnOrder(t *testing.T) {
+	description := "Fired when a parcel ships"
+	out, err := table(t, &components.StableEventListResponse{Events: []components.StableEvent{
+		{ID: "6b0d-event", Name: "Order Shipped", RequestName: "Order_Shipped", Description: &description},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := strings.Fields(strings.SplitN(out, "\n", 2)[0])
+	want := []string{"ID", "NAME", "REQUESTNAME", "DESCRIPTION", "ISSYSTEM", "CREATEDAT", "UPDATEDAT"}
+	if strings.Join(header, " ") != strings.Join(want, " ") {
+		t.Errorf("header %v, want %v", header, want)
+	}
+}
+
+// An empty list still prints as a table's rows, and a record's empty list
+// of rows isn't a column.
+func TestATableOfAnEmptyListSaysEmpty(t *testing.T) {
+	out, err := table(t, &components.StableEnvironmentListResponse{Environments: []components.StableEnvironment{}})
+	if err != nil || strings.TrimSpace(out) != "(empty)" {
+		t.Errorf("got %v:\n%s", err, out)
+	}
+	out, err = table(t, &components.StableEnvironmentListResponse{Environments: []components.StableEnvironment{{Alias: "main", Name: "Main"}}})
+	if err != nil || strings.Contains(out, "RELEASES") {
+		t.Errorf("an environment's empty releases aren't a column: %v\n%s", err, out)
+	}
+}
