@@ -11,6 +11,7 @@ import (
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/oauth"
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/termbg"
 	"golang.org/x/term"
 	"os"
 )
@@ -243,6 +244,7 @@ func authIsInteractive(cmd *cobra.Command) bool {
 
 // authFormTheme builds the form theme for auth login.
 func authFormTheme() *huh.Theme {
+	termbg.Detect() // ../termbg: ask the terminal's background before the form takes the terminal
 	t := *huh.ThemeBase()
 
 	accent := lipgloss.Color("#397DFF")

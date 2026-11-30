@@ -19,6 +19,7 @@ import (
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/termbg"
 )
 
 // IsInteractive returns true when the CLI should use interactive features.
@@ -100,6 +101,7 @@ func formWidth() int {
 // formTheme builds the interactive prompt theme.
 // Colors are injected at generation time from the interactiveTheme config.
 func formTheme() *huh.Theme {
+	termbg.Detect() // ../termbg: ask the terminal's background before the form takes the terminal
 	t := *huh.ThemeBase()
 
 	accent := lipgloss.Color("#397DFF")

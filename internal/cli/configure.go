@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/termbg"
 	"github.com/voiceflow/cli/internal/usage"
 	"golang.org/x/term"
 	"os"
@@ -158,6 +159,7 @@ func configureIsInteractive(cmd *cobra.Command) bool {
 
 // configureFormTheme builds the form theme for the configure command.
 func configureFormTheme() *huh.Theme {
+	termbg.Detect() // ../termbg: ask the terminal's background before the form takes the terminal
 	t := *huh.ThemeBase()
 
 	accent := lipgloss.Color("#397DFF")

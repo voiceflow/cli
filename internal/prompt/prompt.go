@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/voiceflow/cli/internal/termbg"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -45,6 +46,7 @@ const maxRows = 8
 // like a shell session.
 func Read(opts Options) (line string, ok bool, err error) {
 	m := newModel(opts)
+	termbg.Detect() // ../termbg: ask the terminal's background before the prompt takes the terminal
 	final, err := tea.NewProgram(m, tea.WithInput(opts.In), tea.WithOutput(opts.Out)).Run()
 	if err != nil {
 		return "", false, err
