@@ -7,7 +7,7 @@ type StableAnalyticsQueryWorkspaceTokenUsageResponseRow struct {
 	Model string `json:"model"`
 	// The tokens used, in raw usage units, not credits.
 	Count float64 `json:"count"`
-	// The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
+	// The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost, unless the organization is on flat billing: its cost then comes from an analytics operation that returns `unit` and `value`.
 	Credits float64 `json:"credits"`
 }
 
