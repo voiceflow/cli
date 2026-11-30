@@ -189,7 +189,7 @@ type Conversation struct {
 // follow from these facts belong in the snippet `vf link` prints for the
 // user's own instructions file.
 var Rules = []string{
-	"Changes take effect only after 'vf environment compile'; until then the agent keeps serving the previous build.",
+	"A conversation with the draft runs it as last compiled, so an edit reaches it once the environment is compiled again ('vf environment compile').",
 	"--version-param draft runs what is being edited; published runs the last release.",
 	"'vf environment publish' ships the draft to real users.",
 }
