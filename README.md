@@ -137,13 +137,12 @@ vf agent update --project-id "$PROJECT_ID" --environment-alias main \
 vf environment compile --project-id "$PROJECT_ID" --environment-alias main
 ```
 
-**That `compile` is required, and it is easy to miss.** `agent update` writes the definition;
-`compile` builds the form a conversation actually runs. Without it every signal says the change
-landed — the update returns `Agent updated.`, and `vf agent get` reads your text back — while
-the runtime keeps answering as the template. Nothing errors, so there is nothing to search for.
+**Compile before you test the edit.** `agent update` writes the definition; `compile` builds
+the form a conversation actually runs. The update returns `Agent updated.` and `vf agent get`
+reads your text back either way, so a missed compile is easy to overlook: a conversation can
+still answer as the template.
 
-Publishing compiles as well, so a publish-then-test loop never hits this. It is testing on
-`draft` — the loop the quickstart above uses — where the step is yours to remember.
+Publishing compiles as well, so a publish-then-test loop never hits this.
 
 ```bash
 vf environment publish --project-id "$PROJECT_ID" --environment-alias main --name "v1"
