@@ -91,8 +91,9 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if line == "" {
 			continue
 		}
-		if len(history) == 0 || history[len(history)-1] != line {
-			history = append(history, line)
+		kept := forHistory(cmd.Root(), line) // historysecret.go: no secret's value on ↑
+		if len(history) == 0 || history[len(history)-1] != kept {
+			history = append(history, kept)
 		}
 
 		args, err := prompt.SplitArgs(line)
@@ -120,7 +121,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			}
 			continue
 		}
-		saveHistory(histFile, line)
+		saveHistory(histFile, kept)
 		if args[0] == "use" {
 			use(cmd, u, args[1:])
 			continue

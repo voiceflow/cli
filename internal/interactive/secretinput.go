@@ -43,3 +43,10 @@ func isSecretFlag(m flagutil.FlagMeta) bool {
 	}
 	return false
 }
+
+// IsSecretFlag is whether the flag named name, described as description,
+// holds a secret, for whatever else must keep its value out of sight: the
+// home prompt's history (cli/historysecret.go).
+func IsSecretFlag(name, description string) bool {
+	return isSecretFlag(flagutil.FlagMeta{FlagName: name, Description: description})
+}
