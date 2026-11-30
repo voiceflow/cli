@@ -242,6 +242,8 @@ func NewRootCommand() (*cobra.Command, error) {
 	describeBodyFlags(rootCmd) // bodyhelp.go: --body says how stdin is read
 	fixExamples(rootCmd)       // examplehelp.go: every example runs as written
 	askFirst(rootCmd)          // confirm.go: deletes and merges ask before they send, at a terminal
+
+	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
 
 	return rootCmd, nil

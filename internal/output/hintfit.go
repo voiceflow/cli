@@ -31,6 +31,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/session"
 )
 
@@ -174,23 +175,10 @@ func withScope(cmd *cobra.Command, next string) string {
 	return next
 }
 
-// snakeName is an MCP tool's name in a server message: search_instructions.
-var snakeName = regexp.MustCompile("`?\\b[a-z]+(?:_[a-z]+)+\\b`?")
-
-// vfCommandNames rewrites the MCP tool names in a server message as the vf
-// commands beside cmd that do the same: "Use search_instructions" becomes
-// "Use `vf agent search-instructions`". Names with no such command stay.
+// vfCommandNames rewrites the MCP tool and API field names in a server
+// message as vf's commands and cmd's flags: "Use search_instructions" becomes
+// "Use `vf agent search-instructions`", vf_test_create_run `vf test run
+// create`, oldString --old-string. Names with no such command or flag stay.
 func vfCommandNames(cmd *cobra.Command, message string) string {
-	if cmd == nil || !cmd.HasParent() {
-		return message
-	}
-	return snakeName.ReplaceAllStringFunc(message, func(name string) string {
-		kebab := strings.ReplaceAll(strings.Trim(name, "`"), "_", "-")
-		for _, sibling := range cmd.Parent().Commands() {
-			if sibling.Name() == kebab {
-				return "`" + sibling.CommandPath() + "`"
-			}
-		}
-		return name
-	})
+	return flagutil.VFNamesInMessage(cmd, message) // flagutil/apinames.go
 }

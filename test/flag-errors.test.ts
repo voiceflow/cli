@@ -122,6 +122,26 @@ describe('structured flags still reject raw text', () => {
 /** Collapses whitespace runs, since help indents a description's later lines. */
 const squash = (text: string) => text.replace(/\s+/g, ' ');
 
+/** An API name in a description: an MCP tool or operation, or a field. */
+const API_NAME = /`?\b(?:[a-z]+(?:_[a-z]+)+(?:\.[a-z]+(?:_[a-z]+)*)?|[a-z][a-z0-9]*(?:[A-Z][A-Za-z0-9]*)+)\b`?/g;
+
+/**
+ * Matches a spec description as help shows it: backticks become quotes, and
+ * an API name may have become the vf command or flag for it, as
+ * voiceflow_workflow.list becomes 'vf workflow list' and `environmentAlias`
+ * --environment-alias (internal/flagutil/apinames.go).
+ */
+function helpPattern(description: string): RegExp {
+  const literal = (text: string) => squash(text.replaceAll('`', "'")).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let pattern = '';
+  let last = 0;
+  for (const name of description.matchAll(API_NAME)) {
+    pattern += `${literal(description.slice(last, name.index))}(?:${literal(name[0])}|'vf [a-z -]+'|--[\\w.-]+)`;
+    last = name.index + name[0].length;
+  }
+  return new RegExp(pattern + literal(description.slice(last)));
+}
+
 /** The escapes a KDL string can hold, beyond \u{...}. */
 const KDL_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', s: ' ', '"': '"', '\\': '\\', '/': '/' };
 
@@ -235,7 +255,7 @@ describe('help shows the flag type, not a word from its description', () => {
       if (label !== undefined && !TYPE_LABELS.has(label)) {
         problems.push(`${where}: labelled "${label}"`);
       }
-      if (!squash(entry).includes(squash(description.replaceAll('`', "'")))) {
+      if (!helpPattern(description).test(squash(entry))) {
         problems.push(`${where}: description changed: ${squash(entry).trim()}`);
       }
     }
