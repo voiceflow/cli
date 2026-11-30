@@ -168,7 +168,7 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	picker := pickers[flag]
 	// The home prompt's current one, unless the command changes or removes
 	// what it picks: then the list asks, with the current one first.
-	if cur, ok := session.Get(flag); ok && !(p.bound[flag] && changesWhatItPicks(p.cmd)) {
+	if cur, ok := session.Get(flag); ok && !p.changes(flag) {
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+describe(picker.Noun, cur)+", the current one"))
 		return p.set(flag, cur.Value)
 	}
@@ -251,9 +251,9 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 	case len(choices) == 0:
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "No "+picker.Plural+" found"))
 		return p.typeID(flag, picker)
-	case len(choices) == 1 && !(p.bound[flag] && changesWhatItPicks(p.cmd)):
+	case len(choices) == 1 && !p.changes(flag):
 		return p.take(flag, picker, choices[0], "the only one"), nil
-	case !(p.bound[flag] && changesWhatItPicks(p.cmd)):
+	case !p.changes(flag):
 		for _, c := range choices {
 			if c.Default {
 				return p.take(flag, picker, c, picker.DefaultIs), nil
@@ -364,7 +364,7 @@ func FillNote(cmd *cobra.Command, flag string) string {
 	switch {
 	case !ok:
 		return ""
-	case changesWhatItPicks(cmd):
+	case changesWhatItPicks(cmd, flag):
 		return list // always asked, the current one first
 	}
 	if cur, ok := session.Get(flag); ok {
@@ -380,9 +380,27 @@ func FillNote(cmd *cobra.Command, flag string) string {
 	return list
 }
 
-// changesWhatItPicks is whether the command changes or removes what its
-// flags name, so a lone choice is shown rather than taken.
-func changesWhatItPicks(cmd *cobra.Command) bool {
+// changes is whether the command changes or removes what flag names: the
+// flag is the command's own, not one picked on the way to it.
+func (p *picking) changes(flag string) bool {
+	return p.bound[flag] && changesWhatItPicks(p.cmd, flag)
+}
+
+// changesWhatItPicks is whether cmd changes or removes what flag names, so
+// the current one, or a lone choice, is shown rather than taken: the project
+// of `project delete`, the environment of `environment publish`.
+//
+// A flag that says only where the change happens is filled as for any
+// other command. `document delete` and `agent update` change a document and
+// an agent, not the project or environment they are in, so those come from
+// the home prompt's context. Asking again listed every project in the
+// workspace, lookalike names and all, for a project already chosen, and
+// then an environment list with one row in it.
+func changesWhatItPicks(cmd *cobra.Command, flag string) bool {
+	picker, ok := pickers[flag]
+	if !ok || !cmd.HasParent() || cmd.Parent().Name() != picker.Noun {
+		return false // what cmd changes is named by its group: project, environment
+	}
 	for _, verb := range []string{"delete", "remove", "publish", "merge", "disconnect", "unassign", "revoke", "cancel", "update", "replace"} {
 		if strings.HasPrefix(cmd.Name(), verb) {
 			return true
