@@ -86,6 +86,27 @@ func TestEnterFinishesAWordThenRuns(t *testing.T) {
 	}
 }
 
+// Ctrl-C read in the same burst as the Enter that ran a line comes after
+// the line is done. It stops the line, as Ctrl-C a moment later does; other
+// keys change nothing.
+func TestCtrlCWithTheEnterStopsTheLine(t *testing.T) {
+	m := testModel().typed("project list").press(enter, ctrlC)
+	if !m.done || m.exited || !m.canceled || m.line != "project list" {
+		t.Fatalf("done=%v exited=%v canceled=%v %q", m.done, m.exited, m.canceled, m.line)
+	}
+	if got := m.View(); got != "❯ project list\n" {
+		t.Errorf("the echo stays: %q", got)
+	}
+	m = testModel().typed("project list").press(enter).typed("x").press(tab)
+	if m.canceled || m.line != "project list" {
+		t.Errorf("canceled=%v %q", m.canceled, m.line)
+	}
+	m = testModel().press(ctrlC, ctrlC, ctrlC)
+	if !m.exited || m.canceled {
+		t.Errorf("Ctrl-C twice leaves; a third cancels nothing: exited=%v canceled=%v", m.exited, m.canceled)
+	}
+}
+
 func TestEnterRunsWhatTheMenuCannotHelpWith(t *testing.T) {
 	// A flag's value: no menu, so Enter runs the line as typed.
 	m := testModel().typed("project get --project-id abc").press(enter)
