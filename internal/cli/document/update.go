@@ -34,7 +34,8 @@ func initUpdateCmd(parent *cobra.Command) error {
 		RunE:    runUpdateCmd,
 	}
 	flagutil.RegisterFlags(cmd, updateCmdMeta)
-	addWait(cmd) // docready.go: --wait waits until new text is processed
+	addWait(cmd)        // docready.go: --wait waits until new text is processed
+	addContentFile(cmd) // contentfile.go: --file, and @file or - for --content
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerUpdateV2Request](updateCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for update: %w", err)
 	}
@@ -52,6 +53,9 @@ func runUpdateCmd(cmd *cobra.Command, args []string) error {
 		if err := interactive.PromptAndSetFlags(cmd, updateCmdMeta); err != nil {
 			return err
 		}
+	}
+	if err := contentFromFile(cmd); err != nil { // contentfile.go: --file, or a --content that names a file
+		return err
 	}
 	req, err := flagutil.BuildRequest[operations.StableDocumentControllerUpdateV2Request](cmd, updateCmdMeta, "Body", "body")
 	if err != nil {
