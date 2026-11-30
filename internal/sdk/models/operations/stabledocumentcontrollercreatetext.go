@@ -250,7 +250,7 @@ const (
 	StableDocumentControllerCreateTextMarkdownConversionUnionTypeStableDocumentControllerCreateTextMarkdownConversionEnum StableDocumentControllerCreateTextMarkdownConversionUnionType = "StableDocumentController_createText_markdownConversion_enum"
 )
 
-// StableDocumentControllerCreateTextMarkdownConversionUnion - When enabled, HTML is automatically converted to markdown to generate better chunks.
+// StableDocumentControllerCreateTextMarkdownConversionUnion - Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, HTML is automatically converted to markdown to generate better chunks.
 type StableDocumentControllerCreateTextMarkdownConversionUnion struct {
 	Boolean                                                  *bool                                                     `queryParam:"inline" union:"member"`
 	StableDocumentControllerCreateTextMarkdownConversionEnum *StableDocumentControllerCreateTextMarkdownConversionEnum `queryParam:"inline" union:"member"`
@@ -366,6 +366,7 @@ const (
 	StableDocumentControllerCreateTextLlmBasedChunksUnionTypeStableDocumentControllerCreateTextLlmBasedChunksEnum StableDocumentControllerCreateTextLlmBasedChunksUnionType = "StableDocumentController_createText_llmBasedChunks_enum"
 )
 
+// StableDocumentControllerCreateTextLlmBasedChunksUnion - Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM groups the content into logical sections by topic instead of splitting it on a fixed size. Best for complex documents covering varied topics.
 type StableDocumentControllerCreateTextLlmBasedChunksUnion struct {
 	Boolean                                              *bool                                                 `queryParam:"inline" union:"member"`
 	StableDocumentControllerCreateTextLlmBasedChunksEnum *StableDocumentControllerCreateTextLlmBasedChunksEnum `queryParam:"inline" union:"member"`
@@ -481,7 +482,7 @@ const (
 	StableDocumentControllerCreateTextLlmGeneratedQUnionTypeStableDocumentControllerCreateTextLlmGeneratedQEnum StableDocumentControllerCreateTextLlmGeneratedQUnionType = "StableDocumentController_createText_llmGeneratedQ_enum"
 )
 
-// StableDocumentControllerCreateTextLlmGeneratedQUnion - When enabled, an LLM will be used to generate a question based on the document context and specific chunk, then prepend it to the chunk. This enhances retrieval by aligning chunks with potential user queries.
+// StableDocumentControllerCreateTextLlmGeneratedQUnion - Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM will be used to generate a question based on the document context and specific chunk, then prepend it to the chunk. This enhances retrieval by aligning chunks with potential user queries.
 type StableDocumentControllerCreateTextLlmGeneratedQUnion struct {
 	Boolean                                             *bool                                                `queryParam:"inline" union:"member"`
 	StableDocumentControllerCreateTextLlmGeneratedQEnum *StableDocumentControllerCreateTextLlmGeneratedQEnum `queryParam:"inline" union:"member"`
@@ -597,7 +598,7 @@ const (
 	StableDocumentControllerCreateTextLlmContentSummarizationUnionTypeStableDocumentControllerCreateTextLlmContentSummarizationEnum StableDocumentControllerCreateTextLlmContentSummarizationUnionType = "StableDocumentController_createText_llmContentSummarization_enum"
 )
 
-// StableDocumentControllerCreateTextLlmContentSummarizationUnion - When enabled, an LLM summarizes and rewrites the content, removing unnecessary information and focusing on important parts to optimize for retrieval. Limited to 15 rows per table upload.
+// StableDocumentControllerCreateTextLlmContentSummarizationUnion - Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM summarizes and rewrites the content, removing unnecessary information and focusing on important parts to optimize for retrieval. Limited to 15 rows per table upload.
 type StableDocumentControllerCreateTextLlmContentSummarizationUnion struct {
 	Boolean                                                       *bool                                                          `queryParam:"inline" union:"member"`
 	StableDocumentControllerCreateTextLlmContentSummarizationEnum *StableDocumentControllerCreateTextLlmContentSummarizationEnum `queryParam:"inline" union:"member"`
@@ -713,7 +714,7 @@ const (
 	StableDocumentControllerCreateTextLlmPrependContextUnionTypeStableDocumentControllerCreateTextLlmPrependContextEnum StableDocumentControllerCreateTextLlmPrependContextUnionType = "StableDocumentController_createText_llmPrependContext_enum"
 )
 
-// StableDocumentControllerCreateTextLlmPrependContextUnion - When enabled, an LLM generates a context summary based on the document and chunk context, and prepends it to each chunk. This improves retrieval by providing additional context to each chunk. Note: If both llmGeneratedQ and llmPrependContext are set to true, llmGeneratedQ takes precedence, and the context summarization will not be applied.
+// StableDocumentControllerCreateTextLlmPrependContextUnion - Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM generates a context summary based on the document and chunk context, and prepends it to each chunk. This improves retrieval by providing additional context to each chunk. Note: If both llmGeneratedQ and llmPrependContext are set to true, llmGeneratedQ takes precedence, and the context summarization will not be applied.
 type StableDocumentControllerCreateTextLlmPrependContextUnion struct {
 	Boolean                                                 *bool                                                    `queryParam:"inline" union:"member"`
 	StableDocumentControllerCreateTextLlmPrependContextEnum *StableDocumentControllerCreateTextLlmPrependContextEnum `queryParam:"inline" union:"member"`
@@ -796,6 +797,122 @@ func (u StableDocumentControllerCreateTextLlmPrependContextUnion) MarshalJSON() 
 	return nil, errors.New("could not marshal union type StableDocumentControllerCreateTextLlmPrependContextUnion: all fields are null")
 }
 
+type StableDocumentControllerCreateTextSingleChunkEnum string
+
+const (
+	StableDocumentControllerCreateTextSingleChunkEnumTrue  StableDocumentControllerCreateTextSingleChunkEnum = "true"
+	StableDocumentControllerCreateTextSingleChunkEnumFalse StableDocumentControllerCreateTextSingleChunkEnum = "false"
+)
+
+func (e StableDocumentControllerCreateTextSingleChunkEnum) ToPointer() *StableDocumentControllerCreateTextSingleChunkEnum {
+	return &e
+}
+func (e *StableDocumentControllerCreateTextSingleChunkEnum) UnmarshalJSON(data []byte) error {
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "true":
+		fallthrough
+	case "false":
+		*e = StableDocumentControllerCreateTextSingleChunkEnum(v)
+		return nil
+	default:
+		return fmt.Errorf("invalid value for StableDocumentControllerCreateTextSingleChunkEnum: %v", v)
+	}
+}
+
+type StableDocumentControllerCreateTextSingleChunkUnionType string
+
+const (
+	StableDocumentControllerCreateTextSingleChunkUnionTypeBoolean                                           StableDocumentControllerCreateTextSingleChunkUnionType = "boolean"
+	StableDocumentControllerCreateTextSingleChunkUnionTypeStableDocumentControllerCreateTextSingleChunkEnum StableDocumentControllerCreateTextSingleChunkUnionType = "StableDocumentController_createText_singleChunk_enum"
+)
+
+// StableDocumentControllerCreateTextSingleChunkUnion - When enabled, the whole document is stored as a single chunk, so retrieval returns it in full. Documents above the embedding model input limit (about 30,000 characters) are split into chunks as usual. Takes precedence over llmBasedChunks.
+type StableDocumentControllerCreateTextSingleChunkUnion struct {
+	Boolean                                           *bool                                              `queryParam:"inline" union:"member"`
+	StableDocumentControllerCreateTextSingleChunkEnum *StableDocumentControllerCreateTextSingleChunkEnum `queryParam:"inline" union:"member"`
+
+	Type StableDocumentControllerCreateTextSingleChunkUnionType
+}
+
+func CreateStableDocumentControllerCreateTextSingleChunkUnionBoolean(boolean bool) StableDocumentControllerCreateTextSingleChunkUnion {
+	typ := StableDocumentControllerCreateTextSingleChunkUnionTypeBoolean
+
+	return StableDocumentControllerCreateTextSingleChunkUnion{
+		Boolean: &boolean,
+		Type:    typ,
+	}
+}
+
+func CreateStableDocumentControllerCreateTextSingleChunkUnionStableDocumentControllerCreateTextSingleChunkEnum(stableDocumentControllerCreateTextSingleChunkEnum StableDocumentControllerCreateTextSingleChunkEnum) StableDocumentControllerCreateTextSingleChunkUnion {
+	typ := StableDocumentControllerCreateTextSingleChunkUnionTypeStableDocumentControllerCreateTextSingleChunkEnum
+
+	return StableDocumentControllerCreateTextSingleChunkUnion{
+		StableDocumentControllerCreateTextSingleChunkEnum: &stableDocumentControllerCreateTextSingleChunkEnum,
+		Type: typ,
+	}
+}
+
+func (u *StableDocumentControllerCreateTextSingleChunkUnion) UnmarshalJSON(data []byte) error {
+
+	var candidates []utils.UnionCandidate
+
+	// Collect all valid candidates
+	var boolean bool = false
+	if err := utils.UnmarshalJSON(data, &boolean, "", true, nil); err == nil {
+		candidates = append(candidates, utils.UnionCandidate{
+			Type:  StableDocumentControllerCreateTextSingleChunkUnionTypeBoolean,
+			Value: &boolean,
+		})
+	}
+
+	var stableDocumentControllerCreateTextSingleChunkEnum StableDocumentControllerCreateTextSingleChunkEnum = StableDocumentControllerCreateTextSingleChunkEnum("")
+	if err := utils.UnmarshalJSON(data, &stableDocumentControllerCreateTextSingleChunkEnum, "", true, nil); err == nil {
+		candidates = append(candidates, utils.UnionCandidate{
+			Type:  StableDocumentControllerCreateTextSingleChunkUnionTypeStableDocumentControllerCreateTextSingleChunkEnum,
+			Value: &stableDocumentControllerCreateTextSingleChunkEnum,
+		})
+	}
+
+	if len(candidates) == 0 {
+		return fmt.Errorf("could not unmarshal `%s` into any supported union types for StableDocumentControllerCreateTextSingleChunkUnion", string(data))
+	}
+
+	// Pick the best candidate using multi-stage filtering
+	best := utils.PickBestUnionCandidate(candidates, data)
+	if best == nil {
+		return fmt.Errorf("could not unmarshal `%s` into any supported union types for StableDocumentControllerCreateTextSingleChunkUnion", string(data))
+	}
+
+	// Set the union type and value based on the best candidate
+	u.Type = best.Type.(StableDocumentControllerCreateTextSingleChunkUnionType)
+	switch best.Type {
+	case StableDocumentControllerCreateTextSingleChunkUnionTypeBoolean:
+		u.Boolean = best.Value.(*bool)
+		return nil
+	case StableDocumentControllerCreateTextSingleChunkUnionTypeStableDocumentControllerCreateTextSingleChunkEnum:
+		u.StableDocumentControllerCreateTextSingleChunkEnum = best.Value.(*StableDocumentControllerCreateTextSingleChunkEnum)
+		return nil
+	}
+
+	return fmt.Errorf("could not unmarshal `%s` into any supported union types for StableDocumentControllerCreateTextSingleChunkUnion", string(data))
+}
+
+func (u StableDocumentControllerCreateTextSingleChunkUnion) MarshalJSON() ([]byte, error) {
+	if u.Boolean != nil {
+		return utils.MarshalJSON(u.Boolean, "", true)
+	}
+
+	if u.StableDocumentControllerCreateTextSingleChunkEnum != nil {
+		return utils.MarshalJSON(u.StableDocumentControllerCreateTextSingleChunkEnum, "", true)
+	}
+
+	return nil, errors.New("could not marshal union type StableDocumentControllerCreateTextSingleChunkUnion: all fields are null")
+}
+
 type File struct {
 	FileName string `multipartForm:"name=fileName"`
 	Content  []byte `multipartForm:"content"`
@@ -822,6 +939,8 @@ type StableDocumentControllerCreateTextRequestBody struct {
 	CanEdit *bool `default:"false" multipartForm:"name=canEdit"`
 	// A JSON-encoded array of `{ key, values }` metadata tags attached to the document, used to filter knowledge base retrieval at runtime.
 	Metadata *string `multipartForm:"name=metadata"`
+	// The ID of the Knowledge Base folder to file the document under. Without it, a new document starts at the top level and a document this overwrites keeps its folder; move one to the top level with `folderID: null` on the document update. File names and URLs are unique across the whole Knowledge Base, not per folder, so an overwrite replaces the one document with that name or URL and, with `folderID`, moves it into this folder.
+	FolderID *string `multipartForm:"name=folderID"`
 	File     File    `multipartForm:"file,name=file"`
 }
 
@@ -857,6 +976,13 @@ func (s *StableDocumentControllerCreateTextRequestBody) GetMetadata() *string {
 	return s.Metadata
 }
 
+func (s *StableDocumentControllerCreateTextRequestBody) GetFolderID() *string {
+	if s == nil {
+		return nil
+	}
+	return s.FolderID
+}
+
 func (s *StableDocumentControllerCreateTextRequestBody) GetFile() File {
 	if s == nil {
 		return File{}
@@ -871,16 +997,19 @@ type StableDocumentControllerCreateTextRequest struct {
 	MaxChunkSize *StableDocumentControllerCreateTextMaxChunkSize `queryParam:"style=form,explode=true,name=maxChunkSize"`
 	// If set to true, the existing table with the same name will be overwritten.
 	Overwrite *StableDocumentControllerCreateTextOverwriteUnion `queryParam:"style=form,explode=true,name=overwrite"`
-	// When enabled, HTML is automatically converted to markdown to generate better chunks.
+	// Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, HTML is automatically converted to markdown to generate better chunks.
 	MarkdownConversion *StableDocumentControllerCreateTextMarkdownConversionUnion `queryParam:"style=form,explode=true,name=markdownConversion"`
-	LlmBasedChunks     *StableDocumentControllerCreateTextLlmBasedChunksUnion     `queryParam:"style=form,explode=true,name=llmBasedChunks"`
-	// When enabled, an LLM will be used to generate a question based on the document context and specific chunk, then prepend it to the chunk. This enhances retrieval by aligning chunks with potential user queries.
+	// Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM groups the content into logical sections by topic instead of splitting it on a fixed size. Best for complex documents covering varied topics.
+	LlmBasedChunks *StableDocumentControllerCreateTextLlmBasedChunksUnion `queryParam:"style=form,explode=true,name=llmBasedChunks"`
+	// Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM will be used to generate a question based on the document context and specific chunk, then prepend it to the chunk. This enhances retrieval by aligning chunks with potential user queries.
 	LlmGeneratedQ *StableDocumentControllerCreateTextLlmGeneratedQUnion `queryParam:"style=form,explode=true,name=llmGeneratedQ"`
-	// When enabled, an LLM summarizes and rewrites the content, removing unnecessary information and focusing on important parts to optimize for retrieval. Limited to 15 rows per table upload.
+	// Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM summarizes and rewrites the content, removing unnecessary information and focusing on important parts to optimize for retrieval. Limited to 15 rows per table upload.
 	LlmContentSummarization *StableDocumentControllerCreateTextLlmContentSummarizationUnion `queryParam:"style=form,explode=true,name=llmContentSummarization"`
-	// When enabled, an LLM generates a context summary based on the document and chunk context, and prepends it to each chunk. This improves retrieval by providing additional context to each chunk. Note: If both llmGeneratedQ and llmPrependContext are set to true, llmGeneratedQ takes precedence, and the context summarization will not be applied.
+	// Deprecated and being phased out: it may be ignored, and the content chunked by its structure instead. Use `singleChunk` to keep a document whole. When enabled, an LLM generates a context summary based on the document and chunk context, and prepends it to each chunk. This improves retrieval by providing additional context to each chunk. Note: If both llmGeneratedQ and llmPrependContext are set to true, llmGeneratedQ takes precedence, and the context summarization will not be applied.
 	LlmPrependContext *StableDocumentControllerCreateTextLlmPrependContextUnion `queryParam:"style=form,explode=true,name=llmPrependContext"`
-	Body              StableDocumentControllerCreateTextRequestBody             `request:"mediaType=multipart/form-data"`
+	// When enabled, the whole document is stored as a single chunk, so retrieval returns it in full. Documents above the embedding model input limit (about 30,000 characters) are split into chunks as usual. Takes precedence over llmBasedChunks.
+	SingleChunk *StableDocumentControllerCreateTextSingleChunkUnion `queryParam:"style=form,explode=true,name=singleChunk"`
+	Body        StableDocumentControllerCreateTextRequestBody       `request:"mediaType=multipart/form-data"`
 }
 
 func (s *StableDocumentControllerCreateTextRequest) GetProjectID() string {
@@ -944,6 +1073,13 @@ func (s *StableDocumentControllerCreateTextRequest) GetLlmPrependContext() *Stab
 		return nil
 	}
 	return s.LlmPrependContext
+}
+
+func (s *StableDocumentControllerCreateTextRequest) GetSingleChunk() *StableDocumentControllerCreateTextSingleChunkUnion {
+	if s == nil {
+		return nil
+	}
+	return s.SingleChunk
 }
 
 func (s *StableDocumentControllerCreateTextRequest) GetBody() StableDocumentControllerCreateTextRequestBody {

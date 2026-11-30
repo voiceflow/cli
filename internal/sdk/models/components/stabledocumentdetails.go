@@ -9,7 +9,193 @@ import (
 	"fmt"
 	"github.com/voiceflow/cli/internal/sdk/optionalnullable"
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
+	"time"
 )
+
+type StableDocumentDetailsTypeIntegration string
+
+const (
+	StableDocumentDetailsTypeIntegrationIntegration StableDocumentDetailsTypeIntegration = "integration"
+)
+
+func (e StableDocumentDetailsTypeIntegration) ToPointer() *StableDocumentDetailsTypeIntegration {
+	return &e
+}
+func (e *StableDocumentDetailsTypeIntegration) UnmarshalJSON(data []byte) error {
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "integration":
+		*e = StableDocumentDetailsTypeIntegration(v)
+		return nil
+	default:
+		return fmt.Errorf("invalid value for StableDocumentDetailsTypeIntegration: %v", v)
+	}
+}
+
+type StableDocumentDetailsFailureIntegration struct {
+	Message string                            `json:"message"`
+	At      string                            `json:"at"`
+	Code    *KBDocumentSitemapSyncFailureCode `json:"code,omitzero"`
+}
+
+func (s StableDocumentDetailsFailureIntegration) MarshalJSON() ([]byte, error) {
+	return utils.MarshalJSON(s, "", false)
+}
+
+func (s *StableDocumentDetailsFailureIntegration) UnmarshalJSON(data []byte) error {
+	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *StableDocumentDetailsFailureIntegration) GetMessage() string {
+	if s == nil {
+		return ""
+	}
+	return s.Message
+}
+
+func (s *StableDocumentDetailsFailureIntegration) GetAt() string {
+	if s == nil {
+		return ""
+	}
+	return s.At
+}
+
+func (s *StableDocumentDetailsFailureIntegration) GetCode() *KBDocumentSitemapSyncFailureCode {
+	if s == nil {
+		return nil
+	}
+	return s.Code
+}
+
+type StableDocumentDetailsSyncIntegration struct {
+	SyncedAt     string                                                                     `json:"syncedAt"`
+	StartedAt    optionalnullable.OptionalNullable[time.Time]                               `json:"startedAt,omitzero"`
+	AddedCount   float64                                                                    `json:"addedCount"`
+	RemovedCount float64                                                                    `json:"removedCount"`
+	Failure      optionalnullable.OptionalNullable[StableDocumentDetailsFailureIntegration] `json:"failure,omitzero"`
+}
+
+func (s StableDocumentDetailsSyncIntegration) MarshalJSON() ([]byte, error) {
+	return utils.MarshalJSON(s, "", false)
+}
+
+func (s *StableDocumentDetailsSyncIntegration) UnmarshalJSON(data []byte) error {
+	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *StableDocumentDetailsSyncIntegration) GetSyncedAt() string {
+	if s == nil {
+		return ""
+	}
+	return s.SyncedAt
+}
+
+func (s *StableDocumentDetailsSyncIntegration) GetStartedAt() optionalnullable.OptionalNullable[time.Time] {
+	if s == nil {
+		return nil
+	}
+	return s.StartedAt
+}
+
+func (s *StableDocumentDetailsSyncIntegration) GetAddedCount() float64 {
+	if s == nil {
+		return 0.0
+	}
+	return s.AddedCount
+}
+
+func (s *StableDocumentDetailsSyncIntegration) GetRemovedCount() float64 {
+	if s == nil {
+		return 0.0
+	}
+	return s.RemovedCount
+}
+
+func (s *StableDocumentDetailsSyncIntegration) GetFailure() optionalnullable.OptionalNullable[StableDocumentDetailsFailureIntegration] {
+	if s == nil {
+		return nil
+	}
+	return s.Failure
+}
+
+type StableDocumentDetailsKBDocumentIntegrationData struct {
+	Type              StableDocumentDetailsTypeIntegration                                    `json:"type"`
+	Name              string                                                                  `json:"name"`
+	Source            KnowledgeBaseDocumentIntegrationType                                    `json:"source"`
+	Config            KBDocumentIntegrationConfig                                             `json:"config"`
+	RefreshRate       *KnowledgeBaseDocumentRefreshRate                                       `json:"refreshRate,omitzero"`
+	LastSuccessUpdate *string                                                                 `json:"lastSuccessUpdate,omitzero"`
+	Sync              optionalnullable.OptionalNullable[StableDocumentDetailsSyncIntegration] `json:"sync,omitzero"`
+}
+
+func (s StableDocumentDetailsKBDocumentIntegrationData) MarshalJSON() ([]byte, error) {
+	return utils.MarshalJSON(s, "", false)
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) UnmarshalJSON(data []byte) error {
+	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) GetType() StableDocumentDetailsTypeIntegration {
+	if s == nil {
+		return StableDocumentDetailsTypeIntegration("")
+	}
+	return s.Type
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) GetName() string {
+	if s == nil {
+		return ""
+	}
+	return s.Name
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) GetSource() KnowledgeBaseDocumentIntegrationType {
+	if s == nil {
+		return KnowledgeBaseDocumentIntegrationType("")
+	}
+	return s.Source
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) GetConfig() KBDocumentIntegrationConfig {
+	if s == nil {
+		return KBDocumentIntegrationConfig{}
+	}
+	return s.Config
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) GetRefreshRate() *KnowledgeBaseDocumentRefreshRate {
+	if s == nil {
+		return nil
+	}
+	return s.RefreshRate
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) GetLastSuccessUpdate() *string {
+	if s == nil {
+		return nil
+	}
+	return s.LastSuccessUpdate
+}
+
+func (s *StableDocumentDetailsKBDocumentIntegrationData) GetSync() optionalnullable.OptionalNullable[StableDocumentDetailsSyncIntegration] {
+	if s == nil {
+		return nil
+	}
+	return s.Sync
+}
 
 type StableDocumentDetailsTypeSitemap string
 
@@ -34,76 +220,92 @@ func (e *StableDocumentDetailsTypeSitemap) UnmarshalJSON(data []byte) error {
 	}
 }
 
-type StableDocumentDetailsFailure struct {
-	Message string `json:"message"`
-	At      string `json:"at"`
+type StableDocumentDetailsFailureSitemap struct {
+	Message string                            `json:"message"`
+	At      string                            `json:"at"`
+	Code    *KBDocumentSitemapSyncFailureCode `json:"code,omitzero"`
 }
 
-func (s StableDocumentDetailsFailure) MarshalJSON() ([]byte, error) {
+func (s StableDocumentDetailsFailureSitemap) MarshalJSON() ([]byte, error) {
 	return utils.MarshalJSON(s, "", false)
 }
 
-func (s *StableDocumentDetailsFailure) UnmarshalJSON(data []byte) error {
+func (s *StableDocumentDetailsFailureSitemap) UnmarshalJSON(data []byte) error {
 	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (s *StableDocumentDetailsFailure) GetMessage() string {
+func (s *StableDocumentDetailsFailureSitemap) GetMessage() string {
 	if s == nil {
 		return ""
 	}
 	return s.Message
 }
 
-func (s *StableDocumentDetailsFailure) GetAt() string {
+func (s *StableDocumentDetailsFailureSitemap) GetAt() string {
 	if s == nil {
 		return ""
 	}
 	return s.At
 }
 
-type StableDocumentDetailsSync struct {
-	SyncedAt     string                                                          `json:"syncedAt"`
-	AddedCount   float64                                                         `json:"addedCount"`
-	RemovedCount float64                                                         `json:"removedCount"`
-	Failure      optionalnullable.OptionalNullable[StableDocumentDetailsFailure] `json:"failure,omitzero"`
+func (s *StableDocumentDetailsFailureSitemap) GetCode() *KBDocumentSitemapSyncFailureCode {
+	if s == nil {
+		return nil
+	}
+	return s.Code
 }
 
-func (s StableDocumentDetailsSync) MarshalJSON() ([]byte, error) {
+type StableDocumentDetailsSyncSitemap struct {
+	SyncedAt     string                                                                 `json:"syncedAt"`
+	StartedAt    optionalnullable.OptionalNullable[time.Time]                           `json:"startedAt,omitzero"`
+	AddedCount   float64                                                                `json:"addedCount"`
+	RemovedCount float64                                                                `json:"removedCount"`
+	Failure      optionalnullable.OptionalNullable[StableDocumentDetailsFailureSitemap] `json:"failure,omitzero"`
+}
+
+func (s StableDocumentDetailsSyncSitemap) MarshalJSON() ([]byte, error) {
 	return utils.MarshalJSON(s, "", false)
 }
 
-func (s *StableDocumentDetailsSync) UnmarshalJSON(data []byte) error {
+func (s *StableDocumentDetailsSyncSitemap) UnmarshalJSON(data []byte) error {
 	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (s *StableDocumentDetailsSync) GetSyncedAt() string {
+func (s *StableDocumentDetailsSyncSitemap) GetSyncedAt() string {
 	if s == nil {
 		return ""
 	}
 	return s.SyncedAt
 }
 
-func (s *StableDocumentDetailsSync) GetAddedCount() float64 {
+func (s *StableDocumentDetailsSyncSitemap) GetStartedAt() optionalnullable.OptionalNullable[time.Time] {
+	if s == nil {
+		return nil
+	}
+	return s.StartedAt
+}
+
+func (s *StableDocumentDetailsSyncSitemap) GetAddedCount() float64 {
 	if s == nil {
 		return 0.0
 	}
 	return s.AddedCount
 }
 
-func (s *StableDocumentDetailsSync) GetRemovedCount() float64 {
+func (s *StableDocumentDetailsSyncSitemap) GetRemovedCount() float64 {
 	if s == nil {
 		return 0.0
 	}
 	return s.RemovedCount
 }
 
-func (s *StableDocumentDetailsSync) GetFailure() optionalnullable.OptionalNullable[StableDocumentDetailsFailure] {
+func (s *StableDocumentDetailsSyncSitemap) GetFailure() optionalnullable.OptionalNullable[StableDocumentDetailsFailureSitemap] {
 	if s == nil {
 		return nil
 	}
@@ -111,13 +313,16 @@ func (s *StableDocumentDetailsSync) GetFailure() optionalnullable.OptionalNullab
 }
 
 type StableDocumentDetailsKBDocumentSitemapData struct {
-	Type              StableDocumentDetailsTypeSitemap                             `json:"type"`
-	Name              string                                                       `json:"name"`
-	URL               string                                                       `json:"url"`
-	RefreshRate       *KnowledgeBaseDocumentRefreshRate                            `json:"refreshRate,omitzero"`
-	LastSuccessUpdate *string                                                      `json:"lastSuccessUpdate,omitzero"`
-	Patterns          *KBDocumentSitemapPatterns                                   `json:"patterns,omitzero"`
-	Sync              optionalnullable.OptionalNullable[StableDocumentDetailsSync] `json:"sync,omitzero"`
+	Type                    StableDocumentDetailsTypeSitemap                                    `json:"type"`
+	Name                    string                                                              `json:"name"`
+	URL                     string                                                              `json:"url"`
+	RefreshRate             *KnowledgeBaseDocumentRefreshRate                                   `json:"refreshRate,omitzero"`
+	RefreshTime             optionalnullable.OptionalNullable[string]                           `json:"refreshTime,omitzero"`
+	RefreshTimezone         optionalnullable.OptionalNullable[string]                           `json:"refreshTimezone,omitzero"`
+	LastSuccessUpdate       *string                                                             `json:"lastSuccessUpdate,omitzero"`
+	LastRefreshScheduledFor optionalnullable.OptionalNullable[time.Time]                        `json:"lastRefreshScheduledFor,omitzero"`
+	Patterns                *KBDocumentSitemapPatterns                                          `json:"patterns,omitzero"`
+	Sync                    optionalnullable.OptionalNullable[StableDocumentDetailsSyncSitemap] `json:"sync,omitzero"`
 }
 
 func (s StableDocumentDetailsKBDocumentSitemapData) MarshalJSON() ([]byte, error) {
@@ -159,11 +364,32 @@ func (s *StableDocumentDetailsKBDocumentSitemapData) GetRefreshRate() *Knowledge
 	return s.RefreshRate
 }
 
+func (s *StableDocumentDetailsKBDocumentSitemapData) GetRefreshTime() optionalnullable.OptionalNullable[string] {
+	if s == nil {
+		return nil
+	}
+	return s.RefreshTime
+}
+
+func (s *StableDocumentDetailsKBDocumentSitemapData) GetRefreshTimezone() optionalnullable.OptionalNullable[string] {
+	if s == nil {
+		return nil
+	}
+	return s.RefreshTimezone
+}
+
 func (s *StableDocumentDetailsKBDocumentSitemapData) GetLastSuccessUpdate() *string {
 	if s == nil {
 		return nil
 	}
 	return s.LastSuccessUpdate
+}
+
+func (s *StableDocumentDetailsKBDocumentSitemapData) GetLastRefreshScheduledFor() optionalnullable.OptionalNullable[time.Time] {
+	if s == nil {
+		return nil
+	}
+	return s.LastRefreshScheduledFor
 }
 
 func (s *StableDocumentDetailsKBDocumentSitemapData) GetPatterns() *KBDocumentSitemapPatterns {
@@ -173,7 +399,7 @@ func (s *StableDocumentDetailsKBDocumentSitemapData) GetPatterns() *KBDocumentSi
 	return s.Patterns
 }
 
-func (s *StableDocumentDetailsKBDocumentSitemapData) GetSync() optionalnullable.OptionalNullable[StableDocumentDetailsSync] {
+func (s *StableDocumentDetailsKBDocumentSitemapData) GetSync() optionalnullable.OptionalNullable[StableDocumentDetailsSyncSitemap] {
 	if s == nil {
 		return nil
 	}
@@ -663,15 +889,22 @@ func (e *StableDocumentDetailsTypeURL) UnmarshalJSON(data []byte) error {
 }
 
 type StableDocumentDetailsKBDocumentURLData struct {
-	Type                  StableDocumentDetailsTypeURL              `json:"type"`
-	Name                  string                                    `json:"name"`
-	URL                   string                                    `json:"url"`
-	RefreshRate           *KnowledgeBaseDocumentRefreshRate         `json:"refreshRate,omitzero"`
-	LastSuccessUpdate     *string                                   `json:"lastSuccessUpdate,omitzero"`
-	AccessTokenID         *float64                                  `json:"accessTokenID,omitzero"`
-	IntegrationExternalID *string                                   `json:"integrationExternalID,omitzero"`
-	Source                *KnowledgeBaseDocumentIntegrationType     `json:"source,omitzero"`
-	SitemapDocumentID     optionalnullable.OptionalNullable[string] `json:"sitemapDocumentID,omitzero"`
+	Type                    StableDocumentDetailsTypeURL                 `json:"type"`
+	Name                    string                                       `json:"name"`
+	URL                     string                                       `json:"url"`
+	Title                   *string                                      `json:"title,omitzero"`
+	RefreshRate             *KnowledgeBaseDocumentRefreshRate            `json:"refreshRate,omitzero"`
+	RefreshTime             optionalnullable.OptionalNullable[string]    `json:"refreshTime,omitzero"`
+	RefreshTimezone         optionalnullable.OptionalNullable[string]    `json:"refreshTimezone,omitzero"`
+	LastSuccessUpdate       *string                                      `json:"lastSuccessUpdate,omitzero"`
+	LastRefreshScheduledFor optionalnullable.OptionalNullable[time.Time] `json:"lastRefreshScheduledFor,omitzero"`
+	ContentChangedAt        *string                                      `json:"contentChangedAt,omitzero"`
+	AccessTokenID           *float64                                     `json:"accessTokenID,omitzero"`
+	IntegrationExternalID   *string                                      `json:"integrationExternalID,omitzero"`
+	Source                  *KnowledgeBaseDocumentIntegrationType        `json:"source,omitzero"`
+	SitemapDocumentID       optionalnullable.OptionalNullable[string]    `json:"sitemapDocumentID,omitzero"`
+	IntegrationDocumentID   optionalnullable.OptionalNullable[string]    `json:"integrationDocumentID,omitzero"`
+	IntegrationPath         optionalnullable.OptionalNullable[[]string]  `json:"integrationPath,omitzero"`
 }
 
 func (s StableDocumentDetailsKBDocumentURLData) MarshalJSON() ([]byte, error) {
@@ -706,6 +939,13 @@ func (s *StableDocumentDetailsKBDocumentURLData) GetURL() string {
 	return s.URL
 }
 
+func (s *StableDocumentDetailsKBDocumentURLData) GetTitle() *string {
+	if s == nil {
+		return nil
+	}
+	return s.Title
+}
+
 func (s *StableDocumentDetailsKBDocumentURLData) GetRefreshRate() *KnowledgeBaseDocumentRefreshRate {
 	if s == nil {
 		return nil
@@ -713,11 +953,39 @@ func (s *StableDocumentDetailsKBDocumentURLData) GetRefreshRate() *KnowledgeBase
 	return s.RefreshRate
 }
 
+func (s *StableDocumentDetailsKBDocumentURLData) GetRefreshTime() optionalnullable.OptionalNullable[string] {
+	if s == nil {
+		return nil
+	}
+	return s.RefreshTime
+}
+
+func (s *StableDocumentDetailsKBDocumentURLData) GetRefreshTimezone() optionalnullable.OptionalNullable[string] {
+	if s == nil {
+		return nil
+	}
+	return s.RefreshTimezone
+}
+
 func (s *StableDocumentDetailsKBDocumentURLData) GetLastSuccessUpdate() *string {
 	if s == nil {
 		return nil
 	}
 	return s.LastSuccessUpdate
+}
+
+func (s *StableDocumentDetailsKBDocumentURLData) GetLastRefreshScheduledFor() optionalnullable.OptionalNullable[time.Time] {
+	if s == nil {
+		return nil
+	}
+	return s.LastRefreshScheduledFor
+}
+
+func (s *StableDocumentDetailsKBDocumentURLData) GetContentChangedAt() *string {
+	if s == nil {
+		return nil
+	}
+	return s.ContentChangedAt
 }
 
 func (s *StableDocumentDetailsKBDocumentURLData) GetAccessTokenID() *float64 {
@@ -748,32 +1016,48 @@ func (s *StableDocumentDetailsKBDocumentURLData) GetSitemapDocumentID() optional
 	return s.SitemapDocumentID
 }
 
+func (s *StableDocumentDetailsKBDocumentURLData) GetIntegrationDocumentID() optionalnullable.OptionalNullable[string] {
+	if s == nil {
+		return nil
+	}
+	return s.IntegrationDocumentID
+}
+
+func (s *StableDocumentDetailsKBDocumentURLData) GetIntegrationPath() optionalnullable.OptionalNullable[[]string] {
+	if s == nil {
+		return nil
+	}
+	return s.IntegrationPath
+}
+
 type StableDocumentDetailsDataType string
 
 const (
-	StableDocumentDetailsDataTypeURLObj  StableDocumentDetailsDataType = "url"
-	StableDocumentDetailsDataTypeDocx    StableDocumentDetailsDataType = "docx"
-	StableDocumentDetailsDataTypePdf     StableDocumentDetailsDataType = "pdf"
-	StableDocumentDetailsDataTypeText    StableDocumentDetailsDataType = "text"
-	StableDocumentDetailsDataTypeMd      StableDocumentDetailsDataType = "md"
-	StableDocumentDetailsDataTypeCsv     StableDocumentDetailsDataType = "csv"
-	StableDocumentDetailsDataTypeXlsx    StableDocumentDetailsDataType = "xlsx"
-	StableDocumentDetailsDataTypeTable   StableDocumentDetailsDataType = "table"
-	StableDocumentDetailsDataTypeSitemap StableDocumentDetailsDataType = "sitemap"
-	StableDocumentDetailsDataTypeUnknown StableDocumentDetailsDataType = "UNKNOWN"
+	StableDocumentDetailsDataTypeURLObj      StableDocumentDetailsDataType = "url"
+	StableDocumentDetailsDataTypeDocx        StableDocumentDetailsDataType = "docx"
+	StableDocumentDetailsDataTypePdf         StableDocumentDetailsDataType = "pdf"
+	StableDocumentDetailsDataTypeText        StableDocumentDetailsDataType = "text"
+	StableDocumentDetailsDataTypeMd          StableDocumentDetailsDataType = "md"
+	StableDocumentDetailsDataTypeCsv         StableDocumentDetailsDataType = "csv"
+	StableDocumentDetailsDataTypeXlsx        StableDocumentDetailsDataType = "xlsx"
+	StableDocumentDetailsDataTypeTable       StableDocumentDetailsDataType = "table"
+	StableDocumentDetailsDataTypeSitemap     StableDocumentDetailsDataType = "sitemap"
+	StableDocumentDetailsDataTypeIntegration StableDocumentDetailsDataType = "integration"
+	StableDocumentDetailsDataTypeUnknown     StableDocumentDetailsDataType = "UNKNOWN"
 )
 
 type StableDocumentDetailsData struct {
-	StableDocumentDetailsKBDocumentURLData      *StableDocumentDetailsKBDocumentURLData      `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentDocxData     *StableDocumentDetailsKBDocumentDocxData     `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentPDFData      *StableDocumentDetailsKBDocumentPDFData      `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentTextData     *StableDocumentDetailsKBDocumentTextData     `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentMarkdownData *StableDocumentDetailsKBDocumentMarkdownData `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentCSVData      *StableDocumentDetailsKBDocumentCSVData      `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentXLSXData     *StableDocumentDetailsKBDocumentXLSXData     `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentTableData    *StableDocumentDetailsKBDocumentTableData    `queryParam:"inline" union:"member"`
-	StableDocumentDetailsKBDocumentSitemapData  *StableDocumentDetailsKBDocumentSitemapData  `queryParam:"inline" union:"member"`
-	UnknownRaw                                  json.RawMessage                              `json:"-" union:"unknown"`
+	StableDocumentDetailsKBDocumentURLData         *StableDocumentDetailsKBDocumentURLData         `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentDocxData        *StableDocumentDetailsKBDocumentDocxData        `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentPDFData         *StableDocumentDetailsKBDocumentPDFData         `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentTextData        *StableDocumentDetailsKBDocumentTextData        `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentMarkdownData    *StableDocumentDetailsKBDocumentMarkdownData    `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentCSVData         *StableDocumentDetailsKBDocumentCSVData         `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentXLSXData        *StableDocumentDetailsKBDocumentXLSXData        `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentTableData       *StableDocumentDetailsKBDocumentTableData       `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentSitemapData     *StableDocumentDetailsKBDocumentSitemapData     `queryParam:"inline" union:"member"`
+	StableDocumentDetailsKBDocumentIntegrationData *StableDocumentDetailsKBDocumentIntegrationData `queryParam:"inline" union:"member"`
+	UnknownRaw                                     json.RawMessage                                 `json:"-" union:"unknown"`
 
 	Type StableDocumentDetailsDataType
 }
@@ -882,6 +1166,18 @@ func CreateStableDocumentDetailsDataSitemap(sitemap StableDocumentDetailsKBDocum
 
 	return StableDocumentDetailsData{
 		StableDocumentDetailsKBDocumentSitemapData: &sitemap,
+		Type: typ,
+	}
+}
+
+func CreateStableDocumentDetailsDataIntegration(integration StableDocumentDetailsKBDocumentIntegrationData) StableDocumentDetailsData {
+	typ := StableDocumentDetailsDataTypeIntegration
+
+	typStr := StableDocumentDetailsTypeIntegration(typ)
+	integration.Type = typStr
+
+	return StableDocumentDetailsData{
+		StableDocumentDetailsKBDocumentIntegrationData: &integration,
 		Type: typ,
 	}
 }
@@ -1001,6 +1297,15 @@ func (u *StableDocumentDetailsData) UnmarshalJSON(data []byte) error {
 		u.StableDocumentDetailsKBDocumentSitemapData = stableDocumentDetailsKBDocumentSitemapData
 		u.Type = StableDocumentDetailsDataTypeSitemap
 		return nil
+	case "integration":
+		stableDocumentDetailsKBDocumentIntegrationData := new(StableDocumentDetailsKBDocumentIntegrationData)
+		if err := utils.UnmarshalJSON(data, &stableDocumentDetailsKBDocumentIntegrationData, "", true, nil); err != nil {
+			return fmt.Errorf("could not unmarshal `%s` into expected (Type == integration) type StableDocumentDetailsKBDocumentIntegrationData within StableDocumentDetailsData: %w", string(data), err)
+		}
+
+		u.StableDocumentDetailsKBDocumentIntegrationData = stableDocumentDetailsKBDocumentIntegrationData
+		u.Type = StableDocumentDetailsDataTypeIntegration
+		return nil
 	default:
 		u.UnknownRaw = json.RawMessage(data)
 		u.Type = StableDocumentDetailsDataTypeUnknown
@@ -1044,6 +1349,10 @@ func (u StableDocumentDetailsData) MarshalJSON() ([]byte, error) {
 
 	if u.StableDocumentDetailsKBDocumentSitemapData != nil {
 		return utils.MarshalJSON(u.StableDocumentDetailsKBDocumentSitemapData, "", true)
+	}
+
+	if u.StableDocumentDetailsKBDocumentIntegrationData != nil {
+		return utils.MarshalJSON(u.StableDocumentDetailsKBDocumentIntegrationData, "", true)
 	}
 
 	if u.UnknownRaw != nil {
@@ -1741,6 +2050,144 @@ func (u StableDocumentDetailsLlmPrependContextUnion) MarshalJSON() ([]byte, erro
 	return nil, errors.New("could not marshal union type StableDocumentDetailsLlmPrependContextUnion: all fields are null")
 }
 
+type StableDocumentDetailsSingleChunkEnum string
+
+const (
+	StableDocumentDetailsSingleChunkEnumTrue  StableDocumentDetailsSingleChunkEnum = "true"
+	StableDocumentDetailsSingleChunkEnumFalse StableDocumentDetailsSingleChunkEnum = "false"
+)
+
+func (e StableDocumentDetailsSingleChunkEnum) ToPointer() *StableDocumentDetailsSingleChunkEnum {
+	return &e
+}
+
+// IsExact returns true if the value matches a known enum value, false otherwise.
+func (e *StableDocumentDetailsSingleChunkEnum) IsExact() bool {
+	if e != nil {
+		switch *e {
+		case "true", "false":
+			return true
+		}
+	}
+	return false
+}
+
+type StableDocumentDetailsSingleChunkUnionType string
+
+const (
+	StableDocumentDetailsSingleChunkUnionTypeBoolean                              StableDocumentDetailsSingleChunkUnionType = "boolean"
+	StableDocumentDetailsSingleChunkUnionTypeStableDocumentDetailsSingleChunkEnum StableDocumentDetailsSingleChunkUnionType = "StableDocumentDetails_singleChunk_enum"
+	StableDocumentDetailsSingleChunkUnionTypeUnknown                              StableDocumentDetailsSingleChunkUnionType = "Unknown"
+)
+
+// StableDocumentDetailsSingleChunkUnion - When enabled, the whole document is stored as a single chunk, so retrieval returns it in full. Documents above the embedding model input limit (about 30,000 characters) are split into chunks as usual. Takes precedence over llmBasedChunks.
+type StableDocumentDetailsSingleChunkUnion struct {
+	Boolean                              *bool                                 `queryParam:"inline" union:"member"`
+	StableDocumentDetailsSingleChunkEnum *StableDocumentDetailsSingleChunkEnum `queryParam:"inline" union:"member"`
+	UnknownRaw                           json.RawMessage                       `json:"-" union:"unknown"`
+
+	Type StableDocumentDetailsSingleChunkUnionType
+}
+
+func CreateStableDocumentDetailsSingleChunkUnionBoolean(boolean bool) StableDocumentDetailsSingleChunkUnion {
+	typ := StableDocumentDetailsSingleChunkUnionTypeBoolean
+
+	return StableDocumentDetailsSingleChunkUnion{
+		Boolean: &boolean,
+		Type:    typ,
+	}
+}
+
+func CreateStableDocumentDetailsSingleChunkUnionStableDocumentDetailsSingleChunkEnum(stableDocumentDetailsSingleChunkEnum StableDocumentDetailsSingleChunkEnum) StableDocumentDetailsSingleChunkUnion {
+	typ := StableDocumentDetailsSingleChunkUnionTypeStableDocumentDetailsSingleChunkEnum
+
+	return StableDocumentDetailsSingleChunkUnion{
+		StableDocumentDetailsSingleChunkEnum: &stableDocumentDetailsSingleChunkEnum,
+		Type:                                 typ,
+	}
+}
+
+func CreateStableDocumentDetailsSingleChunkUnionUnknown(raw json.RawMessage) StableDocumentDetailsSingleChunkUnion {
+	return StableDocumentDetailsSingleChunkUnion{
+		UnknownRaw: raw,
+		Type:       StableDocumentDetailsSingleChunkUnionTypeUnknown,
+	}
+}
+
+func (u StableDocumentDetailsSingleChunkUnion) GetUnknownRaw() json.RawMessage {
+	return u.UnknownRaw
+}
+
+func (u StableDocumentDetailsSingleChunkUnion) IsUnknown() bool {
+	return u.Type == StableDocumentDetailsSingleChunkUnionTypeUnknown
+}
+
+func (u *StableDocumentDetailsSingleChunkUnion) UnmarshalJSON(data []byte) error {
+
+	var candidates []utils.UnionCandidate
+
+	// Collect all valid candidates
+	var boolean bool = false
+	if err := utils.UnmarshalJSON(data, &boolean, "", true, nil); err == nil {
+		candidates = append(candidates, utils.UnionCandidate{
+			Type:  StableDocumentDetailsSingleChunkUnionTypeBoolean,
+			Value: &boolean,
+		})
+	}
+
+	var stableDocumentDetailsSingleChunkEnum StableDocumentDetailsSingleChunkEnum = StableDocumentDetailsSingleChunkEnum("")
+	if err := utils.UnmarshalJSON(data, &stableDocumentDetailsSingleChunkEnum, "", true, nil); err == nil {
+		candidates = append(candidates, utils.UnionCandidate{
+			Type:  StableDocumentDetailsSingleChunkUnionTypeStableDocumentDetailsSingleChunkEnum,
+			Value: &stableDocumentDetailsSingleChunkEnum,
+		})
+	}
+
+	if len(candidates) == 0 {
+		u.UnknownRaw = json.RawMessage(data)
+		u.Type = StableDocumentDetailsSingleChunkUnionTypeUnknown
+		return nil
+	}
+
+	// Pick the best candidate using multi-stage filtering
+	best := utils.PickBestUnionCandidate(candidates, data)
+	if best == nil {
+		u.UnknownRaw = json.RawMessage(data)
+		u.Type = StableDocumentDetailsSingleChunkUnionTypeUnknown
+		return nil
+	}
+
+	// Set the union type and value based on the best candidate
+	u.Type = best.Type.(StableDocumentDetailsSingleChunkUnionType)
+	switch best.Type {
+	case StableDocumentDetailsSingleChunkUnionTypeBoolean:
+		u.Boolean = best.Value.(*bool)
+		return nil
+	case StableDocumentDetailsSingleChunkUnionTypeStableDocumentDetailsSingleChunkEnum:
+		u.StableDocumentDetailsSingleChunkEnum = best.Value.(*StableDocumentDetailsSingleChunkEnum)
+		return nil
+	}
+
+	u.UnknownRaw = json.RawMessage(data)
+	u.Type = StableDocumentDetailsSingleChunkUnionTypeUnknown
+	return nil
+}
+
+func (u StableDocumentDetailsSingleChunkUnion) MarshalJSON() ([]byte, error) {
+	if u.Boolean != nil {
+		return utils.MarshalJSON(u.Boolean, "", true)
+	}
+
+	if u.StableDocumentDetailsSingleChunkEnum != nil {
+		return utils.MarshalJSON(u.StableDocumentDetailsSingleChunkEnum, "", true)
+	}
+
+	if u.UnknownRaw != nil {
+		return json.RawMessage(u.UnknownRaw), nil
+	}
+	return nil, errors.New("could not marshal union type StableDocumentDetailsSingleChunkUnion: all fields are null")
+}
+
 type StableDocumentDetailsSmartChunking struct {
 	// When enabled, HTML is automatically converted to markdown to generate better chunks.
 	MarkdownConversion *StableDocumentDetailsMarkdownConversionUnion `json:"markdownConversion,omitzero"`
@@ -1751,6 +2198,8 @@ type StableDocumentDetailsSmartChunking struct {
 	LlmContentSummarization *StableDocumentDetailsLlmContentSummarizationUnion `json:"llmContentSummarization,omitzero"`
 	// When enabled, an LLM generates a context summary based on the document and chunk context, and prepends it to each chunk. This improves retrieval by providing additional context to each chunk. Note: If both llmGeneratedQ and llmPrependContext are set to true, llmGeneratedQ takes precedence, and the context summarization will not be applied.
 	LlmPrependContext *StableDocumentDetailsLlmPrependContextUnion `json:"llmPrependContext,omitzero"`
+	// When enabled, the whole document is stored as a single chunk, so retrieval returns it in full. Documents above the embedding model input limit (about 30,000 characters) are split into chunks as usual. Takes precedence over llmBasedChunks.
+	SingleChunk *StableDocumentDetailsSingleChunkUnion `json:"singleChunk,omitzero"`
 }
 
 func (s *StableDocumentDetailsSmartChunking) GetMarkdownConversion() *StableDocumentDetailsMarkdownConversionUnion {
@@ -1788,6 +2237,13 @@ func (s *StableDocumentDetailsSmartChunking) GetLlmPrependContext() *StableDocum
 	return s.LlmPrependContext
 }
 
+func (s *StableDocumentDetailsSmartChunking) GetSingleChunk() *StableDocumentDetailsSingleChunkUnion {
+	if s == nil {
+		return nil
+	}
+	return s.SingleChunk
+}
+
 type StableDocumentDetailsMetadatum struct {
 	// The name of the metadata field.
 	Key string `json:"key"`
@@ -1814,7 +2270,9 @@ type StableDocumentDetails struct {
 	Data          *StableDocumentDetailsData          `json:"data"`
 	Status        KBDocumentStatus                    `json:"status"`
 	SmartChunking *StableDocumentDetailsSmartChunking `json:"smartChunking"`
-	Chunks        []KBDocumentChunk                   `json:"chunks"`
+	// The ID of the Knowledge Base folder the document is filed under, or null when it sits at the top level.
+	FolderID *string           `json:"folderID"`
+	Chunks   []KBDocumentChunk `json:"chunks"`
 	// Metadata tags attached to the document, used to filter knowledge base retrieval at runtime.
 	Metadata []StableDocumentDetailsMetadatum `json:"metadata"`
 }
@@ -1896,6 +2354,13 @@ func (s *StableDocumentDetails) GetDataSitemap() *StableDocumentDetailsKBDocumen
 	return nil
 }
 
+func (s *StableDocumentDetails) GetDataIntegration() *StableDocumentDetailsKBDocumentIntegrationData {
+	if v := s.GetData(); v != nil {
+		return v.StableDocumentDetailsKBDocumentIntegrationData
+	}
+	return nil
+}
+
 func (s *StableDocumentDetails) GetStatus() KBDocumentStatus {
 	if s == nil {
 		return KBDocumentStatus{}
@@ -1908,6 +2373,13 @@ func (s *StableDocumentDetails) GetSmartChunking() *StableDocumentDetailsSmartCh
 		return nil
 	}
 	return s.SmartChunking
+}
+
+func (s *StableDocumentDetails) GetFolderID() *string {
+	if s == nil {
+		return nil
+	}
+	return s.FolderID
 }
 
 func (s *StableDocumentDetails) GetChunks() []KBDocumentChunk {

@@ -9,18 +9,22 @@ import (
 )
 
 type VersionSettingsVoice struct {
-	Stt                     *STTSettings                               `json:"stt,omitzero"`
-	Tts                     *VoiceSettings                             `json:"tts,omitzero"`
-	PronunciationDictionary []PronunciationDictionaryEntry             `json:"pronunciationDictionary,omitzero"`
-	FailureMessage          optionalnullable.OptionalNullable[string]  `json:"failureMessage,omitzero"`
-	HasCallRecording        *bool                                      `default:"true" json:"hasCallRecording"`
-	AudioCue                optionalnullable.OptionalNullable[float64] `json:"audioCue,omitzero"`
-	BackgroundAudio         optionalnullable.OptionalNullable[string]  `json:"backgroundAudio,omitzero"`
-	BackgroundAudioSettings *BackgroundAudioSettings                   `json:"backgroundAudioSettings,omitzero"`
-	AudioSync               *bool                                      `json:"audioSync,omitzero"`
-	KeypadInput             *VoiceKeypadSettings                       `json:"keypadInput,omitzero"`
-	SilenceTimeoutMs        *float64                                   `json:"silenceTimeoutMs,omitzero"`
-	MaxDuration             *VoiceMaxDurationSettings                  `json:"maxDuration,omitzero"`
+	Stt                      *STTSettings                               `json:"stt,omitzero"`
+	Tts                      *VoiceSettings                             `json:"tts,omitzero"`
+	LocaleOverrides          []VoiceLocaleOverride                      `json:"localeOverrides,omitzero"`
+	PronunciationDictionary  []PronunciationDictionaryEntry             `json:"pronunciationDictionary,omitzero"`
+	FailureMessage           optionalnullable.OptionalNullable[string]  `json:"failureMessage,omitzero"`
+	HasCallRecording         *bool                                      `default:"true" json:"hasCallRecording"`
+	HasProviderCallRecording *bool                                      `json:"hasProviderCallRecording,omitzero"`
+	AudioCue                 optionalnullable.OptionalNullable[float64] `json:"audioCue,omitzero"`
+	BackgroundAudio          optionalnullable.OptionalNullable[string]  `json:"backgroundAudio,omitzero"`
+	BackgroundAudioSettings  *BackgroundAudioSettings                   `json:"backgroundAudioSettings,omitzero"`
+	AudioSync                *bool                                      `json:"audioSync,omitzero"`
+	KeypadInput              *VoiceKeypadSettings                       `json:"keypadInput,omitzero"`
+	TextsDuringCalls         *VoiceTextsDuringCallsSettings             `json:"textsDuringCalls,omitzero"`
+	SilenceTimeoutMs         *float64                                   `json:"silenceTimeoutMs,omitzero"`
+	MaxDuration              *VoiceMaxDurationSettings                  `json:"maxDuration,omitzero"`
+	CallerIdentity           *VersionSettingsVoiceCallerIdentity        `json:"callerIdentity,omitzero"`
 }
 
 func (v VersionSettingsVoice) MarshalJSON() ([]byte, error) {
@@ -146,6 +150,13 @@ func (v *VersionSettingsVoice) GetTtsElevenlabs() *ElevenLabsVoiceSettings {
 	return nil
 }
 
+func (v *VersionSettingsVoice) GetLocaleOverrides() []VoiceLocaleOverride {
+	if v == nil {
+		return nil
+	}
+	return v.LocaleOverrides
+}
+
 func (v *VersionSettingsVoice) GetPronunciationDictionary() []PronunciationDictionaryEntry {
 	if v == nil {
 		return nil
@@ -165,6 +176,13 @@ func (v *VersionSettingsVoice) GetHasCallRecording() *bool {
 		return nil
 	}
 	return v.HasCallRecording
+}
+
+func (v *VersionSettingsVoice) GetHasProviderCallRecording() *bool {
+	if v == nil {
+		return nil
+	}
+	return v.HasProviderCallRecording
 }
 
 func (v *VersionSettingsVoice) GetAudioCue() optionalnullable.OptionalNullable[float64] {
@@ -202,6 +220,13 @@ func (v *VersionSettingsVoice) GetKeypadInput() *VoiceKeypadSettings {
 	return v.KeypadInput
 }
 
+func (v *VersionSettingsVoice) GetTextsDuringCalls() *VoiceTextsDuringCallsSettings {
+	if v == nil {
+		return nil
+	}
+	return v.TextsDuringCalls
+}
+
 func (v *VersionSettingsVoice) GetSilenceTimeoutMs() *float64 {
 	if v == nil {
 		return nil
@@ -214,4 +239,11 @@ func (v *VersionSettingsVoice) GetMaxDuration() *VoiceMaxDurationSettings {
 		return nil
 	}
 	return v.MaxDuration
+}
+
+func (v *VersionSettingsVoice) GetCallerIdentity() *VersionSettingsVoiceCallerIdentity {
+	if v == nil {
+		return nil
+	}
+	return v.CallerIdentity
 }

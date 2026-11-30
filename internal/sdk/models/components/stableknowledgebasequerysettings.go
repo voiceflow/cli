@@ -35,6 +35,7 @@ const (
 	StableKnowledgeBaseQuerySettingsModelGpt56Luna                 StableKnowledgeBaseQuerySettingsModel = "gpt-5.6-luna"
 	StableKnowledgeBaseQuerySettingsModelGpt6Sol                   StableKnowledgeBaseQuerySettingsModel = "gpt-6-sol"
 	StableKnowledgeBaseQuerySettingsModelGpt6Luna                  StableKnowledgeBaseQuerySettingsModel = "gpt-6-luna"
+	StableKnowledgeBaseQuerySettingsModelGpt61Sol                  StableKnowledgeBaseQuerySettingsModel = "gpt-6.1-sol"
 	StableKnowledgeBaseQuerySettingsModelGptRealtime               StableKnowledgeBaseQuerySettingsModel = "gpt-realtime"
 	StableKnowledgeBaseQuerySettingsModelGptLive1                  StableKnowledgeBaseQuerySettingsModel = "gpt-live-1"
 	StableKnowledgeBaseQuerySettingsModelClaude4Opus               StableKnowledgeBaseQuerySettingsModel = "claude-4-opus"
@@ -48,7 +49,9 @@ const (
 	StableKnowledgeBaseQuerySettingsModelBedrockClaude45Sonnet     StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-4.5-sonnet"
 	StableKnowledgeBaseQuerySettingsModelBedrockClaude46Sonnet     StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-4.6-sonnet"
 	StableKnowledgeBaseQuerySettingsModelBedrockClaude5Sonnet      StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-5-sonnet"
+	StableKnowledgeBaseQuerySettingsModelBedrockClaude55Sonnet     StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-5.5-sonnet"
 	StableKnowledgeBaseQuerySettingsModelBedrockClaude45Haiku      StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-4.5-haiku"
+	StableKnowledgeBaseQuerySettingsModelBedrockClaude55Haiku      StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-5.5-haiku"
 	StableKnowledgeBaseQuerySettingsModelBedrockClaude45Opus       StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-4.5-opus"
 	StableKnowledgeBaseQuerySettingsModelBedrockClaude47Opus       StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-4.7-opus"
 	StableKnowledgeBaseQuerySettingsModelBedrockClaude48Opus       StableKnowledgeBaseQuerySettingsModel = "bedrock-claude-4.8-opus"
@@ -143,6 +146,8 @@ func (e *StableKnowledgeBaseQuerySettingsModel) UnmarshalJSON(data []byte) error
 		fallthrough
 	case "gpt-6-luna":
 		fallthrough
+	case "gpt-6.1-sol":
+		fallthrough
 	case "gpt-realtime":
 		fallthrough
 	case "gpt-live-1":
@@ -169,7 +174,11 @@ func (e *StableKnowledgeBaseQuerySettingsModel) UnmarshalJSON(data []byte) error
 		fallthrough
 	case "bedrock-claude-5-sonnet":
 		fallthrough
+	case "bedrock-claude-5.5-sonnet":
+		fallthrough
 	case "bedrock-claude-4.5-haiku":
+		fallthrough
+	case "bedrock-claude-5.5-haiku":
 		fallthrough
 	case "bedrock-claude-4.5-opus":
 		fallthrough
@@ -295,7 +304,7 @@ type StableKnowledgeBaseQuerySettings struct {
 	Model *StableKnowledgeBaseQuerySettingsModel `json:"model,omitzero"`
 	// The system prompt applied to the model when synthesizing the answer.
 	System *string `json:"system,omitzero"`
-	// The maximum number of tokens the model may generate when synthesizing the answer.
+	// Deprecated. The model's default output limit applies when this is lower or unset, and the model's maximum caps it.
 	MaxTokens *int64 `json:"maxTokens,omitzero"`
 	// The sampling temperature applied to the model when synthesizing the answer.
 	Temperature *float64 `json:"temperature,omitzero"`

@@ -73,10 +73,12 @@ const FIXTURES: Record<string, object> = {
   },
   '/v2/stable/mcp-server': { mcpServers: [] },
   '/v1/stable/test': { tests: [] },
-  '/v1/stable/transcript/search': {
+  '/v2/stable/transcript/search': {
     transcripts: [
-      { id: 't-new', userID: 'u1', projectID: PROJECT_ID, sessionID: 's1', createdAt: minutesAgo(5), updatedAt: minutesAgo(4), endedAt: minutesAgo(4), properties: [], evaluations: [] },
+      { id: 't-new', sessionID: 's1', createdAt: minutesAgo(5), endedAt: minutesAgo(4), durationSeconds: 60, environmentAlias: 'main', version: 'draft', properties: [], evaluations: [], creatorURL: 'https://creator.voiceflow.com/t-new' },
     ],
+    returned: 1,
+    hasMore: false,
   },
 };
 
@@ -168,7 +170,7 @@ describe('vf context', () => {
       expect(r.url.pathname.includes(PROJECT_ID) || r.url.searchParams.get('projectID') === PROJECT_ID, r.url.href).toBe(true);
     }
     expect(requests.find((r) => r.url.pathname === '/v2/stable/tool')?.url.searchParams.get('global')).toBe('true');
-    const search = requests.find((r) => r.url.pathname === '/v1/stable/transcript/search');
+    const search = requests.find((r) => r.url.pathname === '/v2/stable/transcript/search');
     expect(search?.method).toBe('POST');
     expect(JSON.parse(search!.body)).toMatchObject({ take: 5, environmentAlias: 'main' });
   });

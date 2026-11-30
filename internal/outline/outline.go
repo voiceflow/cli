@@ -44,12 +44,12 @@ type Inputs struct {
 	Agent       components.StableAgentReadV2
 	Playbooks   []components.StablePlaybookReadV2
 	Functions   []components.StableFunction
-	Tools       []components.StableToolV2
+	Tools       []components.StableToolListItemV2
 	Variables   []components.StableVariableV2
 	Documents   []components.StableDocument
 	MCPServers  []components.StableMCPServerV2
 	Tests       []components.StableTest
-	Transcripts []components.StableTranscript
+	Transcripts []components.StableTranscriptSummary
 	Warnings    []string
 }
 
@@ -405,7 +405,7 @@ func functions(list []components.StableFunction) []Function {
 	return out
 }
 
-// tool is the part of a tool that every member of the StableToolV2 union
+// tool is the part of a tool that every member of the StableToolListItemV2 union
 // shares, read through JSON so a new member type cannot break the outline.
 type tool struct {
 	ID          string    `json:"id"`
@@ -415,7 +415,7 @@ type tool struct {
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
-func decodeTools(list []components.StableToolV2) []tool {
+func decodeTools(list []components.StableToolListItemV2) []tool {
 	out := make([]tool, 0, len(list))
 	for _, t := range list {
 		data, err := json.Marshal(t)
@@ -565,7 +565,7 @@ func recentChanges(in Inputs, tools []tool, functionNames map[string]string) []C
 	return all
 }
 
-func conversations(list []components.StableTranscript) []Conversation {
+func conversations(list []components.StableTranscriptSummary) []Conversation {
 	out := []Conversation{}
 	for _, t := range list {
 		out = append(out, Conversation{ID: t.ID, CreatedAt: t.CreatedAt, Ended: t.EndedAt != nil})

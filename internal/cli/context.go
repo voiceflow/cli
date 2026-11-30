@@ -222,13 +222,13 @@ func runContextCmd(cmd *cobra.Command, args []string) error {
 		return err
 	})
 	fetch("recent conversations", false, func() error {
-		take := float64(contextConversations)
-		res, err := s.Transcript.Search(ctx, operations.StableTranscriptControllerSearchRequest{
+		take := int64(contextConversations)
+		res, err := s.Transcript.Search(ctx, operations.StableTranscriptControllerSearchV2Request{
 			ProjectID: projectID,
-			Body:      components.StableTranscriptSearchRequest{Take: &take, EnvironmentAlias: &alias},
+			Body:      components.StableTranscriptSearchRequestV2{Take: &take, EnvironmentAlias: &alias},
 		}, sdkOpts...)
-		if err == nil && res.StableTranscriptListResponse != nil {
-			store(func() { in.Transcripts = res.StableTranscriptListResponse.Transcripts })
+		if err == nil && res.StableTranscriptSearchResponseV2 != nil {
+			store(func() { in.Transcripts = res.StableTranscriptSearchResponseV2.Transcripts })
 		}
 		return err
 	})

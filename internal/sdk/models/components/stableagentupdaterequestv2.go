@@ -417,7 +417,7 @@ func (s *StableAgentUpdateRequestV2PlaybookCondition) GetAssertions() []StableCo
 type StableAgentUpdateRequestV2Playbook struct {
 	Condition         optionalnullable.OptionalNullable[StableAgentUpdateRequestV2PlaybookCondition] `json:"condition,omitzero"`
 	Description       *string                                                                        `json:"description"`
-	RequiredVariables []CrewNodeDataRequiredVariable                                                 `json:"requiredVariables,omitzero"`
+	RequiredVariables []StableRoutingRequiredVariableInput                                           `json:"requiredVariables,omitzero"`
 	PlaybookID        string                                                                         `json:"playbookID"`
 }
 
@@ -446,7 +446,7 @@ func (s *StableAgentUpdateRequestV2Playbook) GetDescription() *string {
 	return s.Description
 }
 
-func (s *StableAgentUpdateRequestV2Playbook) GetRequiredVariables() []CrewNodeDataRequiredVariable {
+func (s *StableAgentUpdateRequestV2Playbook) GetRequiredVariables() []StableRoutingRequiredVariableInput {
 	if s == nil {
 		return nil
 	}
@@ -519,7 +519,7 @@ func (s *StableAgentUpdateRequestV2WorkflowCondition) GetAssertions() []StableCo
 type StableAgentUpdateRequestV2Workflow struct {
 	Condition         optionalnullable.OptionalNullable[StableAgentUpdateRequestV2WorkflowCondition] `json:"condition,omitzero"`
 	Description       *string                                                                        `json:"description"`
-	RequiredVariables []CrewNodeDataRequiredVariable                                                 `json:"requiredVariables,omitzero"`
+	RequiredVariables []StableRoutingRequiredVariableInput                                           `json:"requiredVariables,omitzero"`
 	WorkflowID        string                                                                         `json:"workflowID"`
 }
 
@@ -548,7 +548,7 @@ func (s *StableAgentUpdateRequestV2Workflow) GetDescription() *string {
 	return s.Description
 }
 
-func (s *StableAgentUpdateRequestV2Workflow) GetRequiredVariables() []CrewNodeDataRequiredVariable {
+func (s *StableAgentUpdateRequestV2Workflow) GetRequiredVariables() []StableRoutingRequiredVariableInput {
 	if s == nil {
 		return nil
 	}
@@ -1612,11 +1612,43 @@ func (e *StableAgentUpdateRequestV2ReasoningEffort) UnmarshalJSON(data []byte) e
 	}
 }
 
+// StableAgentUpdateRequestV2ServiceTier - The service tier to request from models that support it. `priority` is faster processing: faster responses at a higher credit cost. When unset, the deprecated project-level `priorityProcessing` setting applies.
+type StableAgentUpdateRequestV2ServiceTier string
+
+const (
+	StableAgentUpdateRequestV2ServiceTierDefault  StableAgentUpdateRequestV2ServiceTier = "default"
+	StableAgentUpdateRequestV2ServiceTierFlex     StableAgentUpdateRequestV2ServiceTier = "flex"
+	StableAgentUpdateRequestV2ServiceTierPriority StableAgentUpdateRequestV2ServiceTier = "priority"
+)
+
+func (e StableAgentUpdateRequestV2ServiceTier) ToPointer() *StableAgentUpdateRequestV2ServiceTier {
+	return &e
+}
+func (e *StableAgentUpdateRequestV2ServiceTier) UnmarshalJSON(data []byte) error {
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "default":
+		fallthrough
+	case "flex":
+		fallthrough
+	case "priority":
+		*e = StableAgentUpdateRequestV2ServiceTier(v)
+		return nil
+	default:
+		return fmt.Errorf("invalid value for StableAgentUpdateRequestV2ServiceTier: %v", v)
+	}
+}
+
 type StableAgentUpdateRequestV2Defaults struct {
 	Model           *AIModel                                                                     `json:"model,omitzero"`
 	MaxTokens       *float64                                                                     `json:"maxTokens,omitzero"`
 	Temperature     *float64                                                                     `json:"temperature,omitzero"`
 	ReasoningEffort optionalnullable.OptionalNullable[StableAgentUpdateRequestV2ReasoningEffort] `json:"reasoningEffort,omitzero"`
+	// The service tier to request from models that support it. `priority` is faster processing: faster responses at a higher credit cost. When unset, the deprecated project-level `priorityProcessing` setting applies.
+	ServiceTier optionalnullable.OptionalNullable[StableAgentUpdateRequestV2ServiceTier] `json:"serviceTier,omitzero"`
 }
 
 func (s *StableAgentUpdateRequestV2Defaults) GetModel() *AIModel {
@@ -1647,10 +1679,18 @@ func (s *StableAgentUpdateRequestV2Defaults) GetReasoningEffort() optionalnullab
 	return s.ReasoningEffort
 }
 
+func (s *StableAgentUpdateRequestV2Defaults) GetServiceTier() optionalnullable.OptionalNullable[StableAgentUpdateRequestV2ServiceTier] {
+	if s == nil {
+		return nil
+	}
+	return s.ServiceTier
+}
+
 // #region class-body-stableagentupdaterequestv2defaults
 // #endregion class-body-stableagentupdaterequestv2defaults
 
 type StableAgentUpdateRequestV2Llm struct {
+	// @deprecated Faster processing is set per model: use `serviceTier: 'priority'` in each model's settings. This project-level flag still applies to any model setting that leaves `serviceTier` unset.
 	PriorityProcessing *bool                               `json:"priorityProcessing,omitzero"`
 	Defaults           *StableAgentUpdateRequestV2Defaults `json:"defaults,omitzero"`
 }
@@ -1683,213 +1723,248 @@ func (s *StableAgentUpdateRequestV2Llm) GetDefaults() *StableAgentUpdateRequestV
 // #region class-body-stableagentupdaterequestv2llm
 // #endregion class-body-stableagentupdaterequestv2llm
 
-type Voice struct {
-	Stt                     *STTSettings                               `json:"stt,omitzero"`
-	Tts                     *VoiceSettings                             `json:"tts,omitzero"`
-	PronunciationDictionary []PronunciationDictionaryEntry             `json:"pronunciationDictionary,omitzero"`
-	FailureMessage          optionalnullable.OptionalNullable[string]  `json:"failureMessage,omitzero"`
-	HasCallRecording        *bool                                      `default:"true" json:"hasCallRecording"`
-	AudioCue                optionalnullable.OptionalNullable[float64] `json:"audioCue,omitzero"`
-	BackgroundAudio         optionalnullable.OptionalNullable[string]  `json:"backgroundAudio,omitzero"`
-	BackgroundAudioSettings *BackgroundAudioSettings                   `json:"backgroundAudioSettings,omitzero"`
-	AudioSync               *bool                                      `json:"audioSync,omitzero"`
-	KeypadInput             *VoiceKeypadSettings                       `json:"keypadInput,omitzero"`
-	SilenceTimeoutMs        *float64                                   `json:"silenceTimeoutMs,omitzero"`
-	MaxDuration             *VoiceMaxDurationSettings                  `json:"maxDuration,omitzero"`
+type StableAgentUpdateRequestV2Voice struct {
+	Stt                      *STTSettings                               `json:"stt,omitzero"`
+	Tts                      *VoiceSettings                             `json:"tts,omitzero"`
+	LocaleOverrides          []VoiceLocaleOverride                      `json:"localeOverrides,omitzero"`
+	PronunciationDictionary  []PronunciationDictionaryEntry             `json:"pronunciationDictionary,omitzero"`
+	FailureMessage           optionalnullable.OptionalNullable[string]  `json:"failureMessage,omitzero"`
+	HasCallRecording         *bool                                      `default:"true" json:"hasCallRecording"`
+	HasProviderCallRecording *bool                                      `json:"hasProviderCallRecording,omitzero"`
+	AudioCue                 optionalnullable.OptionalNullable[float64] `json:"audioCue,omitzero"`
+	BackgroundAudio          optionalnullable.OptionalNullable[string]  `json:"backgroundAudio,omitzero"`
+	BackgroundAudioSettings  *BackgroundAudioSettings                   `json:"backgroundAudioSettings,omitzero"`
+	AudioSync                *bool                                      `json:"audioSync,omitzero"`
+	KeypadInput              *VoiceKeypadSettings                       `json:"keypadInput,omitzero"`
+	TextsDuringCalls         *VoiceTextsDuringCallsSettings             `json:"textsDuringCalls,omitzero"`
+	SilenceTimeoutMs         *float64                                   `json:"silenceTimeoutMs,omitzero"`
+	MaxDuration              *VoiceMaxDurationSettings                  `json:"maxDuration,omitzero"`
+	CallerIdentity           *VersionSettingsVoiceCallerIdentity        `json:"callerIdentity,omitzero"`
 }
 
-func (v Voice) MarshalJSON() ([]byte, error) {
-	return utils.MarshalJSON(v, "", false)
+func (s StableAgentUpdateRequestV2Voice) MarshalJSON() ([]byte, error) {
+	return utils.MarshalJSON(s, "", false)
 }
 
-func (v *Voice) UnmarshalJSON(data []byte) error {
-	if err := utils.UnmarshalJSON(data, &v, "", false, nil); err != nil {
+func (s *StableAgentUpdateRequestV2Voice) UnmarshalJSON(data []byte) error {
+	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (v *Voice) GetStt() *STTSettings {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetStt() *STTSettings {
+	if s == nil {
 		return nil
 	}
-	return v.Stt
+	return s.Stt
 }
 
-func (v *Voice) GetSttElevenlabs() *ElevenLabsSTTSettings {
-	if v := v.GetStt(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetSttElevenlabs() *ElevenLabsSTTSettings {
+	if v := s.GetStt(); v != nil {
 		return v.ElevenLabsSTTSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetSttDeepgram() *DeepgramSTTSettings {
-	if v := v.GetStt(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetSttDeepgram() *DeepgramSTTSettings {
+	if v := s.GetStt(); v != nil {
 		return v.DeepgramSTTSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetSttAssemblyai() *AssemblyAISTTSettings {
-	if v := v.GetStt(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetSttAssemblyai() *AssemblyAISTTSettings {
+	if v := s.GetStt(); v != nil {
 		return v.AssemblyAISTTSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetSttCartesia() *CartesiaSTTSettings {
-	if v := v.GetStt(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetSttCartesia() *CartesiaSTTSettings {
+	if v := s.GetStt(); v != nil {
 		return v.CartesiaSTTSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetSttGladia() *GladiaSTTSettings {
-	if v := v.GetStt(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetSttGladia() *GladiaSTTSettings {
+	if v := s.GetStt(); v != nil {
 		return v.GladiaSTTSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetSttGoogle() *GoogleSTTSettings {
-	if v := v.GetStt(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetSttGoogle() *GoogleSTTSettings {
+	if v := s.GetStt(); v != nil {
 		return v.GoogleSTTSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetSttSoniox() *SonioxSTTSettings {
-	if v := v.GetStt(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetSttSoniox() *SonioxSTTSettings {
+	if v := s.GetStt(); v != nil {
 		return v.SonioxSTTSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetTts() *VoiceSettings {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTts() *VoiceSettings {
+	if s == nil {
 		return nil
 	}
-	return v.Tts
+	return s.Tts
 }
 
-func (v *Voice) GetTtsAmazon() *AmazonVoiceSettings {
-	if v := v.GetTts(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTtsAmazon() *AmazonVoiceSettings {
+	if v := s.GetTts(); v != nil {
 		return v.AmazonVoiceSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetTtsGoogle() *GoogleVoiceSettings {
-	if v := v.GetTts(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTtsGoogle() *GoogleVoiceSettings {
+	if v := s.GetTts(); v != nil {
 		return v.GoogleVoiceSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetTtsCartesia() *CartesiaVoiceSettings {
-	if v := v.GetTts(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTtsCartesia() *CartesiaVoiceSettings {
+	if v := s.GetTts(); v != nil {
 		return v.CartesiaVoiceSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetTtsRimelabs() *RimelabsVoiceSettings {
-	if v := v.GetTts(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTtsRimelabs() *RimelabsVoiceSettings {
+	if v := s.GetTts(); v != nil {
 		return v.RimelabsVoiceSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetTtsSoniox() *SonioxVoiceSettings {
-	if v := v.GetTts(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTtsSoniox() *SonioxVoiceSettings {
+	if v := s.GetTts(); v != nil {
 		return v.SonioxVoiceSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetTtsMicrosoft() *MicrosoftVoiceSettings {
-	if v := v.GetTts(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTtsMicrosoft() *MicrosoftVoiceSettings {
+	if v := s.GetTts(); v != nil {
 		return v.MicrosoftVoiceSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetTtsElevenlabs() *ElevenLabsVoiceSettings {
-	if v := v.GetTts(); v != nil {
+func (s *StableAgentUpdateRequestV2Voice) GetTtsElevenlabs() *ElevenLabsVoiceSettings {
+	if v := s.GetTts(); v != nil {
 		return v.ElevenLabsVoiceSettings
 	}
 	return nil
 }
 
-func (v *Voice) GetPronunciationDictionary() []PronunciationDictionaryEntry {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetLocaleOverrides() []VoiceLocaleOverride {
+	if s == nil {
 		return nil
 	}
-	return v.PronunciationDictionary
+	return s.LocaleOverrides
 }
 
-func (v *Voice) GetFailureMessage() optionalnullable.OptionalNullable[string] {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetPronunciationDictionary() []PronunciationDictionaryEntry {
+	if s == nil {
 		return nil
 	}
-	return v.FailureMessage
+	return s.PronunciationDictionary
 }
 
-func (v *Voice) GetHasCallRecording() *bool {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetFailureMessage() optionalnullable.OptionalNullable[string] {
+	if s == nil {
 		return nil
 	}
-	return v.HasCallRecording
+	return s.FailureMessage
 }
 
-func (v *Voice) GetAudioCue() optionalnullable.OptionalNullable[float64] {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetHasCallRecording() *bool {
+	if s == nil {
 		return nil
 	}
-	return v.AudioCue
+	return s.HasCallRecording
 }
 
-func (v *Voice) GetBackgroundAudio() optionalnullable.OptionalNullable[string] {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetHasProviderCallRecording() *bool {
+	if s == nil {
 		return nil
 	}
-	return v.BackgroundAudio
+	return s.HasProviderCallRecording
 }
 
-func (v *Voice) GetBackgroundAudioSettings() *BackgroundAudioSettings {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetAudioCue() optionalnullable.OptionalNullable[float64] {
+	if s == nil {
 		return nil
 	}
-	return v.BackgroundAudioSettings
+	return s.AudioCue
 }
 
-func (v *Voice) GetAudioSync() *bool {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetBackgroundAudio() optionalnullable.OptionalNullable[string] {
+	if s == nil {
 		return nil
 	}
-	return v.AudioSync
+	return s.BackgroundAudio
 }
 
-func (v *Voice) GetKeypadInput() *VoiceKeypadSettings {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetBackgroundAudioSettings() *BackgroundAudioSettings {
+	if s == nil {
 		return nil
 	}
-	return v.KeypadInput
+	return s.BackgroundAudioSettings
 }
 
-func (v *Voice) GetSilenceTimeoutMs() *float64 {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetAudioSync() *bool {
+	if s == nil {
 		return nil
 	}
-	return v.SilenceTimeoutMs
+	return s.AudioSync
 }
 
-func (v *Voice) GetMaxDuration() *VoiceMaxDurationSettings {
-	if v == nil {
+func (s *StableAgentUpdateRequestV2Voice) GetKeypadInput() *VoiceKeypadSettings {
+	if s == nil {
 		return nil
 	}
-	return v.MaxDuration
+	return s.KeypadInput
 }
+
+func (s *StableAgentUpdateRequestV2Voice) GetTextsDuringCalls() *VoiceTextsDuringCallsSettings {
+	if s == nil {
+		return nil
+	}
+	return s.TextsDuringCalls
+}
+
+func (s *StableAgentUpdateRequestV2Voice) GetSilenceTimeoutMs() *float64 {
+	if s == nil {
+		return nil
+	}
+	return s.SilenceTimeoutMs
+}
+
+func (s *StableAgentUpdateRequestV2Voice) GetMaxDuration() *VoiceMaxDurationSettings {
+	if s == nil {
+		return nil
+	}
+	return s.MaxDuration
+}
+
+func (s *StableAgentUpdateRequestV2Voice) GetCallerIdentity() *VersionSettingsVoiceCallerIdentity {
+	if s == nil {
+		return nil
+	}
+	return s.CallerIdentity
+}
+
+// #region class-body-stableagentupdaterequestv2voice
+// #endregion class-body-stableagentupdaterequestv2voice
 
 type StableAgentUpdateRequestV2 struct {
 	Prompt   *string                                                               `json:"prompt,omitzero"`
@@ -1909,9 +1984,9 @@ type StableAgentUpdateRequestV2 struct {
 	CallForwardTool   optionalnullable.OptionalNullable[StableAgentUpdateRequestV2CallForwardTool]   `json:"callForwardTool,omitzero"`
 	KnowledgeBaseTool optionalnullable.OptionalNullable[StableAgentUpdateRequestV2KnowledgeBaseTool] `json:"knowledgeBaseTool,omitzero"`
 	// Whether to append the default prompting guidelines to the global prompt.
-	IncludeGuidelines *bool                          `json:"includeGuidelines,omitzero"`
-	Llm               *StableAgentUpdateRequestV2Llm `json:"llm,omitzero"`
-	Voice             *Voice                         `json:"voice,omitzero"`
+	IncludeGuidelines *bool                            `json:"includeGuidelines,omitzero"`
+	Llm               *StableAgentUpdateRequestV2Llm   `json:"llm,omitzero"`
+	Voice             *StableAgentUpdateRequestV2Voice `json:"voice,omitzero"`
 }
 
 func (s StableAgentUpdateRequestV2) MarshalJSON() ([]byte, error) {
@@ -2030,7 +2105,7 @@ func (s *StableAgentUpdateRequestV2) GetLlm() *StableAgentUpdateRequestV2Llm {
 	return s.Llm
 }
 
-func (s *StableAgentUpdateRequestV2) GetVoice() *Voice {
+func (s *StableAgentUpdateRequestV2) GetVoice() *StableAgentUpdateRequestV2Voice {
 	if s == nil {
 		return nil
 	}

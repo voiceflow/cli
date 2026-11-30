@@ -5,6 +5,7 @@ package document
 
 import (
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/cli/document/documentfolder"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -21,7 +22,15 @@ func InitDocumentRoot(parent *cobra.Command) error {
 		},
 	}
 
+	if err := documentfolder.InitDocumentFolderRoot(DocumentCmd); err != nil {
+		return err
+	}
+
 	if err := initListCmd(DocumentCmd); err != nil {
+		return err
+	}
+
+	if err := initListChangesCmd(DocumentCmd); err != nil {
 		return err
 	}
 
@@ -45,15 +54,23 @@ func InitDocumentRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initCreateManagedSitemapCmd(DocumentCmd); err != nil {
+		return err
+	}
+
+	if err := initUpdateManagedSitemapCmd(DocumentCmd); err != nil {
+		return err
+	}
+
 	if err := initGetCmd(DocumentCmd); err != nil {
 		return err
 	}
 
-	if err := initUpdateCmd(DocumentCmd); err != nil {
+	if err := initDeleteCmd(DocumentCmd); err != nil {
 		return err
 	}
 
-	if err := initDeleteCmd(DocumentCmd); err != nil {
+	if err := initUpdateCmd(DocumentCmd); err != nil {
 		return err
 	}
 

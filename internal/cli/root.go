@@ -13,16 +13,21 @@ import (
 	"github.com/voiceflow/cli/internal/cli/agent"
 	"github.com/voiceflow/cli/internal/cli/analytics"
 	"github.com/voiceflow/cli/internal/cli/apitool"
+	"github.com/voiceflow/cli/internal/cli/billing"
 	"github.com/voiceflow/cli/internal/cli/conversation"
+	"github.com/voiceflow/cli/internal/cli/credits"
 	"github.com/voiceflow/cli/internal/cli/document"
 	"github.com/voiceflow/cli/internal/cli/environment"
 	"github.com/voiceflow/cli/internal/cli/evaluation"
+	"github.com/voiceflow/cli/internal/cli/event"
 	"github.com/voiceflow/cli/internal/cli/function"
 	"github.com/voiceflow/cli/internal/cli/integration"
 	"github.com/voiceflow/cli/internal/cli/knowledgebase"
 	"github.com/voiceflow/cli/internal/cli/mcpserver"
 	"github.com/voiceflow/cli/internal/cli/mcptool"
 	"github.com/voiceflow/cli/internal/cli/message"
+	"github.com/voiceflow/cli/internal/cli/persona"
+	"github.com/voiceflow/cli/internal/cli/phonenumber"
 	"github.com/voiceflow/cli/internal/cli/playbook"
 	"github.com/voiceflow/cli/internal/cli/project"
 	"github.com/voiceflow/cli/internal/cli/prompt"
@@ -31,6 +36,8 @@ import (
 	"github.com/voiceflow/cli/internal/cli/tool"
 	"github.com/voiceflow/cli/internal/cli/transcript"
 	"github.com/voiceflow/cli/internal/cli/variable"
+	"github.com/voiceflow/cli/internal/cli/widget"
+	"github.com/voiceflow/cli/internal/cli/workflow"
 	"github.com/voiceflow/cli/internal/cli/workspace"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/explorer"
@@ -73,6 +80,9 @@ func NewRootCommand() (*cobra.Command, error) {
 	}
 	if err := agent.InitAgentRoot(rootCmd); err != nil {
 		return nil, fmt.Errorf("init agent: %w", err)
+	}
+	if err := workflow.InitWorkflowRoot(rootCmd); err != nil {
+		return nil, fmt.Errorf("init workflow: %w", err)
 	}
 	if err := playbook.InitPlaybookRoot(rootCmd); err != nil {
 		return nil, fmt.Errorf("init playbook: %w", err)
@@ -131,11 +141,29 @@ func NewRootCommand() (*cobra.Command, error) {
 	if err := conversation.InitConversationRoot(rootCmd); err != nil {
 		return nil, fmt.Errorf("init conversation: %w", err)
 	}
+	if err := credits.InitCreditsRoot(rootCmd); err != nil {
+		return nil, fmt.Errorf("init credits: %w", err)
+	}
 	if err := analytics.InitAnalyticsRoot(rootCmd); err != nil {
 		return nil, fmt.Errorf("init analytics: %w", err)
 	}
 	if err := test.InitTestRoot(rootCmd); err != nil {
 		return nil, fmt.Errorf("init test: %w", err)
+	}
+	if err := persona.InitPersonaRoot(rootCmd); err != nil {
+		return nil, fmt.Errorf("init persona: %w", err)
+	}
+	if err := widget.InitWidgetRoot(rootCmd); err != nil {
+		return nil, fmt.Errorf("init widget: %w", err)
+	}
+	if err := phonenumber.InitPhoneNumberRoot(rootCmd); err != nil {
+		return nil, fmt.Errorf("init phone-number: %w", err)
+	}
+	if err := event.InitEventRoot(rootCmd); err != nil {
+		return nil, fmt.Errorf("init event: %w", err)
+	}
+	if err := billing.InitBillingRoot(rootCmd); err != nil {
+		return nil, fmt.Errorf("init billing: %w", err)
 	}
 	if err := initConfigureCmd(rootCmd); err != nil {
 		return nil, fmt.Errorf("init configure: %w", err)

@@ -32,16 +32,16 @@ func decode[T any](t *testing.T, raw string) T {
 	return v
 }
 
-func functionTool(t *testing.T, id, functionID string, updated time.Time) components.StableToolV2 {
-	return decode[components.StableToolV2](t, fmt.Sprintf(`{
+func functionTool(t *testing.T, id, functionID string, updated time.Time) components.StableToolListItemV2 {
+	return decode[components.StableToolListItemV2](t, fmt.Sprintf(`{
 		"type": "function", "id": %q, "functionID": %q, "description": "",
 		"createdAt": %q, "updatedAt": %q, "asyncExecution": false,
 		"inputVariables": {}, "captureResponse": {}, "captureInputVariables": {}, "messages": null
 	}`, id, functionID, at(10000).Format(time.RFC3339), updated.Format(time.RFC3339)))
 }
 
-func apiTool(t *testing.T, id string, updated time.Time) components.StableToolV2 {
-	return decode[components.StableToolV2](t, fmt.Sprintf(`{
+func apiTool(t *testing.T, id string, updated time.Time) components.StableToolListItemV2 {
+	return decode[components.StableToolListItemV2](t, fmt.Sprintf(`{
 		"type": "api", "id": %q, "apiToolID": "a1", "description": "Look up an order",
 		"createdAt": %q, "updatedAt": %q, "asyncExecution": false,
 		"inputVariables": {}, "captureResponse": {}, "captureInputVariables": {}, "messages": null
@@ -84,7 +84,7 @@ func sampleInputs(t *testing.T) Inputs {
 		Functions: []components.StableFunction{
 			{ID: "fn-order", Name: "lookupOrder", Description: ptr("Finds an order by number."), Code: strings.Repeat("x", 5000), UpdatedAt: at(30)},
 		},
-		Tools: []components.StableToolV2{functionTool(t, "tool-1", "fn-order", at(1)), apiTool(t, "tool-2", at(900))},
+		Tools: []components.StableToolListItemV2{functionTool(t, "tool-1", "fn-order", at(1)), apiTool(t, "tool-2", at(900))},
 		Variables: []components.StableVariableV2{
 			{ID: "v1", Name: "order_id", UpdatedAt: at(45)},
 			{ID: "v2", Name: "customer_name", UpdatedAt: at(2000)},
@@ -93,7 +93,7 @@ func sampleInputs(t *testing.T) Inputs {
 		Documents:   []components.StableDocument{document(t, "d1", "url", "FAQ"), document(t, "d2", "url", "Shipping"), document(t, "d3", "pdf", "Returns policy")},
 		MCPServers:  []components.StableMCPServerV2{{ID: "mcp-1", Name: "Shopify", UpdatedAt: at(4000)}},
 		Tests:       []components.StableTest{{ID: "test-1", Name: "Refund over $50", UpdatedAt: at(20)}},
-		Transcripts: []components.StableTranscript{{ID: "t-old", CreatedAt: at(500)}, {ID: "t-new", CreatedAt: at(5), EndedAt: ptr(at(4))}},
+		Transcripts: []components.StableTranscriptSummary{{ID: "t-old", CreatedAt: at(500)}, {ID: "t-new", CreatedAt: at(5), EndedAt: ptr(at(4))}},
 	}
 }
 
@@ -304,7 +304,7 @@ func TestWorstCaseStaysWithinTheBudget(t *testing.T) {
 		in.Documents = append(in.Documents, document(t, id, "url", longName))
 		in.MCPServers = append(in.MCPServers, components.StableMCPServerV2{ID: id, Name: longName, UpdatedAt: at(i)})
 		in.Tests = append(in.Tests, components.StableTest{ID: id, Name: longName, UpdatedAt: at(i)})
-		in.Transcripts = append(in.Transcripts, components.StableTranscript{ID: id, CreatedAt: at(i)})
+		in.Transcripts = append(in.Transcripts, components.StableTranscriptSummary{ID: id, CreatedAt: at(i)})
 		in.Tools = append(in.Tools, apiTool(t, id, at(i)))
 	}
 

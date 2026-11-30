@@ -23,6 +23,7 @@ Realtime: Realtime gateway API service
   * [CLI Example Usage](#cli-example-usage)
   * [Authentication](#authentication)
   * [Browser sign-in (OAuth2)](#browser-sign-in-oauth2)
+  * [Creating an account (signup)](#creating-an-account-signup)
   * [Link a project to a directory](#link-a-project-to-a-directory)
   * [Get project context in one call](#get-project-context-in-one-call)
   * [Available Commands](#available-commands)
@@ -232,6 +233,7 @@ without another sign-in.
 | Command | What it does |
 |---------|--------------|
 | `vf auth login` | Sign in through the browser |
+| `vf auth signup` | Create an account in the browser, then sign in (see [below](#creating-an-account-signup)) |
 | `vf auth login --no-browser` | Print the sign-in URL instead of opening a browser (headless machines) |
 | `vf auth login --token <value>` | Store a bearer token non-interactively, no browser |
 | `vf auth login --manual` | Prompt for a bearer token instead of signing in |
@@ -284,6 +286,45 @@ outranks a session an agent-mode login just stored.
 set, the CLI registers itself as a public client through the authorization
 server's dynamic client registration endpoint and caches the resulting
 `client_id` for later logins.
+
+<!-- The section below is hand-written; it sits outside the generated markers so `speakeasy run` does not overwrite it. -->
+## Creating an account (signup)
+
+No Voiceflow account yet? Create one from the terminal:
+
+```bash
+vf auth signup
+vf auth signup --email you@example.com   # prefill the signup form
+vf auth login --signup                   # the same thing
+```
+
+This is the [browser sign-in](#browser-sign-in-oauth2) flow, except that the
+CLI asks the authorization server for its signup screen (`prompt=create`, with
+`--email` sent as `login_hint`). You create the account in your browser —
+including the terms and the emailed verification code — and the CLI stores the
+session exactly as `vf auth login` does. The CLI never asks for or handles a
+password.
+
+Signup waits up to 15 minutes for the browser by default, since it includes
+email verification; `--login-timeout` changes that. `--no-browser` and
+`--scope` work as they do for `vf auth login`, and the SSH advice above applies
+too. When signup completes, the CLI shows who is signed in, lists your
+workspaces (the first one is created in the background, so it retries briefly),
+and prints some next steps.
+
+If the authorization server does not advertise `create` in
+`prompt_values_supported`, the CLI prints a warning and continues as an
+ordinary sign-in.
+
+In agent mode the first JSON event has `status: "awaiting_signup"`, and its
+hints tell the agent that the user creates the account in their own browser.
+The final `signed_in` event adds `account`, `workspaces`, and `next_steps`.
+
+The URL the CLI opens, for signup and for browser sign-in alike, carries
+attribution parameters: `utm_source=voiceflow_cli`, `utm_medium=product`,
+`utm_campaign=cli_signup`, `utm_content=signup` or `login`, and `cli_agent`,
+which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
+`none`.
 
 ## Link a project to a directory
 
@@ -348,6 +389,9 @@ leaves out.
 
 * [`get`](docs/vf_agent_get.md) - Get agent
 * [`update`](docs/vf_agent_update.md) - Update agent
+* [`add-workflow`](docs/vf_agent_add-workflow.md) - Add agent workflow
+* [`update-workflow`](docs/vf_agent_update-workflow.md) - Update agent workflow
+* [`remove-workflow`](docs/vf_agent_remove-workflow.md) - Remove agent workflow
 * [`read-instructions`](docs/vf_agent_read-instructions.md) - Read agent instructions
 * [`patch-instructions`](docs/vf_agent_patch-instructions.md) - Patch agent instructions
 * [`search-instructions`](docs/vf_agent_search-instructions.md) - Search agent instructions
@@ -357,6 +401,40 @@ leaves out.
 * [`add-tool-message`](docs/vf_agent_add-tool-message.md) - Add agent tool message
 * [`update-tool-message`](docs/vf_agent_update-tool-message.md) - Update agent tool message
 * [`delete-tool-message`](docs/vf_agent_delete-tool-message.md) - Delete agent tool message
+* [`patch-pronunciation`](docs/vf_agent_patch-pronunciation.md) - Patch pronunciation dictionary
+* [`search-voices`](docs/vf_agent_search-voices.md) - Search voices
+* [`patch-voices`](docs/vf_agent_patch-voices.md) - Patch voices
+* [`get-initialization-workflow`](docs/vf_agent_get-initialization-workflow.md) - Get initialization workflow
+* [`set-initialization-workflow`](docs/vf_agent_set-initialization-workflow.md) - Set initialization workflow
+
+### [workflow](docs/vf_workflow.md)
+
+* [`list`](docs/vf_workflow_list.md) - List workflows
+* [`create`](docs/vf_workflow_create.md) - Create workflow
+* [`get`](docs/vf_workflow_get.md) - Get workflow
+* [`update`](docs/vf_workflow_update.md) - Update workflow
+* [`delete`](docs/vf_workflow_delete.md) - Delete workflow
+* [`get-step`](docs/vf_workflow_get-step.md) - Get workflow step
+* [`update-step`](docs/vf_workflow_update-step.md) - Update workflow step
+* [`delete-step`](docs/vf_workflow_delete-step.md) - Delete workflow step
+* [`get-raw`](docs/vf_workflow_get-raw.md) - Get raw workflow
+* [`duplicate`](docs/vf_workflow_duplicate.md) - Duplicate workflow
+* [`link`](docs/vf_workflow_link.md) - Link a port
+* [`unlink`](docs/vf_workflow_unlink.md) - Unlink a port
+* [`link-many`](docs/vf_workflow_link-many.md) - Link many ports
+* [`create-block`](docs/vf_workflow_create-block.md) - Create block
+* [`add-blocks`](docs/vf_workflow_add-blocks.md) - Add workflow blocks
+* [`update-block`](docs/vf_workflow_update-block.md) - Update block
+* [`delete-block`](docs/vf_workflow_delete-block.md) - Delete workflow block
+* [`arrange-blocks`](docs/vf_workflow_arrange-blocks.md) - Arrange workflow blocks
+* [`split-block`](docs/vf_workflow_split-block.md) - Split workflow block
+* [`insert-step`](docs/vf_workflow_insert-step.md) - Insert workflow step
+* [`add-branch`](docs/vf_workflow_add-branch.md) - Add workflow branch
+* [`update-branch`](docs/vf_workflow_update-branch.md) - Update workflow branch
+* [`delete-branch`](docs/vf_workflow_delete-branch.md) - Delete workflow branch
+* [`add-actions`](docs/vf_workflow_add-actions.md) - Add port actions
+* [`reorder-actions`](docs/vf_workflow_reorder-actions.md) - Reorder port actions
+* [`replace-action`](docs/vf_workflow_replace-action.md) - Replace port action
 
 ### [playbook](docs/vf_playbook.md)
 
@@ -368,9 +446,17 @@ leaves out.
 * [`read-instructions`](docs/vf_playbook_read-instructions.md) - Read playbook instructions
 * [`patch-instructions`](docs/vf_playbook_patch-instructions.md) - Patch playbook instructions
 * [`search-instructions`](docs/vf_playbook_search-instructions.md) - Search playbook instructions
+* [`duplicate`](docs/vf_playbook_duplicate.md) - Duplicate playbook
 * [`add-tool-message`](docs/vf_playbook_add-tool-message.md) - Add playbook tool message
 * [`update-tool-message`](docs/vf_playbook_update-tool-message.md) - Update playbook tool message
 * [`delete-tool-message`](docs/vf_playbook_delete-tool-message.md) - Delete playbook tool message
+
+#### [playbook-path](docs/vf_playbook_playbook-path.md)
+
+* [`list`](docs/vf_playbook_playbook-path_list.md) - List exit paths
+* [`create`](docs/vf_playbook_playbook-path_create.md) - Create exit path
+* [`update`](docs/vf_playbook_playbook-path_update.md) - Update exit path
+* [`delete`](docs/vf_playbook_playbook-path_delete.md) - Delete exit path
 
 ### [tool](docs/vf_tool.md)
 
@@ -379,6 +465,7 @@ leaves out.
 * [`get`](docs/vf_tool_get.md) - Get tool
 * [`update`](docs/vf_tool_update.md) - Update tool
 * [`delete`](docs/vf_tool_delete.md) - Delete tool
+* [`move`](docs/vf_tool_move.md) - Move tool
 
 ### [workspace](docs/vf_workspace.md)
 
@@ -404,6 +491,9 @@ leaves out.
 * [`get`](docs/vf_environment_get.md) - Get environment
 * [`update`](docs/vf_environment_update.md) - Update environment
 * [`delete`](docs/vf_environment_delete.md) - Delete environment
+* [`diff`](docs/vf_environment_diff.md) - Diff environment
+* [`audit-wiring`](docs/vf_environment_audit-wiring.md) - Audit environment wiring
+* [`search-text`](docs/vf_environment_search-text.md) - Search project text
 * [`compile`](docs/vf_environment_compile.md) - Compile environment
 * [`clone`](docs/vf_environment_clone.md) - Clone environment
 * [`publish`](docs/vf_environment_publish.md) - Publish environment
@@ -457,8 +547,10 @@ leaves out.
 ### [transcript](docs/vf_transcript.md)
 
 * [`search`](docs/vf_transcript_search.md) - Search transcripts
+* [`grep`](docs/vf_transcript_grep.md) - Grep transcripts
 * [`get`](docs/vf_transcript_get.md) - Get transcript
 * [`files`](docs/vf_transcript_files.md) - List transcript files
+* [`query-logs`](docs/vf_transcript_query-logs.md) - Query transcript logs
 
 #### [property](docs/vf_transcript_property.md)
 
@@ -476,8 +568,10 @@ leaves out.
 * [`get`](docs/vf_function_get.md) - Get function
 * [`update`](docs/vf_function_update.md) - Update function
 * [`delete`](docs/vf_function_delete.md) - Delete function
+* [`patch-code`](docs/vf_function_patch-code.md) - Patch function code
 * [`get-schema`](docs/vf_function_get-schema.md) - Get function schema
 * [`execute`](docs/vf_function_execute.md) - Execute function
+* [`check`](docs/vf_function_check.md) - Check function
 
 #### [function-variable](docs/vf_function_function-variable.md)
 
@@ -487,13 +581,13 @@ leaves out.
 * [`update`](docs/vf_function_function-variable_update.md) - Update variable
 * [`delete`](docs/vf_function_function-variable_delete.md) - Delete variable
 
-#### [path](docs/vf_function_path.md)
+#### [function-path](docs/vf_function_function-path.md)
 
-* [`list`](docs/vf_function_path_list.md) - List paths
-* [`create`](docs/vf_function_path_create.md) - Create path
-* [`get`](docs/vf_function_path_get.md) - Get path
-* [`update`](docs/vf_function_path_update.md) - Update path
-* [`delete`](docs/vf_function_path_delete.md) - Delete path
+* [`list`](docs/vf_function_function-path_list.md) - List paths
+* [`create`](docs/vf_function_function-path_create.md) - Create path
+* [`get`](docs/vf_function_function-path_get.md) - Get path
+* [`update`](docs/vf_function_function-path_update.md) - Update path
+* [`delete`](docs/vf_function_function-path_delete.md) - Delete path
 
 ### [evaluation](docs/vf_evaluation.md)
 
@@ -503,18 +597,29 @@ leaves out.
 * [`update`](docs/vf_evaluation_update.md) - Update evaluation
 * [`delete`](docs/vf_evaluation_delete.md) - Delete evaluation
 * [`run`](docs/vf_evaluation_run.md) - Run evaluation
+* [`queue-runs`](docs/vf_evaluation_queue-runs.md) - Queue evaluation runs
 
 ### [document](docs/vf_document.md)
 
 * [`list`](docs/vf_document_list.md) - List documents
+* [`list-changes`](docs/vf_document_list-changes.md) - List document changes
 * [`create-url`](docs/vf_document_create-url.md) - Create URL document
 * [`create-text`](docs/vf_document_create-text.md) - Create text document
 * [`create-table`](docs/vf_document_create-table.md) - Create table document
 * [`preview-sitemap`](docs/vf_document_preview-sitemap.md) - Preview sitemap URLs
 * [`create-sitemap`](docs/vf_document_create-sitemap.md) - Create documents from sitemap
+* [`create-managed-sitemap`](docs/vf_document_create-managed-sitemap.md) - Create managed sitemap
+* [`update-managed-sitemap`](docs/vf_document_update-managed-sitemap.md) - Update managed sitemap
 * [`get`](docs/vf_document_get.md) - Get document
-* [`update`](docs/vf_document_update.md) - Update document
 * [`delete`](docs/vf_document_delete.md) - Delete document
+* [`update`](docs/vf_document_update.md) - Update document
+
+#### [document-folder](docs/vf_document_document-folder.md)
+
+* [`list`](docs/vf_document_document-folder_list.md) - List document folders
+* [`create`](docs/vf_document_document-folder_create.md) - Create document folder
+* [`update`](docs/vf_document_document-folder_update.md) - Update document folder
+* [`delete`](docs/vf_document_document-folder_delete.md) - Delete document folder
 
 ### [integration](docs/vf_integration.md)
 
@@ -522,6 +627,7 @@ leaves out.
 * [`connect`](docs/vf_integration_connect.md) - Connect integration
 * [`disconnect`](docs/vf_integration_disconnect.md) - Disconnect integration
 * [`get-schema`](docs/vf_integration_get-schema.md) - Get integration tool schemas
+* [`add-tool`](docs/vf_integration_add-tool.md) - Add integration tool
 * [`execute`](docs/vf_integration_execute.md) - Execute integration tool
 
 ### [mcp-server](docs/vf_mcp-server.md)
@@ -555,6 +661,7 @@ leaves out.
 ### [conversation](docs/vf_conversation.md)
 
 * [`send`](docs/vf_conversation_send.md) - Send
+* [`run-script`](docs/vf_conversation_run-script.md) - Run script
 
 #### [state](docs/vf_conversation_state.md)
 
@@ -562,6 +669,10 @@ leaves out.
 * [`update`](docs/vf_conversation_state_update.md) - Update state
 * [`delete`](docs/vf_conversation_state_delete.md) - Delete state
 * [`update-variables`](docs/vf_conversation_state_update-variables.md) - Update variables
+
+### [credits](docs/vf_credits.md)
+
+* [`get`](docs/vf_credits_get.md) - Get credits
 
 ### [analytics](docs/vf_analytics.md)
 
@@ -577,11 +688,11 @@ leaves out.
 * [`organization-token-usage`](docs/vf_analytics_query_organization-token-usage.md) - Query organization token usage
 * [`workspace-token-usage`](docs/vf_analytics_query_workspace-token-usage.md) - Query workspace token usage
 * [`project-token-usage`](docs/vf_analytics_query_project-token-usage.md) - Query project token usage
-* [`hourly-organization-token-usage`](docs/vf_analytics_query_hourly-organization-token-usage.md) - Query hourly organization token usage
-* [`hourly-project-token-usage`](docs/vf_analytics_query_hourly-project-token-usage.md) - Query hourly project token usage
-* [`daily-token-usage`](docs/vf_analytics_query_daily-token-usage.md) - Query daily token usage
-* [`entity-token-usage`](docs/vf_analytics_query_entity-token-usage.md) - Query entity token usage
-* [`category-token-usage`](docs/vf_analytics_query_category-token-usage.md) - Query category token usage
+* [`hourly-organization-token-usage`](docs/vf_analytics_query_hourly-organization-token-usage.md) - Query hourly organization cost
+* [`hourly-project-token-usage`](docs/vf_analytics_query_hourly-project-token-usage.md) - Query hourly project cost
+* [`daily-token-usage`](docs/vf_analytics_query_daily-token-usage.md) - Query daily cost
+* [`entity-token-usage`](docs/vf_analytics_query_entity-token-usage.md) - Query entity cost
+* [`category-token-usage`](docs/vf_analytics_query_category-token-usage.md) - Query category cost
 * [`playbook-usage`](docs/vf_analytics_query_playbook-usage.md) - Query playbook usage
 * [`workflow-usage`](docs/vf_analytics_query_workflow-usage.md) - Query workflow usage
 * [`prompt-usage`](docs/vf_analytics_query_prompt-usage.md) - Query prompt usage
@@ -618,11 +729,66 @@ leaves out.
 * [`update`](docs/vf_test_check_update.md) - Update check
 * [`delete`](docs/vf_test_check_delete.md) - Delete check
 
+#### [test-folder](docs/vf_test_test-folder.md)
+
+* [`list`](docs/vf_test_test-folder_list.md) - List test folders
+
 #### [run](docs/vf_test_run.md)
 
 * [`search`](docs/vf_test_run_search.md) - Search runs
 * [`create`](docs/vf_test_run_create.md) - Create run
+* [`create-suite`](docs/vf_test_run_create-suite.md) - Run test suite
+* [`cancel`](docs/vf_test_run_cancel.md) - Cancel runs
+* [`wait`](docs/vf_test_run_wait.md) - Wait for runs
+* [`wait-suite`](docs/vf_test_run_wait-suite.md) - Wait for test suite
 * [`get`](docs/vf_test_run_get.md) - Get run
+* [`query-logs`](docs/vf_test_run_query-logs.md) - Query run logs
+
+### [persona](docs/vf_persona.md)
+
+* [`list`](docs/vf_persona_list.md) - List personas
+* [`create`](docs/vf_persona_create.md) - Create persona
+* [`get`](docs/vf_persona_get.md) - Get persona
+* [`update`](docs/vf_persona_update.md) - Update persona
+* [`delete`](docs/vf_persona_delete.md) - Delete persona
+
+### [widget](docs/vf_widget.md)
+
+* [`get`](docs/vf_widget_get.md) - Get widget
+* [`update`](docs/vf_widget_update.md) - Update widget
+* [`get-snippet`](docs/vf_widget_get-snippet.md) - Get widget snippet
+
+### [phone-number](docs/vf_phone-number.md)
+
+* [`list`](docs/vf_phone-number_list.md) - List phone numbers
+* [`create`](docs/vf_phone-number_create.md) - Create phone number
+* [`get`](docs/vf_phone-number_get.md) - Get phone number
+* [`update`](docs/vf_phone-number_update.md) - Update phone number
+* [`delete`](docs/vf_phone-number_delete.md) - Delete phone number
+* [`assign`](docs/vf_phone-number_assign.md) - Assign phone number
+* [`unassign`](docs/vf_phone-number_unassign.md) - Unassign phone number
+
+### [event](docs/vf_event.md)
+
+* [`list`](docs/vf_event_list.md) - List events
+* [`create`](docs/vf_event_create.md) - Create event
+* [`get`](docs/vf_event_get.md) - Get event
+* [`update`](docs/vf_event_update.md) - Update event
+* [`delete`](docs/vf_event_delete.md) - Delete event
+
+### [billing](docs/vf_billing.md)
+
+### [subscription](docs/vf_billing_subscription.md)
+
+* [`get`](docs/vf_billing_subscription_get.md) - Get subscription
+
+### [billing-credits](docs/vf_billing_billing-credits.md)
+
+* [`get`](docs/vf_billing_billing-credits_get.md) - Get credits
+
+### [limits](docs/vf_billing_limits.md)
+
+* [`get`](docs/vf_billing_limits_get.md) - Get limits
 
 </details>
 <!-- End Available Commands [operations] -->

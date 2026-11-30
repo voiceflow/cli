@@ -20,9 +20,10 @@ var categoryTokenUsageCmdMeta = []flagutil.FlagMeta{
 	{FlagName: "end-date", FieldPath: "Body.EndDate", Kind: flagutil.FlagKindString, Required: true, Description: "[required]"},
 	{FlagName: "start-date", Shorthand: "s", FieldPath: "Body.StartDate", Kind: flagutil.FlagKindString, Required: true, Description: "[required]"},
 	{FlagName: "timezone", Shorthand: "t", FieldPath: "Body.Timezone", Kind: flagutil.FlagKindString, Optional: true, Description: "string value"},
+	{FlagName: "version-scope", FieldPath: "Body.VersionScope", Kind: flagutil.FlagKindEnum, Optional: true, EnumValues: []string{"published"}, Description: "Restrict the results to published versions: the live version and release history of `projectEnvironmentID`, or of every environment when it is omitted. The server resolves the versions, so the request size does not grow with each publish. Takes precedence over `versionIDs` and `environmentID` when the agent has published versions. (options: published)"},
 	{FlagName: "interval", Shorthand: "i", FieldPath: "Body.Interval", Kind: flagutil.FlagKindEnum, Required: true, EnumValues: []string{"hour", "day", "week", "month"}, Description: "options: hour, day, week, month [required]"},
 	{FlagName: "usage-class", Shorthand: "u", FieldPath: "Body.UsageClass", Kind: flagutil.FlagKindEnum, Optional: true, EnumValues: []string{"Host", "Build", "Test", "Monitor"}, Description: "options: Host, Build, Test, Monitor"},
-	{FlagName: "version-param", Shorthand: "v", FieldPath: "Body.Version", Kind: flagutil.FlagKindEnum, Optional: true, EnumValues: []string{"draft", "published"}, Description: "Filters results to the draft or published version of the environment. Defaults to both. (options: draft, published)"},
+	{FlagName: "version-param", FieldPath: "Body.Version", Kind: flagutil.FlagKindEnum, Optional: true, EnumValues: []string{"draft", "published"}, Description: "Filters results to the draft or published version of the environment. Defaults to both. (options: draft, published)"},
 	{FlagName: "environment-alias", FieldPath: "Body.EnvironmentAlias", Kind: flagutil.FlagKindString, Optional: true, Description: "The ID or alias of the environment to filter results by. Defaults to all environments."},
 }
 
@@ -30,14 +31,14 @@ var categoryTokenUsageCmdMeta = []flagutil.FlagMeta{
 func initCategoryTokenUsageCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "category-token-usage",
-		Short:   "Query category token usage",
-		Long:    "Query timezone-aware hourly token usage for a project grouped by usage category.",
-		Example: "  vf query category-token-usage --project-id <id> --end-date <value> --start-date <value> --interval day",
+		Short:   "Query category cost",
+		Long:    "Query the timezone-aware cost for a project grouped by usage category.",
+		Example: "  vf query category-token-usage --project-id <id> --end-date <value> --start-date <value> --interval hour",
 		RunE:    runCategoryTokenUsageCmd,
 		Aliases: []string{"ctu"},
 	}
 	flagutil.RegisterFlags(cmd, categoryTokenUsageCmdMeta)
-	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTokenUsageByCategoryRequest](categoryTokenUsageCmdMeta); err != nil {
+	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTokenUsageByCategoryV2Request](categoryTokenUsageCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for category-token-usage: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
@@ -55,7 +56,7 @@ func runCategoryTokenUsageCmd(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTokenUsageByCategoryRequest](cmd, categoryTokenUsageCmdMeta, "Body", "body")
+	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTokenUsageByCategoryV2Request](cmd, categoryTokenUsageCmdMeta, "Body", "body")
 	if err != nil {
 		return err
 	}
