@@ -633,11 +633,11 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`organization-token-usage`](docs/vf_analytics_query_organization-token-usage.md) - Query organization token usage
 * [`workspace-token-usage`](docs/vf_analytics_query_workspace-token-usage.md) - Query workspace token usage
 * [`project-token-usage`](docs/vf_analytics_query_project-token-usage.md) - Query project token usage
-* [`hourly-organization-token-usage`](docs/vf_analytics_query_hourly-organization-token-usage.md) - Query hourly organization token usage
-* [`hourly-project-token-usage`](docs/vf_analytics_query_hourly-project-token-usage.md) - Query hourly project token usage
-* [`daily-token-usage`](docs/vf_analytics_query_daily-token-usage.md) - Query daily token usage
-* [`entity-token-usage`](docs/vf_analytics_query_entity-token-usage.md) - Query entity token usage
-* [`category-token-usage`](docs/vf_analytics_query_category-token-usage.md) - Query category token usage
+* [`hourly-organization-token-usage`](docs/vf_analytics_query_hourly-organization-token-usage.md) - Query hourly organization cost
+* [`hourly-project-token-usage`](docs/vf_analytics_query_hourly-project-token-usage.md) - Query hourly project cost
+* [`daily-token-usage`](docs/vf_analytics_query_daily-token-usage.md) - Query daily cost
+* [`entity-token-usage`](docs/vf_analytics_query_entity-token-usage.md) - Query entity cost
+* [`category-token-usage`](docs/vf_analytics_query_category-token-usage.md) - Query category cost
 * [`playbook-usage`](docs/vf_analytics_query_playbook-usage.md) - Query playbook usage
 * [`workflow-usage`](docs/vf_analytics_query_workflow-usage.md) - Query workflow usage
 * [`prompt-usage`](docs/vf_analytics_query_prompt-usage.md) - Query prompt usage

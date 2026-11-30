@@ -12355,9 +12355,9 @@ paths:
         - Analytics
       security:
         - token: []
-  /v1/stable/analytics/query/transcript-cost/project/{projectID}:
+  /v2/stable/analytics/query/transcript-cost/project/{projectID}:
     post:
-      operationId: StableAnalyticsController_queryTranscriptCost
+      operationId: StableAnalyticsController_queryTranscriptCostV2
       x-vf:
         mcp:
           tool: voiceflow_analytics
@@ -12367,7 +12367,7 @@ paths:
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_project_transcript_cost
           operationDescription: |-
-            WHAT — Per-interval cost and transcript count for a project.
+            WHAT — Per-interval cost and transcript count for a project. Each cost is a value with its unit.
             USE WHEN — Estimating spend trends or cost-per-transcript for a project over a date range.
         cli:
           command: analytics query project-transcript-cost
@@ -12393,7 +12393,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StableAnalyticsQueryProjectTranscriptCostResponse'
+                $ref: '#/components/schemas/StableAnalyticsQueryProjectTranscriptCostResponseV2'
       tags:
         - Analytics
       security:
@@ -12613,9 +12613,9 @@ paths:
         - Analytics
       security:
         - token: []
-  /v1/stable/analytics/query/hourly-token-usage/organization/{organizationID}:
+  /v2/stable/analytics/query/hourly-token-usage/organization/{organizationID}:
     post:
-      operationId: StableAnalyticsController_queryHourlyTokenUsageByOrganization
+      operationId: StableAnalyticsController_queryHourlyTokenUsageByOrganizationV2
       x-vf:
         mcp:
           tool: voiceflow_analytics
@@ -12625,15 +12625,15 @@ paths:
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_hourly_organization_token_usage
           operationDescription: |-
-            WHAT — Aggregate token totals for an organization over an hourly window, with optional workspace/project filters. Returns a total-vs-filtered summary, not a per-hour breakdown.
-            USE WHEN — Checking overall vs. filtered token volume for a short recent window without needing a time series.
+            WHAT — Aggregate cost for an organization over an hourly window, with optional workspace/project filters, as a value with its unit. Returns a total-vs-filtered summary, not a per-hour breakdown.
+            USE WHEN — Checking overall vs. filtered spend for a short recent window without needing a time series.
             DO NOT — Expect a per-hour breakdown despite the name — this returns a single summary. Use voiceflow_analytics.query_hourly_project_token_usage or voiceflow_analytics.query_daily_token_usage for an actual time series.
         cli:
           command: analytics query hourly-organization-token-usage
       x-speakeasy-group: analytics.query
       x-speakeasy-name-override: hourly-organization-token-usage
-      summary: Query hourly organization token usage
-      description: Query hourly token usage for an organization with optional workspace/project filters.
+      summary: Query hourly organization cost
+      description: Query the cost for an organization over a window, with optional workspace/project filters.
       parameters:
         - name: organizationID
           required: true
@@ -12652,14 +12652,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StableAnalyticsQueryOrganizationHourlyTokenUsageResponse'
+                $ref: '#/components/schemas/StableAnalyticsQueryOrganizationHourlyTokenUsageResponseV2'
       tags:
         - Analytics
       security:
         - token: []
-  /v1/stable/analytics/query/hourly-token-usage/project/{projectID}:
+  /v2/stable/analytics/query/hourly-token-usage/project/{projectID}:
     post:
-      operationId: StableAnalyticsController_queryHourlyTokenUsageByProject
+      operationId: StableAnalyticsController_queryHourlyTokenUsageByProjectV2
       x-vf:
         mcp:
           tool: voiceflow_analytics
@@ -12669,14 +12669,14 @@ paths:
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_hourly_project_token_usage
           operationDescription: |-
-            WHAT — Timezone-aware hourly token usage for a project, grouped by model and usage category.
-            USE WHEN — Diagnosing a token spend spike within a single day, or seeing which usage category (playbook, function, Knowledge Base, etc.) drove it.
+            WHAT — Timezone-aware hourly cost for a project, grouped by model and usage category. Each cost is a value with its unit.
+            USE WHEN — Diagnosing a spend spike within a single day, or seeing which usage category (playbook, function, Knowledge Base, etc.) drove it.
         cli:
           command: analytics query hourly-project-token-usage
       x-speakeasy-group: analytics.query
       x-speakeasy-name-override: hourly-project-token-usage
-      summary: Query hourly project token usage
-      description: Query timezone-aware hourly token usage for a project.
+      summary: Query hourly project cost
+      description: Query the timezone-aware hourly cost for a project.
       parameters:
         - name: projectID
           required: true
@@ -12695,14 +12695,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StableAnalyticsQueryProjectHourlyTokenUsageResponse'
+                $ref: '#/components/schemas/StableAnalyticsQueryProjectHourlyTokenUsageResponseV2'
       tags:
         - Analytics
       security:
         - token: []
-  /v1/stable/analytics/query/daily-token-usage/organization/{organizationID}:
+  /v2/stable/analytics/query/daily-token-usage/organization/{organizationID}:
     post:
-      operationId: StableAnalyticsController_queryDailyTokenUsage
+      operationId: StableAnalyticsController_queryDailyTokenUsageV2
       x-vf:
         mcp:
           tool: voiceflow_analytics
@@ -12712,15 +12712,15 @@ paths:
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_daily_token_usage
           operationDescription: |-
-            WHAT — Daily breakdown of organization token usage grouped by usage class, category, and model within a date range.
-            USE WHEN — Building a multi-day token trend view, or auditing spend by class/category across an organization.
+            WHAT — Daily breakdown of organization cost grouped by usage class, category, and model within a date range. Each cost is a value with its unit.
+            USE WHEN — Building a multi-day spend trend view, or auditing spend by class/category across an organization.
             DO NOT — Ignore rows flagged as misclassified when reconciling totals — they represent usage the classifier couldn't confidently attribute to a category.
         cli:
           command: analytics query daily-token-usage
       x-speakeasy-group: analytics.query
       x-speakeasy-name-override: daily-token-usage
-      summary: Query daily token usage
-      description: Daily breakdown of organization token usage grouped by class and category within a date range.
+      summary: Query daily cost
+      description: Daily breakdown of organization cost grouped by class and category within a date range.
       parameters:
         - name: organizationID
           required: true
@@ -12739,14 +12739,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StableAnalyticsQueryDailyTokenUsageResponse'
+                $ref: '#/components/schemas/StableAnalyticsQueryDailyTokenUsageResponseV2'
       tags:
         - Analytics
       security:
         - token: []
-  /v1/stable/analytics/query/entity-token-usage/organization/{organizationID}:
+  /v2/stable/analytics/query/entity-token-usage/organization/{organizationID}:
     post:
-      operationId: StableAnalyticsController_queryTokenUsageByEntity
+      operationId: StableAnalyticsController_queryTokenUsageByEntityV2
       x-vf:
         mcp:
           tool: voiceflow_analytics
@@ -12756,14 +12756,14 @@ paths:
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_entity_token_usage
           operationDescription: |-
-            WHAT — Token totals for an organization, aggregated (not time-bucketed) per project and per workspace.
-            USE WHEN — Finding which projects or workspaces are the biggest token consumers in an organization, before drilling into one with voiceflow_analytics.query_project_token_usage.
+            WHAT — Cost for an organization, aggregated (not time-bucketed) per project and per workspace. Each cost is a value with its unit.
+            USE WHEN — Finding which projects or workspaces spend the most in an organization, before drilling into one.
         cli:
           command: analytics query entity-token-usage
       x-speakeasy-group: analytics.query
       x-speakeasy-name-override: entity-token-usage
-      summary: Query entity token usage
-      description: Token totals grouped per project and per workspace for an organization.
+      summary: Query entity cost
+      description: Cost totals grouped per project and per workspace for an organization.
       parameters:
         - name: organizationID
           required: true
@@ -12782,14 +12782,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StableAnalyticsQueryEntityTokenUsageResponse'
+                $ref: '#/components/schemas/StableAnalyticsQueryEntityTokenUsageResponseV2'
       tags:
         - Analytics
       security:
         - token: []
-  /v1/stable/analytics/query/category-token-usage/project/{projectID}:
+  /v2/stable/analytics/query/category-token-usage/project/{projectID}:
     post:
-      operationId: StableAnalyticsController_queryTokenUsageByCategory
+      operationId: StableAnalyticsController_queryTokenUsageByCategoryV2
       x-vf:
         mcp:
           tool: voiceflow_analytics
@@ -12799,14 +12799,14 @@ paths:
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_category_token_usage
           operationDescription: |-
-            WHAT — Timezone-aware token usage for a project, grouped by usage category and bucketed by interval.
-            USE WHEN — Seeing which category of work (playbook reasoning, function calls, Knowledge Base retrieval, etc.) is driving a project's token spend over time.
+            WHAT — Timezone-aware cost for a project, grouped by usage category and bucketed by interval. Each cost is a value with its unit.
+            USE WHEN — Seeing which category of work (playbook reasoning, function calls, Knowledge Base retrieval, etc.) is driving a project's spend over time.
         cli:
           command: analytics query category-token-usage
       x-speakeasy-group: analytics.query
       x-speakeasy-name-override: category-token-usage
-      summary: Query category token usage
-      description: Query timezone-aware hourly token usage for a project grouped by usage category.
+      summary: Query category cost
+      description: Query the timezone-aware cost for a project grouped by usage category.
       parameters:
         - name: projectID
           required: true
@@ -12825,7 +12825,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StableAnalyticsQueryCategoryTokenUsageResponse'
+                $ref: '#/components/schemas/StableAnalyticsQueryCategoryTokenUsageResponseV2'
       tags:
         - Analytics
       security:
@@ -31977,36 +31977,6 @@ components:
         - startDate
         - interval
       additionalProperties: false
-    StableAnalyticsQueryProjectTranscriptCostResponse:
-      type: object
-      properties:
-        rows:
-          type: array
-          items:
-            type: object
-            properties:
-              intervalStartDate:
-                type: string
-                allOf:
-                  - type: string
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
-                  - type: string
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
-              transcriptCount:
-                type: number
-              cost:
-                type: number
-                description: The total cost incurred by transcripts for this row, in raw usage units, not credits.
-              credits:
-                type: number
-                description: The cost in credits, as the Usage page shows it. Copy this, not `cost`, when you show a cost.
-            required:
-              - intervalStartDate
-              - transcriptCount
-              - cost
-              - credits
-      required:
-        - rows
     StableAnalyticsQueryProjectTranscriptCostRequest:
       type: object
       properties:
@@ -32074,6 +32044,47 @@ components:
         - startDate
         - interval
       additionalProperties: false
+    StableAnalyticsCostUnit:
+      type: string
+      enum:
+        - credits
+        - nano-dollars
+      description: What `value` counts. credits for an organization billed in credits. nano-dollars, billionths of a US dollar, for an organization on flat billing.
+      x-enumNames:
+        - CREDITS
+        - NANO_DOLLARS
+    StableAnalyticsQueryProjectTranscriptCostResponseV2:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              intervalStartDate:
+                type: string
+                allOf:
+                  - type: string
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                  - type: string
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+              transcriptCount:
+                type: number
+              unit:
+                $ref: '#/components/schemas/StableAnalyticsCostUnit'
+              value:
+                type: number
+                description: The total cost incurred by transcripts for this row, in `unit`. In credits it is the number the Usage page shows. In nano-dollars, `valueDollars` gives it in US dollars.
+              valueDollars:
+                description: 'Only when `unit` is nano-dollars: `value` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `value` instead, with format nano-dollars.'
+                type: number
+            required:
+              - intervalStartDate
+              - transcriptCount
+              - unit
+              - value
+      required:
+        - rows
     StableAnalyticsQueryWorkspaceInteractionCountResponse:
       type: object
       properties:
@@ -32214,7 +32225,7 @@ components:
                 description: The tokens used, in raw usage units, not credits.
               credits:
                 type: number
-                description: The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
+                description: 'The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost, unless the organization is on flat billing: its cost then comes from an analytics operation that returns `unit` and `value`.'
             required:
               - model
               - count
@@ -32268,7 +32279,7 @@ components:
                 description: The tokens used, in raw usage units, not credits.
               credits:
                 type: number
-                description: The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
+                description: 'The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost, unless the organization is on flat billing: its cost then comes from an analytics operation that returns `unit` and `value`.'
             required:
               - model
               - count
@@ -32326,7 +32337,7 @@ components:
                     pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
               credits:
                 type: number
-                description: The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
+                description: 'The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost, unless the organization is on flat billing: its cost then comes from an analytics operation that returns `unit` and `value`.'
             required:
               - model
               - count
@@ -32389,33 +32400,6 @@ components:
         - startDate
         - interval
       additionalProperties: false
-    StableAnalyticsQueryOrganizationHourlyTokenUsageResponse:
-      type: object
-      properties:
-        usage:
-          type: object
-          properties:
-            totalCount:
-              type: number
-            filteredCount:
-              type: number
-            totalCredits:
-              type: number
-            filteredCredits:
-              type: number
-            totalCostDollars:
-              nullable: true
-              type: number
-            filteredCostDollars:
-              nullable: true
-              type: number
-          required:
-            - totalCount
-            - filteredCount
-            - totalCredits
-            - filteredCredits
-      required:
-        - usage
     StableAnalyticsQueryHourlyOrganizationTokenUsageRequest:
       type: object
       properties:
@@ -32448,42 +32432,32 @@ components:
         - endDate
         - startDate
       additionalProperties: false
-    StableAnalyticsQueryProjectHourlyTokenUsageResponse:
+    StableAnalyticsQueryOrganizationHourlyTokenUsageResponseV2:
       type: object
       properties:
-        rows:
-          type: array
-          items:
-            type: object
-            properties:
-              model:
-                nullable: true
-                type: string
-              usageCategory:
-                nullable: true
-                type: string
-              count:
-                type: number
-              credits:
-                type: number
-              costDollars:
-                nullable: true
-                type: number
-              intervalStartDate:
-                type: string
-                allOf:
-                  - type: string
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
-                  - type: string
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
-            required:
-              - model
-              - usageCategory
-              - count
-              - credits
-              - intervalStartDate
+        usage:
+          type: object
+          properties:
+            unit:
+              $ref: '#/components/schemas/StableAnalyticsCostUnit'
+            totalValue:
+              type: number
+              description: The cost across the organization, in `unit`.
+            filteredValue:
+              type: number
+              description: The cost within the filters, in `unit`.
+            totalValueDollars:
+              description: 'Only when `unit` is nano-dollars: `totalValue` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `totalValue` instead, with format nano-dollars.'
+              type: number
+            filteredValueDollars:
+              description: 'Only when `unit` is nano-dollars: `filteredValue` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `filteredValue` instead, with format nano-dollars.'
+              type: number
+          required:
+            - unit
+            - totalValue
+            - filteredValue
       required:
-        - rows
+        - usage
     StableAnalyticsQueryProjectHourlyTokenUsageRequest:
       type: object
       properties:
@@ -32551,7 +32525,7 @@ components:
         - startDate
         - interval
       additionalProperties: false
-    StableAnalyticsQueryDailyTokenUsageResponse:
+    StableAnalyticsQueryProjectHourlyTokenUsageResponseV2:
       type: object
       properties:
         rows:
@@ -32559,33 +32533,34 @@ components:
           items:
             type: object
             properties:
-              intervalStartDate:
-                type: string
-              usageClass:
+              model:
                 nullable: true
+                description: The model behind this cost, or null when it has none, such as hosting. On flat billing, a whole turn or call minute counts under its priciest model, and a speech model reads `<provider>:<model>`, as in deepgram:nova-3. Only models with spend are returned, so a model missing from the rows may still have run inside a turn counted under a pricier model.
                 type: string
               usageCategory:
                 nullable: true
                 type: string
-              model:
-                nullable: true
+              intervalStartDate:
                 type: string
-              misclassified:
-                type: boolean
-              count:
+                allOf:
+                  - type: string
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                  - type: string
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+              unit:
+                $ref: '#/components/schemas/StableAnalyticsCostUnit'
+              value:
                 type: number
-                description: The tokens used, in raw usage units, not credits.
-              credits:
+                description: The cost, in `unit`. In credits it is the number the Usage page shows. In nano-dollars, `valueDollars` gives it in US dollars.
+              valueDollars:
+                description: 'Only when `unit` is nano-dollars: `value` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `value` instead, with format nano-dollars.'
                 type: number
-                description: The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
             required:
-              - intervalStartDate
-              - usageClass
-              - usageCategory
               - model
-              - misclassified
-              - count
-              - credits
+              - usageCategory
+              - intervalStartDate
+              - unit
+              - value
       required:
         - rows
     StableAnalyticsQueryDailyTokenUsageRequest:
@@ -32620,48 +32595,46 @@ components:
         - endDate
         - startDate
       additionalProperties: false
-    StableAnalyticsQueryEntityTokenUsageResponse:
+    StableAnalyticsQueryDailyTokenUsageResponseV2:
       type: object
       properties:
-        workspaces:
+        rows:
           type: array
           items:
             type: object
             properties:
-              workspaceID:
+              intervalStartDate:
                 type: string
-              count:
-                type: number
-                description: The tokens used, in raw usage units, not credits.
-              credits:
-                type: number
-                description: The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
-            required:
-              - workspaceID
-              - count
-              - credits
-        projects:
-          type: array
-          items:
-            type: object
-            properties:
-              projectID:
+              usageClass:
+                nullable: true
                 type: string
-                description: The ID of the project.
-              count:
+              usageCategory:
+                nullable: true
+                type: string
+              model:
+                nullable: true
+                description: The model behind this cost, or null when it has none, such as hosting. On flat billing, a whole turn or call minute counts under its priciest model, and a speech model reads `<provider>:<model>`, as in deepgram:nova-3. Only models with spend are returned, so a model missing from the rows may still have run inside a turn counted under a pricier model.
+                type: string
+              misclassified:
+                type: boolean
+              unit:
+                $ref: '#/components/schemas/StableAnalyticsCostUnit'
+              value:
                 type: number
-                description: The tokens used, in raw usage units, not credits.
-              credits:
+                description: The cost, in `unit`. In credits it is the number the Usage page shows. In nano-dollars, `valueDollars` gives it in US dollars.
+              valueDollars:
+                description: 'Only when `unit` is nano-dollars: `value` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `value` instead, with format nano-dollars.'
                 type: number
-                description: The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
             required:
-              - projectID
-              - count
-              - credits
-          description: The token usage broken down by project.
+              - intervalStartDate
+              - usageClass
+              - usageCategory
+              - model
+              - misclassified
+              - unit
+              - value
       required:
-        - workspaces
-        - projects
+        - rows
     StableAnalyticsQueryEntityTokenUsageRequest:
       type: object
       properties:
@@ -32685,37 +32658,54 @@ components:
         - endDate
         - startDate
       additionalProperties: false
-    StableAnalyticsQueryCategoryTokenUsageResponse:
+    StableAnalyticsQueryEntityTokenUsageResponseV2:
       type: object
       properties:
-        rows:
+        workspaces:
           type: array
           items:
             type: object
             properties:
-              usageCategory:
-                nullable: true
+              workspaceID:
                 type: string
-              count:
+                description: The ID of the workspace.
+              unit:
+                $ref: '#/components/schemas/StableAnalyticsCostUnit'
+              value:
                 type: number
-                description: The tokens used, in raw usage units, not credits.
-              intervalStartDate:
-                type: string
-                allOf:
-                  - type: string
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
-                  - type: string
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
-              credits:
+                description: The cost, in `unit`. In credits it is the number the Usage page shows. In nano-dollars, `valueDollars` gives it in US dollars.
+              valueDollars:
+                description: 'Only when `unit` is nano-dollars: `value` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `value` instead, with format nano-dollars.'
                 type: number
-                description: The tokens used, in credits, as the Usage page shows them. Copy this, not `count`, when you show a cost.
             required:
-              - usageCategory
-              - count
-              - intervalStartDate
-              - credits
+              - workspaceID
+              - unit
+              - value
+          description: The cost broken down by workspace.
+        projects:
+          type: array
+          items:
+            type: object
+            properties:
+              projectID:
+                type: string
+                description: The ID of the project.
+              unit:
+                $ref: '#/components/schemas/StableAnalyticsCostUnit'
+              value:
+                type: number
+                description: The cost, in `unit`. In credits it is the number the Usage page shows. In nano-dollars, `valueDollars` gives it in US dollars.
+              valueDollars:
+                description: 'Only when `unit` is nano-dollars: `value` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `value` instead, with format nano-dollars.'
+                type: number
+            required:
+              - projectID
+              - unit
+              - value
+          description: The cost broken down by project.
       required:
-        - rows
+        - workspaces
+        - projects
     StableAnalyticsQueryCategoryTokenUsageRequest:
       type: object
       properties:
@@ -32783,6 +32773,39 @@ components:
         - startDate
         - interval
       additionalProperties: false
+    StableAnalyticsQueryCategoryTokenUsageResponseV2:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              usageCategory:
+                nullable: true
+                type: string
+              intervalStartDate:
+                type: string
+                allOf:
+                  - type: string
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                  - type: string
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+              unit:
+                $ref: '#/components/schemas/StableAnalyticsCostUnit'
+              value:
+                type: number
+                description: The cost, in `unit`. In credits it is the number the Usage page shows. In nano-dollars, `valueDollars` gives it in US dollars.
+              valueDollars:
+                description: 'Only when `unit` is nano-dollars: `value` in US dollars, not rounded. Quote this in text, a tile or a table. A chart takes `value` instead, with format nano-dollars.'
+                type: number
+            required:
+              - usageCategory
+              - intervalStartDate
+              - unit
+              - value
+      required:
+        - rows
     StableAnalyticsQueryPlaybookUsageResponse:
       type: object
       properties:

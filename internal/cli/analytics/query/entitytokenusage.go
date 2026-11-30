@@ -26,14 +26,14 @@ var entityTokenUsageCmdMeta = []flagutil.FlagMeta{
 func initEntityTokenUsageCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "entity-token-usage",
-		Short:   "Query entity token usage",
-		Long:    "Token totals grouped per project and per workspace for an organization.",
+		Short:   "Query entity cost",
+		Long:    "Cost totals grouped per project and per workspace for an organization.",
 		Example: "  vf query entity-token-usage --organization-id <id> --end-date <value> --start-date <value>",
 		RunE:    runEntityTokenUsageCmd,
 		Aliases: []string{"etu"},
 	}
 	flagutil.RegisterFlags(cmd, entityTokenUsageCmdMeta)
-	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTokenUsageByEntityRequest](entityTokenUsageCmdMeta); err != nil {
+	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTokenUsageByEntityV2Request](entityTokenUsageCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for entity-token-usage: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
@@ -51,7 +51,7 @@ func runEntityTokenUsageCmd(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTokenUsageByEntityRequest](cmd, entityTokenUsageCmdMeta, "Body", "body")
+	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTokenUsageByEntityV2Request](cmd, entityTokenUsageCmdMeta, "Body", "body")
 	if err != nil {
 		return err
 	}

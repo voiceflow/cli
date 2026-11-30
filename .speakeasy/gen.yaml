@@ -32,7 +32,7 @@ generation:
     generateNewTests: true
     skipResponseBodyAssertions: false
 cli:
-  version: 0.2.349
+  version: 0.2.350
   additionalDependencies: {}
   cliName: vf
   distribution:

@@ -33,12 +33,12 @@ func initProjectTranscriptCostCmd(parent *cobra.Command) error {
 		Use:     "project-transcript-cost",
 		Short:   "Query transcript cost",
 		Long:    "Query per-interval cost and transcript count for a project.",
-		Example: "  vf query project-transcript-cost --project-id <id> --end-date <value> --start-date <value> --interval month",
+		Example: "  vf query project-transcript-cost --project-id <id> --end-date <value> --start-date <value> --interval day",
 		RunE:    runProjectTranscriptCostCmd,
 		Aliases: []string{"ptc"},
 	}
 	flagutil.RegisterFlags(cmd, projectTranscriptCostCmdMeta)
-	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTranscriptCostRequest](projectTranscriptCostCmdMeta); err != nil {
+	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTranscriptCostV2Request](projectTranscriptCostCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for project-transcript-cost: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
@@ -56,7 +56,7 @@ func runProjectTranscriptCostCmd(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTranscriptCostRequest](cmd, projectTranscriptCostCmdMeta, "Body", "body")
+	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTranscriptCostV2Request](cmd, projectTranscriptCostCmdMeta, "Body", "body")
 	if err != nil {
 		return err
 	}
