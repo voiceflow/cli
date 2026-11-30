@@ -15,6 +15,7 @@
 // network. Requires: go build -o vf ./cmd/vf
 
 import { execa } from 'execa';
+import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -185,15 +186,24 @@ interface BacktickedFlag {
 }
 
 /**
- * Every flag whose description uses backticks, read from `vf --usage`: the KDL
- * schema keeps each description exactly as the spec wrote it, where --help
- * shows it after the CLI has rewritten it.
+ * The KDL schema the generator wrote for `vf` as a whole, from
+ * internal/usage/schema.go. It keeps each description exactly as the spec wrote
+ * it, where --help shows it after the CLI has rewritten it (and so does
+ * --usage, which takes each flag's help from the flag).
  */
+async function specSchema(): Promise<string> {
+  const source = await readFile(path.resolve(__dirname, '..', 'internal', 'usage', 'schema.go'), 'utf8');
+  const literal = source.match(/^\t"":\s+("(?:[^"\\]|\\.)*"),$/m)?.[1];
+  if (literal === undefined) throw new Error('no schema for vf in internal/usage/schema.go');
+  return JSON.parse(literal) as string; // the generator's Go string literal is valid JSON
+}
+
+/** Every flag whose description, as the spec wrote it, uses backticks. */
 async function backtickedFlags(): Promise<BacktickedFlag[]> {
-  const { stdout } = await run(['--usage']);
+  const schema = await specSchema();
   const flags: BacktickedFlag[] = [];
   const blocks: Array<string | null> = []; // one per open { }, null when it is not a command
-  for (const line of stdout.split('\n')) {
+  for (const line of schema.split('\n')) {
     if (/^\s*\}\s*$/.test(line)) {
       blocks.pop();
       continue;
@@ -218,7 +228,7 @@ describe('help shows the flag type, not a word from its description', () => {
   // come from the OpenAPI spec, where backticks are emphasis, so flags rendered
   // as `--version-param environmentAlias` with the quotes gone from the sentence.
   //
-  // The flags come from `vf --usage` rather than a hand-picked list. The list
+  // The flags come from the generated schema rather than a hand-picked list. The list
   // went stale on a regeneration: the spec dropped the backticks from its
   // flags' descriptions, and its checks kept passing on flags that no longer had
   // anything to check.
