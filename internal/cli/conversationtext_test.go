@@ -93,7 +93,8 @@ func TestSendWithNothingToSendNamesText(t *testing.T) {
 		if err == nil {
 			t.Fatalf("agent=%v: no error", agent)
 		}
-		if !strings.Contains(errOut, "needs something to send: --text or --action") || !strings.Contains(errOut, "--text <message>") {
+		// The command line keeps the flags runSend gives (missingflags.go).
+		if !strings.Contains(errOut, "needs --text (or --action)") || !strings.Contains(errOut, "--user-id u1 --version-param published --text <value>") {
 			t.Errorf("agent=%v: the error doesn't offer --text:\n%s", agent, errOut)
 		}
 		if n := len(bodies()); n != 0 {

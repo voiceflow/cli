@@ -63,7 +63,7 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	}
 	req, err := flagutil.BuildRequest[operations.StableConversationControllerSendRequest](cmd, sendCmdMeta, "Body", "body")
 	if err != nil {
-		return actionNotBuilt(cmd, err) // actiontype.go: a misspelt type, or none (text.go)
+		return actionNotBuilt(cmd, err) // actiontype.go: a misspelt type names the types there are
 	}
 	if err := refuseUnknownAction(cmd, req); err != nil { // actiontype.go: a misspelt type isn't sent
 		return err

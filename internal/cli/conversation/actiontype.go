@@ -73,8 +73,10 @@ func refuseUnknownAction(cmd *cobra.Command, req *operations.StableConversationC
 
 // actionNotBuilt explains a send whose request didn't build. An action that
 // is none of the forms, such as {"type":"txet","payload":"hi"}, is most
-// likely a misspelt type, and gets unknownType when it is one. A missing
-// action gets noMessage. Other errors pass through.
+// likely a misspelt type, and gets unknownType when it is one. Other errors
+// pass through: a missing action, say, is explained with the rest of the
+// missing flags (internal/cli/missingflags.go), as "--text (or --action)",
+// on a command line that keeps the flags given.
 func actionNotBuilt(cmd *cobra.Command, err error) error {
 	var value string
 	var flagErr *flagutil.FlagValueError
@@ -93,7 +95,7 @@ func actionNotBuilt(cmd *cobra.Command, err error) error {
 	if value != "" && json.Unmarshal([]byte(value), &body) == nil && body.Action.Type != nil && !sendable(cmd, *body.Action.Type) {
 		return unknownType(cmd, *body.Action.Type)
 	}
-	return noMessage(cmd, err) // text.go: no action names --text
+	return err
 }
 
 // sendable reports whether vf sends an action of type typ: one a form
