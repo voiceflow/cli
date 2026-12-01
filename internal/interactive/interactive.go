@@ -160,7 +160,7 @@ func formTheme() *huh.Theme {
 func fieldsToAsk(cmd *cobra.Command, meta []flagutil.FlagMeta) (required, optional []fieldInfo) {
 	offers := offersOptional(cmd)
 	for _, m := range meta {
-		if isValueResolved(cmd, m) || (!m.Required && !offers) {
+		if isValueResolved(cmd, m) || (!m.Required && (!offers || deprecated(cmd, m))) { // optionalfields.go: a deprecated field isn't offered
 			continue
 		}
 		field, binding := buildFormField(formMeta(cmd, m)) // optionalfields.go: help's words, and what the field takes
@@ -264,6 +264,9 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 	required, err := pickRequired(cmd, required, func() { announce(0, 0) })
 	if err != nil {
 		return err
+	}
+	if !announced && len(required) == 0 && givesAll(cmd, meta) { // optionalfields.go: given all it needs, with nothing asked, it runs
+		return nil
 	}
 	if len(required) > 0 || len(optional) > 0 {
 		announce(len(required), len(optional))

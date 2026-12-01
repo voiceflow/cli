@@ -20,7 +20,9 @@
 // that take text come first, then the other plain ones (numbers, lists, yes
 // or no), then JSON. Once one is filled in, the rest are offered with one
 // question, and No sends what was given. A command given something on its
-// line asks first, as before, with No chosen. Each field says what help says
+// line asks first, as before, with No chosen, once the form has asked
+// something; given all it needs with nothing asked, it runs (givesAll).
+// Each field says what help says
 // about its flag and what it takes: text as text, true or false as a choice,
 // "(JSON)" only for JSON whose words don't say so. A field Enter skips says
 // that too.
@@ -131,6 +133,34 @@ func inOrder(cmd *cobra.Command, optional []fieldInfo) [][]fieldInfo {
 		}
 	}
 	return out
+}
+
+// givesAll is whether cmd's line gives all it needs and something to send,
+// once the pickers have taken the current project and environment without
+// asking. Then the form doesn't offer the optional fields: round 8's
+// testers were asked "Fill in 15 optional field(s)?" after `agent update
+// --instructions "…"`, and after every create given its required flags, six
+// times each, and answered No every time; the form's header stayed above
+// the result (human-newcomer:F5, human-kb:F4). A field the form asks for
+// keeps the offer after it: the person is filling in a form by then.
+func givesAll(cmd *cobra.Command, meta []flagutil.FlagMeta) bool {
+	if f := cmd.Flags().Lookup("body"); f != nil && f.Changed {
+		return true
+	}
+	for _, m := range meta {
+		if _, picked := pickers[m.FlagName]; !picked && isValueResolved(cmd, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// deprecated is whether flag m's help says it is deprecated, so the form
+// doesn't offer it: five of create-text's twelve optional fields were
+// (human-newcomer:F5).
+func deprecated(cmd *cobra.Command, m flagutil.FlagMeta) bool {
+	f := cmd.Flags().Lookup(m.FlagName)
+	return f != nil && (f.Deprecated != "" || strings.HasPrefix(f.Usage, "Deprecated"))
 }
 
 // changesNothingYet is whether cmd is an update that nothing on its line, or
