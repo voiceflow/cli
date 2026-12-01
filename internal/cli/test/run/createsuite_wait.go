@@ -31,7 +31,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itchyny/gojq"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/voiceflow/cli/internal/client"
@@ -90,8 +89,8 @@ func addCreateSuiteWait(cmd *cobra.Command) {
 
 With --wait, the command waits until every run has finished, then prints the
 suite's results: counts, and the runs that did not pass with their failed checks.
-It exits 0 only when every run passed. It exits 1 when a run failed or was
-canceled, or when --max-wait (30 minutes by default) ran out first.`
+It exits 0 only when every run passed. It exits 6 when a run failed or was
+canceled, and 5 when --max-wait (30 minutes by default) ran out first.`
 	cmd.Example += `
   vf test run create-suite --project-id <id> --environment-alias <value> --all --wait
   vf test run create-suite --project-id <id> --environment-alias <value> --test-ids <id>,<id> --wait
@@ -125,26 +124,15 @@ canceled, or when --max-wait (30 minutes by default) ran out first.`
 		if err != nil {
 			return err
 		}
+		// A failure to start the suite, such as a missing flag or a bad
+		// --body, is explained by cli.Execute like any command's, in agent
+		// mode as the JSON envelope, with the exit code its kind has. Every
+		// failure after the suite has started is reported here.
 		if client.IsDryRun(cmd) {
-			return inAgentEnvelope(cmd, runCreateSuite(cmd, args))
+			return runCreateSuite(cmd, args)
 		}
-		return inAgentEnvelope(cmd, runCreateSuiteAndWait(cmd, opts))
+		return runCreateSuiteAndWait(cmd, opts)
 	}
-}
-
-// inAgentEnvelope makes sure that in agent mode an error from --wait reaches
-// stderr as the structured envelope, after the JSON progress events, and never
-// as prose. Errors already printed (by output.Error or output.AgentModeError)
-// have an empty message, the same thing main.go checks before printing, and
-// flag-value errors are rendered by cli.Execute, so both are left alone. Every
-// failure after the suite has started is reported explicitly, so what reaches
-// this is a failure to start it.
-func inAgentEnvelope(cmd *cobra.Command, err error) error {
-	var flagErr *flagutil.FlagValueError
-	if err == nil || err.Error() == "" || errors.As(err, &flagErr) || !output.IsAgentMode() {
-		return err
-	}
-	return output.AgentModeError(cmd, "test_suite_start_failed", err.Error(), nil)
 }
 
 // splitSuiteIDFlags splits each value of --test-ids and --folder-ids on commas.
@@ -209,11 +197,7 @@ func suiteWaitOptionsFrom(cmd *cobra.Command) (suiteWaitOptions, error) {
 	// cannot run would otherwise fail after the whole wait. Compiling catches
 	// unknown functions as well as syntax errors.
 	if expression, _ := flagutil.GetStringFlag(cmd, "jq"); expression != "" {
-		query, err := gojq.Parse(expression)
-		if err == nil {
-			_, err = gojq.Compile(query)
-		}
-		if err != nil {
+		if err := output.CompileJq(expression); err != nil {
 			return suiteWaitOptions{}, suiteError(cmd, "invalid_flag_value", fmt.Sprintf("invalid --jq expression %q: %v", expression, err),
 				[]string{"Fix the expression, or drop --jq; nothing was started"})
 		}
@@ -534,7 +518,7 @@ func suiteWaitFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 func suiteAPIFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 	resume := "The suite keeps running; once that is fixed, keep waiting with: " + target.resume()
 	stderr := cmd.ErrOrStderr()
-	if !output.IsAgentMode() {
+	if !output.WantsJSONError(cmd) {
 		reported := output.Error(cmd, err)
 		if reported.Error() == "" {
 			fmt.Fprintln(stderr, resume)
@@ -555,22 +539,24 @@ func suiteAPIFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 	hints, _ := fields["hints"].([]any)
 	fields["hints"] = append(hints, resume)
 	fields["bulkID"] = target.bulkID
-	data, _ := json.MarshalIndent(fields, "", "  ")
+	data := output.MarshalEnvelope(fields)
 	fmt.Fprintln(stderr, string(data))
 	return reported
 }
 
 // suiteError reports a failure of --wait or of a suite. In agent mode that is
 // the structured envelope every other failure uses; otherwise a message and
-// hints on stderr.
+// hints on stderr. Either way the process exits with errorType's code: 6 for
+// runs that didn't pass, 5 for runs still going, 2 for a bad flag.
 func suiteError(cmd *cobra.Command, errorType, message string, hints []string) error {
 	if output.IsAgentMode() {
 		return output.AgentModeError(cmd, errorType, message, hints)
 	}
+	code := output.ExitCodeFor(errorType, 0)
 	if len(hints) == 0 {
-		return errors.New(message)
+		return output.WithExitCode(errors.New(message), code)
 	}
-	return errors.New(message + "\n  " + strings.Join(hints, "\n  "))
+	return output.WithExitCode(errors.New(message+"\n  "+strings.Join(hints, "\n  ")), code)
 }
 
 func sleepContext(ctx context.Context, duration time.Duration) error {

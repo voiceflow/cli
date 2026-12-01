@@ -229,13 +229,15 @@ func TestCheckAccessFindsTheTargetAmongYourWorkspaces(t *testing.T) {
 // name is within two edits of any short flag name.
 func TestAnUnknownShortFlagSuggestsWhatItMeansElsewhere(t *testing.T) {
 	root := testRoot(t)
-	update := find(t, root, "agent", "update")
-	if update.Flags().ShorthandLookup("p") != nil || update.Flags().Lookup("project-id") == nil {
-		t.Fatal("the test needs a command with --project-id and no -p")
-	}
+	// Every vf command with --project-id now takes -p (shorthands.go), so a
+	// command added by hand stands in for one that doesn't.
+	update := &cobra.Command{Use: "probe", RunE: func(*cobra.Command, []string) error { return nil }}
+	update.Flags().String("project-id", "", "")
+	update.Flags().String("name", "", "")
+	root.AddCommand(update)
 	x := explainCLIError(update, errors.New("unknown shorthand flag: 'p' in -p"))
 	if got := explained(x); !strings.Contains(got, "Did you mean `--project-id`?") || strings.Contains(got, "--jq") {
-		t.Errorf("-p on vf agent update:\n%s", got)
+		t.Errorf("-p on vf probe:\n%s", got)
 	}
 	if got := similarFlags(update, "pi"); len(got) != 0 {
 		t.Errorf("--pi is near nothing, got %q", got)

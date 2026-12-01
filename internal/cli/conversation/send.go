@@ -31,11 +31,13 @@ func initSendCmd(parent *cobra.Command) error {
 		Use:     "send",
 		Short:   "Send",
 		Long:    "Send message to a conversation.",
-		Example: "  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{\"type\":\"end\"}' --version-param draft",
+		Example: "  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{\"type\":\"end\"}' --version-param draft", // text.go replaces it
 		RunE:    runSendCmd,
 	}
 	flagutil.RegisterFlags(cmd, sendCmdMeta)
 	addNoCompileFlag(cmd) // autocompile.go: --no-compile
+	addShowDebugFlag(cmd) // reply.go: --show-debug
+	addTextFlag(cmd)      // text.go: --text, the message as typed
 	if err := flagutil.ValidateMeta[operations.StableConversationControllerSendRequest](sendCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for send: %w", err)
 	}
@@ -49,15 +51,20 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	if usage.UsageRequested(cmd) {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
 	}
-	if interactive.ShouldPrompt(cmd, sendCmdMeta) {
-		if err := interactive.PromptAndSetFlags(cmd, sendCmdMeta); err != nil {
+	formMeta := withMessage(cmd, sendCmdMeta) // text.go: the form asks for the message
+	if interactive.ShouldPrompt(cmd, formMeta) {
+		if err := interactive.PromptAndSetFlags(cmd, formMeta); err != nil {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableConversationControllerSendRequest](cmd, sendCmdMeta, "Body", "body")
-	if err != nil {
+	if err := textAsAction(cmd); err != nil { // text.go: --text is a text action
 		return err
 	}
+	req, err := flagutil.BuildRequest[operations.StableConversationControllerSendRequest](cmd, sendCmdMeta, "Body", "body")
+	if err != nil {
+		return noMessage(cmd, err) // text.go: --text or --action
+	}
+	giveEndAReason(req) // endaction.go: an end action without a reason gets one
 	s, err := client.NewClient(cmd)
 	if err != nil {
 		return err
@@ -82,11 +89,11 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	}
 	res, err := s.Conversation.Send(cmd.Context(), *req, sdkOpts...)
 	if err != nil {
-		return output.Error(cmd, err)
+		return output.Error(cmd, narrowActionError(req, err)) // endaction.go: only the complaints of the form the action meant
 	}
 
 	compiled := compileAfterStaleSend(cmd, s, req, res) // autocompile.go: a stale turn compiles the draft for the next
-	if err := output.Result(cmd, res); err != nil {
+	if err := showTurn(cmd, res); err != nil {          // reply.go: what the agent said first; the other traces with --show-debug
 		return err
 	}
 	return compiled()

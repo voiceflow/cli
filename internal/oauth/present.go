@@ -122,7 +122,7 @@ func reportLoginError(u *ui.UI, out io.Writer, err error, interrupted bool, retr
 	}
 	fmt.Fprintln(out, u.Status(ui.StatusFailed, "Couldn't sign in"))
 	fmt.Fprintln(out, u.Under(err.Error(), "Try again: "+u.Accent(retry)))
-	return output.AlreadyReported(err)
+	return output.WithExitCode(output.AlreadyReported(err), output.ExitAuth) // still not signed in
 }
 
 // writeSignedIn reports a finished login or signup: who and where, then only

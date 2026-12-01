@@ -171,12 +171,12 @@ describe('create-suite --wait', () => {
     expect(waits()[0]!.body).toEqual({ bulkID: BULK_ID, timeoutSeconds: 45 });
   });
 
-  it('exits 1 when a run failed, after printing the failed checks', async () => {
+  it('exits 6 when a run failed, after printing the failed checks', async () => {
     waitReplies = [waitReply({ total: 2, passed: 1, failed: 1, canceled: 0, unfinished: 0 }, [run('r1', 'failed')])];
 
     const result = await vf([...SUITE_FLAGS, '--all', '--wait']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(6);
     expect(JSON.parse(result.stdout).runs[0].failedChecks[0].reason).toBe('Did not greet the user');
     expect(result.stderr).toContain(`1 of 2 runs in suite ${BULK_ID} did not pass (1 failed, 0 canceled)`);
     expect(result.stderr).toContain(`vf test run get ${target()} --run-id <id>`);
@@ -190,20 +190,21 @@ describe('create-suite --wait', () => {
 
     const result = await vf([...SUITE_FLAGS, '--all', '--wait'], { agentMode: true });
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(6);
     const events = jsonStream(result.stderr);
     expect(events.map((event) => event.status ?? event.error_type)).toEqual(['started', 'waiting', 'test_suite_failed']);
+    expect(events[2]!.exit_code).toBe(6);
     expect(events[0]).toMatchObject({ bulkID: BULK_ID, runs: 2 });
     expect(events[1]).toMatchObject({ counts: { passed: 1, unfinished: 1 } });
     expect(events[2]!.message).toContain('did not pass (0 failed, 1 canceled)');
   });
 
-  it('exits 1 with the command to keep waiting when --max-wait runs out first', async () => {
+  it('exits 5 with the command to keep waiting when --max-wait runs out first', async () => {
     waitReplies = [waitReply({ total: 2, passed: 0, failed: 0, canceled: 0, unfinished: 2 }, [run('r1', 'running')])];
 
     const result = await vf([...SUITE_FLAGS, '--all', '--wait', '--max-wait', '3s']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(5);
     expect(JSON.parse(result.stdout)).toMatchObject({ done: false, counts: { unfinished: 2 } });
     expect(result.stderr).toContain(`2 of 2 runs in suite ${BULK_ID} were still going after 3s`);
     expect(result.stderr).toContain(`vf test run wait-suite ${target()} --bulk-id ${BULK_ID}`);
@@ -239,7 +240,7 @@ describe('create-suite --wait', () => {
   it('refuses a --timeout no wait fits in, before starting the suite', async () => {
     const result = await vf([...SUITE_FLAGS, '--all', '--wait', '--timeout', '3s']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error
     expect(result.stderr).toContain('--wait needs a --timeout of at least 10s');
     expect(requests).toHaveLength(0);
   });
@@ -247,7 +248,7 @@ describe('create-suite --wait', () => {
   it('refuses --max-wait without --wait', async () => {
     const result = await vf([...SUITE_FLAGS, '--all', '--max-wait', '5m']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain('--max-wait only applies with --wait');
     expect(requests).toHaveLength(0);
   });
@@ -269,16 +270,16 @@ describe('create-suite --wait', () => {
   });
 
   it('keeps an API error structured, and says how to keep waiting rather than rerun, when a wait fails', async () => {
-    for (const [status, errorType] of [
-      [401, 'authentication_error'],
-      [404, 'not_found'],
+    for (const [status, errorType, exitCode] of [
+      [401, 'authentication_error', 3],
+      [404, 'not_found', 4],
     ] as const) {
       requests = [];
       waitReplies = [{ status, body: { statusCode: status, message: 'Nope' } }];
 
       const result = await vf([...SUITE_FLAGS, '--all', '--wait'], { agentMode: true });
 
-      expect(result.exitCode).toBe(1);
+      expect(result.exitCode).toBe(exitCode);
       expect(waits()).toHaveLength(1);
       const events = jsonStream(result.stderr);
       expect(events.map((event) => event.status ?? event.error_type)).toEqual(['started', errorType]);
@@ -293,7 +294,7 @@ describe('create-suite --wait', () => {
 
     const result = await vf([...SUITE_FLAGS, '--all', '--wait']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(4);
     expect(result.stderr).toContain('404');
     expect(result.stderr).toContain(`keep waiting with: vf test run wait-suite ${target()} --bulk-id ${BULK_ID}`);
   });
@@ -321,7 +322,7 @@ describe('create-suite --wait', () => {
 
     const result = await vf([...SUITE_FLAGS, '--all', '--wait', '--max-wait', '4s']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(5);
     expect(waits()).toHaveLength(2);
     expect(result.stderr).not.toContain('Retrying');
     expect(JSON.parse(result.stdout)).toMatchObject({ done: false, counts: { unfinished: 2 } });
@@ -344,7 +345,7 @@ describe('create-suite --wait', () => {
     for (const jq of ['.counts |||', '.counts | no_such_function']) {
       const result = await vf([...SUITE_FLAGS, '--all', '--wait', '--jq', jq]);
 
-      expect(result.exitCode, jq).toBe(1);
+      expect(result.exitCode, jq).toBe(2);
       expect(result.stderr).toContain('invalid --jq expression');
     }
     expect(requests).toHaveLength(0);
@@ -353,7 +354,7 @@ describe('create-suite --wait', () => {
   it('checks the --wait flags under --dry-run too', async () => {
     const result = await vf([...SUITE_FLAGS, '--all', '--wait', '--max-wait', '0s', '--dry-run']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain('--max-wait must be more than zero');
     expect(requests).toHaveLength(0);
   });
@@ -361,7 +362,7 @@ describe('create-suite --wait', () => {
   it('keeps stderr JSON in agent mode when --wait --dry-run fails before sending', async () => {
     const result = await vf([...SUITE_FLAGS, '--wait', '--dry-run', '--body', '{bad'], { agentMode: true });
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error, like the same --body without --wait
     expect(jsonStream(result.stderr)).toHaveLength(1);
     expect(requests).toHaveLength(0);
   });
@@ -389,10 +390,11 @@ describe('create-suite --wait', () => {
     ]) {
       const result = await vf([...SUITE_FLAGS, '--all', ...flags], { agentMode: true });
 
-      expect(result.exitCode, flags.join(' ')).toBe(1);
+      expect(result.exitCode, flags.join(' ')).toBe(2);
       const events = jsonStream(result.stderr);
       expect(events, flags.join(' ')).toHaveLength(1);
       expect(events[0]!.error_type).toBe('invalid_flag_value');
+      expect(events[0]!.exit_code).toBe(2);
     }
     expect(requests).toHaveLength(0);
   });

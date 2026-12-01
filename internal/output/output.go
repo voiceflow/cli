@@ -148,10 +148,11 @@ func ValidateGlobalServerName(cmd *cobra.Command, validNames map[string]string) 
 }
 
 // Result formats and outputs the response based on the --output-format flag.
-func Result(cmd *cobra.Command, res interface{}) error {
+func Result(cmd *cobra.Command, res interface{}) (err error) {
 	defer afterResult(cmd, res)()  // created.go: what was made, then what to do next
 	out, done := ResultWriter(cmd) // fold.go: folds a long result inside the home prompt
 	defer done()
+	defer func() { err = reportJqFailure(cmd, res, err) }() // jqfail.go: a filter that fails says the request succeeded
 	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
 	colorize := ShouldColorize(colorFlag)
 	jqExpr, _ := flagutil.GetStringFlag(cmd, "jq")
@@ -264,7 +265,7 @@ func Result(cmd *cobra.Command, res interface{}) error {
 		}
 		fmt.Fprint(out, string(data))
 	case "table":
-		if err := printTableOf(out, content); err != nil { // tableview.go: the rows a response wraps, or why not
+		if err := printTableOf(cmd, out, content); err != nil { // tableview.go: the rows a response wraps, or why not
 			return err
 		}
 	case "toon":
@@ -411,8 +412,9 @@ func Error(cmd *cobra.Command, err error) error {
 			}
 		}
 
-		Render(cmd, explain(cmd, err, statusCode, body)) // explain.go: what happened, why, and what to do next
-		return AlreadyReported(err)                      // see reported.go
+		explained := explain(cmd, err, statusCode, body) // explain.go: what happened, why, and what to do next
+		Render(cmd, explained)
+		return reported(explained, err) // exitcode.go: marked as printed, with its exit code
 	}
 
 	out := cmd.ErrOrStderr()
@@ -420,67 +422,7 @@ func Error(cmd *cobra.Command, err error) error {
 	colorize := ShouldColorize(colorFlag)
 	explained := explain(cmd, err, statusCode, body) // explain.go: added to the JSON as explanation, hints and docs_url
 
-	// Try to extract the raw body from error types via reflection.
-	// Works with APIError and typed SDK errors that have a Body field.
-	var jsonData []byte
-
-	if body != "" && isValidJSON(body) {
-		// Error body is valid JSON — parse it to inject metadata.
-		jsonData = []byte(body)
-		var parsed interface{}
-		if parseErr := json.Unmarshal(jsonData, &parsed); parseErr == nil {
-			if m, ok := parsed.(map[string]interface{}); ok {
-				if statusCode != 0 {
-					if _, hasStatus := m["status_code"]; !hasStatus {
-						m["status_code"] = statusCode
-					}
-				}
-				Envelope(m, explained) // explain.go
-				if IsAgentMode() {
-					enrichAgentError(m, err, statusCode)
-				}
-				if enriched, mergeErr := json.MarshalIndent(m, "", "  "); mergeErr == nil {
-					jsonData = enriched
-				}
-			} else {
-				// Non-object JSON body (array, primitive) — wrap in envelope to inject metadata
-				envelope := map[string]interface{}{
-					"error": err.Error(),
-					"body":  parsed,
-				}
-				if statusCode != 0 {
-					envelope["status_code"] = statusCode
-				}
-				Envelope(envelope, explained) // explain.go
-				if IsAgentMode() {
-					enrichAgentError(envelope, err, statusCode)
-				}
-				if enriched, mergeErr := json.MarshalIndent(envelope, "", "  "); mergeErr == nil {
-					jsonData = enriched
-				}
-			}
-		}
-	} else {
-		// Fallback: wrap error info in a consistent JSON envelope
-		envelope := map[string]interface{}{
-			"error": explained.Title, // explain.go: the SDK's message repeats the whole body
-		}
-		if statusCode != 0 {
-			envelope["status_code"] = statusCode
-		}
-		if body != "" {
-			envelope["body"] = body
-		}
-		Envelope(envelope, explained) // explain.go
-		if IsAgentMode() {
-			enrichAgentError(envelope, err, statusCode)
-		}
-		var marshalErr error
-		jsonData, marshalErr = json.MarshalIndent(envelope, "", "  ")
-		if marshalErr != nil {
-			return err
-		}
-	}
+	jsonData := MarshalEnvelope(ErrorEnvelope(explained, err)) // envelope.go: one shape for every error, with the response body under body
 
 	// Inject response headers if --include-headers is set
 	if includeHeaders {
@@ -498,7 +440,7 @@ func Error(cmd *cobra.Command, err error) error {
 
 	printJSON(out, jsonData, colorize)
 
-	return AlreadyReported(err) // see reported.go
+	return reported(explained, err) // exitcode.go: marked as printed, with its exit code
 }
 
 // derefToStruct dereferences pointer/interface values and validates the result
@@ -795,16 +737,9 @@ func printResponseHeadersPretty(w io.Writer, headers http.Header, colorize bool)
 	}
 }
 
-// outputJqResults marshals and prints each jq filter result as indented JSON.
+// outputJqResults prints each jq filter result.
 func outputJqResults(out io.Writer, results []interface{}, colorize bool) error {
-	for _, result := range results {
-		data, err := json.MarshalIndent(result, "", "  ")
-		if err != nil {
-			return fmt.Errorf("failed to marshal jq result: %w", err)
-		}
-		printJSON(out, data, colorize)
-	}
-	return nil
+	return WriteJqResults(out, results, colorize) // jqraw.go: a string prints raw, as jq -r prints it
 }
 
 // applyJqToRawJSON applies a jq expression to raw JSON bytes.

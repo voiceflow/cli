@@ -71,7 +71,7 @@ func NewRootCommand() (*cobra.Command, error) {
 				return err
 			}
 			output.InitAgentMode(cmd)
-			return nil
+			return output.ValidateJq(cmd) // output/validate.go: a filter that can't run fails before anything is asked or sent
 		},
 	}
 	if err := agent.InitAgentRoot(rootCmd); err != nil {
@@ -183,7 +183,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	rootCmd.PersistentFlags().String("color", "auto", "Control colored output: auto (color when output is a TTY), always, or never. Respects NO_COLOR and FORCE_COLOR env vars.")
 
 	// jq filtering flag
-	rootCmd.PersistentFlags().StringP("jq", "q", "", "Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')")
+	rootCmd.PersistentFlags().StringP("jq", "q", "", output.JqUsage) // output/jqraw.go: says strings print raw and -o is ignored
 
 	// Global server URL flag
 	rootCmd.PersistentFlags().String("server-url", "", "Override the default server URL")
@@ -241,7 +241,12 @@ func NewRootCommand() (*cobra.Command, error) {
 
 	describeBodyFlags(rootCmd) // bodyhelp.go: --body says how stdin is read
 	fixExamples(rootCmd)       // examplehelp.go: every example runs as written
+	rejectStrayArgs(rootCmd)   // strayargs.go: a command that takes no arguments says so
+	askFirst(rootCmd)          // confirm.go: deletes and merges ask before they send, at a terminal
+
+	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
+	documentExitCodes(rootCmd) // exitcode.go: 'vf --help' lists the exit codes
 
 	return rootCmd, nil
 }

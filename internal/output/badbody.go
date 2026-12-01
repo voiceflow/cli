@@ -14,7 +14,9 @@
 // that variableStates was missing. The chain's types name the path to the
 // field, each the root type's name plus the field's: Request → User →
 // Payload1 → VariableStates1 is user.payload.variableStates. vf now says
-// that, and gives the cause in full.
+// that, and gives the cause in full. The next step used to be "`--help`
+// lists the body's fields", which it didn't; now it gives the JSON of the
+// form the field is in, which help shows too (flagutil/forms.go).
 
 package output
 
@@ -24,6 +26,8 @@ import (
 	"unicode"
 
 	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/flagutil"
 )
 
 var (
@@ -63,6 +67,7 @@ func explainBadBody(cmd *cobra.Command, err error) (Explanation, bool) {
 		}
 		if path := marshalPath(root, append(types, m[1])); path != "" {
 			x.Title = action(cmd) + ": the body has no value for " + path
+			x.Next = formShape(cmd, path, x.Next) // the form's JSON, where help gives it
 		} else {
 			x.Title = action(cmd) + ": the body is none of its forms"
 			x.Why = []string{"The body takes one of several forms, and none was given, so the request wasn't sent.", said}
@@ -70,6 +75,18 @@ func explainBadBody(cmd *cobra.Command, err error) (Explanation, bool) {
 		}
 	}
 	return x, true
+}
+
+// formShape leads next with the JSON of the form path starts in, when cmd
+// has a flag for that form: user.payload.variableStates is in the user
+// form, whose flag --body-param.user says what it takes.
+func formShape(cmd *cobra.Command, path string, next []string) []string {
+	form, _, _ := strings.Cut(path, ".")
+	flag, help, ok := flagutil.FormHelp(cmd, form)
+	if !ok {
+		return next
+	}
+	return append([]string{"--" + flag + " takes " + strings.Replace(help, "The ", "the ", 1)}, "`"+cmd.CommandPath()+" --help` shows every form's fields")
 }
 
 // marshalPath turns a marshal chain's types into the path to the field they

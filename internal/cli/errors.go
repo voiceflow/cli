@@ -29,7 +29,6 @@ import (
 
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/flagutil"
-	"github.com/voiceflow/cli/internal/interactive"
 	"github.com/voiceflow/cli/internal/oauth"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/ui"
@@ -129,13 +128,16 @@ func renderError(cmd *cobra.Command, err error) error {
 	if cmd == nil {
 		cmd = rootCmd
 	}
+	if msg := err.Error(); unknownFlagRE.MatchString(msg) || needsValueRE.MatchString(msg) || badArgumentRE.MatchString(msg) {
+		parseFlagsAfterError(cmd)
+	}
 	if errors.Is(err, huh.ErrUserAborted) || errors.Is(err, context.Canceled) {
 		fmt.Fprintln(cmd.ErrOrStderr(), output.UI(cmd, cmd.ErrOrStderr()).Status(ui.StatusFailed, "Canceled"))
 		return output.AlreadyReported(err)
 	}
 	var fve *flagutil.FlagValueError
 	if errors.As(err, &fve) {
-		if output.IsAgentMode() {
+		if output.WantsJSONError(cmd) {
 			return renderFlagValueError(cmd, err) // flagerrors.go: its envelope is pinned by tests
 		}
 		var under []string
@@ -156,6 +158,10 @@ var (
 	missingFlagRE    = regexp.MustCompile(`^missing required flag: --(\S+)`)
 	configFileRE     = regexp.MustCompile(`^failed to (parse|read) config file (\S+): (.*)`)
 	badTimeoutRE     = regexp.MustCompile(`^invalid --timeout value "([^"]*)"`)
+	// The arguments a command takes, as cobra's Args validators word it.
+	badArgsRE = regexp.MustCompile(`^(?:accepts \d+ arg\(s\)|requires at least \d+ arg\(s\)|accepts at most \d+ arg\(s\)|accepts between \d+ and \d+ arg\(s\)|invalid argument ".*" for ")`)
+	// A flag's value vf couldn't use, as flagutil words it.
+	badInputRE = regexp.MustCompile(`^(?:failed to (?:parse|read) (?:stdin|file|--)|--\S+ got .* which isn't a JSON array|multiple union variants provided for --|expected integer enum value for --|invalid base64 for --)`)
 )
 
 // explainCLIError explains an error that is not an API response. It matches
@@ -165,6 +171,9 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 	msg := err.Error()
 	help := "`" + cmd.CommandPath() + " --help`"
 	x := output.Explanation{Type: "usage_error", Title: firstLine(msg)}
+	if sx, ok := explainStrayArgs(err); ok { // strayargs.go
+		return sx
+	}
 
 	if errors.Is(err, oauth.ErrSessionEnded) {
 		x.Type = "auth_session_ended"
@@ -182,6 +191,21 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		x.Title = "Couldn't renew your browser session"
 		x.Why = []string{"Its access token expired, and renewing it failed: " + lastCause(msg) + "."}
 		x.Next = []string{"Check your internet connection and run it again", "If it keeps failing, sign in again: `vf auth login`"}
+		return x
+	}
+	var body *flagutil.BodyError
+	if errors.As(err, &body) {
+		x.Type = "invalid_body"
+		x.Why = []string{"The request wasn't sent.", "You passed: " + body.DisplayValue()}
+		takes := "The body"
+		if !body.Stdin && body.Flag != "" {
+			takes = "--" + body.Flag
+		}
+		if body.Takes != "" {
+			x.Next = append(x.Next, takes+" takes "+body.Takes+": "+help+" shows what goes in it")
+		} else {
+			x.Next = append(x.Next, help+" shows what the body takes")
+		}
 		return x
 	}
 	if errors.Is(err, flagutil.ErrStdinEmpty) {
@@ -245,8 +269,12 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		x.Next = []string{help + " shows what each flag takes"}
 		return x
 	}
+	var missing *flagutil.MissingFlagsError
+	if errors.As(err, &missing) {
+		return explainMissingFlags(cmd, missing.Flags) // missingflags.go
+	}
 	if m := missingFlagRE.FindStringSubmatch(msg); m != nil {
-		return explainMissingFlag(cmd, m[1])
+		return explainMissingFlags(cmd, []string{m[1]})
 	}
 	if m := configFileRE.FindStringSubmatch(msg); m != nil {
 		x.Type = "config_error"
@@ -298,40 +326,17 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		x.Next = []string{"`vf auth signup` on its own opens the signup page", "If you already have an account and a key: `vf auth login --manual`"}
 	case strings.HasPrefix(msg, "only https://www.voiceflow.com/docs URLs are supported"):
 		x.Next = []string{"Search the docs instead: `vf docs search <words>`"}
+	case badArgsRE.MatchString(msg): // exits 2, as a usage error: exitcode.go
+		x.Next = []string{help + " shows the arguments it takes"}
+	case badInputRE.MatchString(msg):
+		x.Type = "invalid_flag_value"
+		x.Why = []string{"The request wasn't sent."}
+		x.Next = []string{help + " shows what each flag takes"}
 	default:
 		x.Type = "error"
 		if lines := strings.Split(strings.TrimSpace(msg), "\n"); len(lines) > 1 {
 			x.Why = trimAll(lines[1:])
 		}
-	}
-	return x
-}
-
-// explainMissingFlag says where the value of a missing flag comes from: for
-// an ID, the list command that shows it; at a terminal, the picker.
-func explainMissingFlag(cmd *cobra.Command, flag string) output.Explanation {
-	x := output.Explanation{
-		Type:  "missing_flag",
-		Title: cmd.CommandPath() + " needs --" + flag,
-	}
-	switch {
-	case output.IsAgentMode():
-		x.Why = []string{"vf doesn't ask for missing values in agent mode."}
-	case func() bool { v, _ := flagutil.GetBoolFlag(cmd, "no-interactive"); return v }():
-		x.Why = []string{"--no-interactive is set, so vf didn't ask for it."}
-	case !interactive.IsInteractive(cmd):
-		x.Why = []string{"vf asks for missing values only at a terminal, and this isn't one."}
-	}
-	if list := listCommandFor(cmd, flag); list != "" {
-		x.Next = append(x.Next, "`"+list+"` shows the values it takes")
-	}
-	x.Next = append(x.Next, "Pass it: `"+cmd.CommandPath()+" --"+flag+" <value>`")
-	if body, ok := flagutil.StdinLeftUnread(cmd, flag); ok {
-		x.Why = append(x.Why, "Body flags were given, so vf didn't read stdin.")
-		x.Next = append([]string{"If it's in the body on stdin, add --" + body + " - to read it: the flags still win"}, x.Next...)
-	}
-	if interactive.HasPicker(flag) && !output.IsAgentMode() && !interactive.IsInteractive(cmd) {
-		x.Next = append(x.Next, "At a terminal, without --no-interactive, vf lets you pick it from a list")
 	}
 	return x
 }
@@ -384,6 +389,27 @@ func unknownSubcommand(root *cobra.Command, args []string) (*cobra.Command, erro
 	_ = cmd.ParseFlags(rest)
 	output.InitAgentMode(cmd)
 	return cmd, fmt.Errorf("unknown command %q for %q", flags.Arg(0), cmd.CommandPath())
+}
+
+// parseFlagsAfterError reads the flags cobra didn't reach because a flag
+// before them was wrong, so -o json, --jq and --agent-mode decide how that
+// error is reported, as they do for any other: 'vf project get --nosuch
+// -o json' is reported as JSON. Unknown flags are skipped; a flag that is
+// wrong in another way stops it again.
+func parseFlagsAfterError(cmd *cobra.Command) {
+	_, rest, err := cmd.Root().Find(commandLine())
+	if err != nil {
+		return
+	}
+	flags := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
+	flags.SetOutput(discard{})
+	flags.ParseErrorsAllowlist.UnknownFlags = true
+	flags.AddFlagSet(cmd.Flags())
+	flags.AddFlagSet(cmd.InheritedFlags())
+	_ = flags.Parse(rest)
+	if f := flags.Lookup("agent-mode"); f != nil && f.Changed {
+		output.InitAgentMode(cmd)
+	}
 }
 
 // commandLine is the arguments Execute runs, which cobra reads from os.Args.

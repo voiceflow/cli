@@ -469,10 +469,13 @@ never both:
   command doesn't fail the same way.
 - **Off a terminal** it is `Error: …` and `-`, with commands in 'quotes', so CI
   logs stay greppable and steps stay pasteable.
-- **In agent mode** the same content is one JSON object on stderr:
-  `error_type`, `message`, `explanation` (why), `hints` (the next steps, with
-  commands in 'quotes'), `docs_url`, plus every key the response carried. A
-  server's own `hints` and `docs_url` win over vf's.
+- **In agent mode**, and with `-o json` or `--jq`, the same content is one
+  JSON object on stderr with the same keys for every error
+  (internal/output/envelope.go): `error` (the headline), `error_type`,
+  `exit_code`, `message`, `explanation` (why), `details`, `hints` (the next
+  steps, with commands in 'quotes'), `docs_url`, and for an API error
+  `status_code` and the response itself under `body`. A server's own `hints`
+  and `docs_url` win over vf's.
 - **Unknown words** suggest the nearest: `Did you mean 'vf workspace list'?`,
   `Did you mean '--name'?`.
 - **Fail before sending** whatever can be checked locally: a missing

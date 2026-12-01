@@ -92,22 +92,29 @@ func TestEveryExampleRunsAsWritten(t *testing.T) {
 				t.Errorf("%s: example %q: %v", c.CommandPath(), line, err)
 				continue
 			}
+			if err := found.ValidateArgs(found.Flags().Args()); err != nil { // strayargs.go
+				t.Errorf("%s: example %q: %v", c.CommandPath(), line, err)
+				continue
+			}
 			if i == 0 {
 				c.LocalFlags().VisitAll(func(f *pflag.Flag) {
-					if !isRequired(f) || f.Hidden || f.Changed {
-						return
-					}
-					// A union's variants are alternatives: one of them, or
-					// the union's JSON, is enough.
-					if base, _, ok := strings.Cut(f.Name, "."); ok && unionSetIn(args, base) {
+					if !isRequired(f) || needsAForm(f) || f.Hidden || f.Changed || flagutil.StoodInFor(c, flagsIn(args), f.Name) {
 						return
 					}
 					t.Errorf("%s: example %q leaves out required --%s", c.CommandPath(), line, f.Name)
 				})
+				// A form given through its flags needs each field it requires.
+				c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+					with := f.Annotations[flagutil.RequiredWithForm]
+					if len(with) == 0 || f.Hidden || f.Changed || !formFlagsIn(args, with[0]) {
+						return
+					}
+					t.Errorf("%s: example %q gives --%s.* but leaves out --%s", c.CommandPath(), line, with[0], f.Name)
+				})
 				// A union that isn't optional, like a body that is one as a
 				// whole, needs one of its forms.
 				c.LocalFlags().VisitAll(func(f *pflag.Flag) {
-					if len(f.Annotations[flagutil.UnionNeedsAForm]) > 0 && !f.Hidden && !unionSetIn(args, f.Name) {
+					if len(f.Annotations[flagutil.UnionNeedsAForm]) > 0 && !f.Hidden && !unionSetIn(args, f.Name) && !flagutil.StoodInFor(c, flagsIn(args), f.Name) {
 						t.Errorf("%s: example %q gives --%s none of its forms", c.CommandPath(), line, f.Name)
 					}
 				})
@@ -119,6 +126,17 @@ func TestEveryExampleRunsAsWritten(t *testing.T) {
 	if checked < 250 {
 		t.Errorf("checked only %d examples", checked)
 	}
+}
+
+// formFlagsIn reports whether args give the form through its field flags
+// (--form.field), not as JSON.
+func formFlagsIn(args []string, form string) bool {
+	for _, a := range args {
+		if strings.HasPrefix(a, "--"+form+".") {
+			return true
+		}
+	}
+	return false
 }
 
 func TestFixExample(t *testing.T) {

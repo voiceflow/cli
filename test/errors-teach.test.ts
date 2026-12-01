@@ -64,7 +64,7 @@ afterAll(() => {
 describe('no-token preflight', () => {
   it('fails before any network call with setup guidance', async () => {
     const result = await $vf(['workspace', 'list', '--server-url', 'http://127.0.0.1:1']); // unroutable — must not be contacted
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(3); // not signed in
 
     const envelope = parseEnvelope(result.stderr);
     expect(envelope.error_type).toBe('authentication_error');
@@ -86,7 +86,7 @@ describe('no-token preflight', () => {
     const result = await execa({ reject: false, env: { CLAUDECODE: '1', CLAUDE_CODE: '', VF_TOKEN: '' }, stdin: 'ignore' })(
       VF, ['workspace', 'list', '--server-url', 'http://127.0.0.1:1'],
     );
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(3);
     const envelope = parseEnvelope(result.stderr); // agent-mode structured envelope, not pretty output
     expect(envelope.error_type).toBe('authentication_error');
   });
@@ -110,7 +110,7 @@ describe('required-flag preflight', () => {
   it('fails locally with the exact flag name when a required path param is missing', async () => {
     // Unroutable server: proves the request never leaves the machine.
     const result = await $vf(['project', 'get', '--token', 'vfp_x', '--server-url', 'http://127.0.0.1:1']);
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error
     const envelope = parseEnvelope(result.stderr);
     expect(envelope.error_type).toBe('missing_flag');
     expect(envelope.error).toBe('vf project get needs --project-id');
@@ -118,11 +118,30 @@ describe('required-flag preflight', () => {
     expect(result.stderr).not.toContain('statusCode'); // no server round-trip happened
   });
 
+  it('names every missing flag in one run, with one command line that gives them', async () => {
+    // It used to take a run per flag: --environment-alias, then --color-param.
+    const args = ['variable', 'create', '-p', 'p1', '-n', 'hi', '--token', 'vfp_x', '--server-url', 'http://127.0.0.1:1'];
+    const result = await $vf(args);
+    expect(result.exitCode).toBe(2);
+    const envelope = parseEnvelope(result.stderr);
+    expect(envelope.error).toBe('vf variable create needs --environment-alias and --color-param');
+    expect(envelope.details).toEqual([
+      { flag: '--environment-alias', message: 'required' },
+      { flag: '--color-param', message: 'required' },
+    ]);
+    const lines = (envelope.hints as string[]).filter((h) => h.startsWith('Pass'));
+    expect(lines).toEqual(["Pass them: 'vf variable create --name hi --project-id p1 --environment-alias <value> --color-param <value>'"]);
+
+    const human = await $vf([...args, '--agent-mode=false', '--no-interactive']);
+    expect(human.exitCode).toBe(2);
+    expect(human.stderr).toContain('Error: vf variable create needs --environment-alias and --color-param');
+  });
+
   it('is not bypassed by piped stdin on params-only commands', async () => {
     const result = await execa({ reject: false, env: { ...AGENT_ENV }, input: '{}' })(
       VF, ['project', 'get', '--token', 'vfp_x', '--server-url', 'http://127.0.0.1:1'],
     );
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain('needs --project-id');
     expect(result.stderr).not.toContain('statusCode');
   });
@@ -135,14 +154,14 @@ describe('required-flag preflight', () => {
     ]);
     // The mock replies 401 — reaching it proves the body path was not blocked locally.
     const envelope = parseEnvelope(result.stderr);
-    expect(envelope.statusCode).toBe(401);
+    expect(envelope.status_code).toBe(401);
   });
 });
 
 describe('error hint injection', () => {
   it('injects a list-command hint and docs_url on 404', async () => {
     const result = await $vf(['project', 'get', '--project-id', 'missing', '--token', 'vfp_x', '--server-url', mockURL]);
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(4); // not found
 
     const envelope = parseEnvelope(result.stderr);
     expect(envelope.error_type).toBe('not_found');
@@ -221,7 +240,7 @@ describe('human-mode errors print once', () => {
 
   it('prints an API error once, with why and what next', async () => {
     const result = await human(['project', 'get', '--project-id', 'missing', '--server-url', mockURL]);
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(4); // not found
     expect(result.stderr).toContain("Error: Couldn't get project | HTTP 404 Not Found");
     expect(result.stderr.split('Project not found').length - 1, result.stderr).toBe(1);
     expect(result.stderr).toContain("'vf project list' lists the IDs you can use");
@@ -237,14 +256,14 @@ describe('human-mode errors print once', () => {
 
   it('fails on a word a command group does not know, instead of printing its help', async () => {
     const result = await human(['workspace', 'lsit']);
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error
     expect(result.stderr).toContain('vf workspace has no command "lsit"');
     expect(result.stderr).toContain("Did you mean 'vf workspace list'?");
   });
 
   it('refuses an unusable --jq before sending a write', async () => {
     const result = await human(['project', 'create', '--body', '{"name":"x","workspaceID":"w","type":"webchat"}', '--server-url', mockURL, '--jq', '.[']);
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error
     expect(result.stderr).toContain('invalid --jq expression');
     expect(result.stderr).toContain("The request wasn't sent.");
   });

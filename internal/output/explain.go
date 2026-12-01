@@ -11,8 +11,9 @@
 //	    vf project list  lists the projects you can use
 //	  Docs: https://www.voiceflow.com/docs/cli/commands/project
 //
-// and Envelope adds the same content to the JSON error an agent or a script
-// reads, as explanation, hints (the next steps) and docs_url.
+// and the same content is the JSON error an agent or a script reads
+// (envelope.go): error, message, explanation, hints (the next steps), details
+// and docs_url, with the code the process exits with as exit_code.
 //
 // Steps name commands in `backticks`: Render draws them in Accent, and the
 // JSON gets them in 'single quotes', the convention every other hint uses.
@@ -44,13 +45,14 @@ import (
 
 // Explanation is what vf tells someone about a failure.
 type Explanation struct {
-	Type    string   // error_type, for machines: authentication_error, not_found, …
-	Title   string   // what happened, on one line
-	Message string   // the server's own message, when it says more than the status
-	Why     []string // the likely cause, most likely first
-	Details []string // field errors from the response: "name: Required (--name)"
-	Next    []string // what to do, each a step someone can take
-	Docs    string   // the page that covers the command
+	Type    string       // error_type, for machines: authentication_error, not_found, …
+	Title   string       // what happened, on one line
+	Message string       // the server's own message, when it says more than the status
+	Why     []string     // the likely cause, most likely first
+	Details []FieldError // field errors from the response: "name: Required"
+	Next    []string     // what to do, each a step someone can take
+	Docs    string       // the page that covers the command
+	Status  int          // the HTTP status that came back, or 0 when none did
 }
 
 // Credential is what vf signs its requests with, so a 401 or 403 can be
@@ -179,8 +181,9 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 		Type:    classifyErrorType(status),
 		Title:   action(cmd) + " · HTTP " + strconv.Itoa(status) + " " + http.StatusText(status),
 		Message: vfCommandNames(cmd, serverMessage(status, fields, body)), // hintfit.go
-		Details: fieldErrors(cmd, fields),
+		Details: fieldErrors(cmd, readableFormats(fields)),                // fieldformat.go: a format, not its regex
 		Docs:    docsFor(cmd),
+		Status:  status,
 	}
 	cred := DescribeCredential(cmd)
 
@@ -451,32 +454,6 @@ func explainTransport(cmd *cobra.Command, err error) (Explanation, bool) {
 	return x, true
 }
 
-// Envelope adds an explanation to a JSON error object, keeping every key the
-// response already has: a server's own hints and docs win.
-func Envelope(m map[string]interface{}, x Explanation) {
-	if _, has := m["error_type"]; !has && x.Type != "" && IsAgentMode() {
-		m["error_type"] = x.Type
-	}
-	if _, has := m["message"]; !has && x.Title != "" {
-		m["message"] = x.Title
-	}
-	if why := strings.Join(x.Why, " "); why != "" {
-		if _, has := m["explanation"]; !has {
-			m["explanation"] = Plain(why)
-		}
-	}
-	if _, has := m["hints"]; !has && len(x.Next) > 0 {
-		hints := make([]string, len(x.Next))
-		for i, step := range x.Next {
-			hints[i] = Plain(step)
-		}
-		m["hints"] = hints
-	}
-	if _, has := m["docs_url"]; !has && x.Docs != "" {
-		m["docs_url"] = x.Docs
-	}
-}
-
 // Render writes x for a person:
 //
 //	✗ <Title>
@@ -502,7 +479,9 @@ func Render(cmd *cobra.Command, x Explanation) {
 		under = append(under, forPeople(x.Message))
 	}
 	under = append(under, x.Why...)
-	under = append(under, x.Details...)
+	for _, d := range x.Details {
+		under = append(under, d.String())
+	}
 	if len(under) > 0 {
 		fmt.Fprintln(w, u.Under(under...))
 	}
@@ -517,28 +496,16 @@ func Render(cmd *cobra.Command, x Explanation) {
 	}
 }
 
-// Report prints x where it belongs, as JSON in agent mode and for a person
-// otherwise, and returns err marked as reported.
+// Report prints x where it belongs, as the JSON envelope in agent mode or
+// with -o json or --jq (envelope.go), and for a person otherwise, and returns
+// err marked as reported and with its exit code.
 func Report(cmd *cobra.Command, x Explanation, err error) error {
-	if IsAgentMode() {
-		m := map[string]interface{}{"error": x.Title}
-		if x.Message != "" {
-			m["message"] = x.Title + ": " + x.Message
-		}
-		Envelope(m, x)
-		if len(x.Details) > 0 {
-			m["details"] = x.Details
-		}
-		// No HTML escaping: a step such as "--project-id <value>" should
-		// read as written, not as "\u003cvalue\u003e".
-		enc := json.NewEncoder(cmd.ErrOrStderr())
-		enc.SetEscapeHTML(false)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(m)
-		return AlreadyReported(err)
+	if WantsJSONError(cmd) {
+		writeEnvelope(cmd.ErrOrStderr(), x, err)
+		return reported(x, err)
 	}
 	Render(cmd, x)
-	return AlreadyReported(err)
+	return reported(x, err)
 }
 
 var codeSpan = regexp.MustCompile("`([^`]+)`")
@@ -707,11 +674,11 @@ func serverMessage(status int, fields map[string]interface{}, body string) strin
 
 // fieldErrors lists the per-field errors a response carries, each with the
 // flag that sets the field when cmd has one.
-func fieldErrors(cmd *cobra.Command, fields map[string]interface{}) []string {
+func fieldErrors(cmd *cobra.Command, fields map[string]interface{}) []FieldError {
 	if fields == nil {
 		return nil
 	}
-	var out []string
+	var out []FieldError
 	if list, ok := fields["details"].([]interface{}); ok {
 		for _, item := range list {
 			d, ok := item.(map[string]interface{})
@@ -726,17 +693,14 @@ func fieldErrors(cmd *cobra.Command, fields map[string]interface{}) []string {
 			if path == "" && msg == "" {
 				continue
 			}
-			line := strings.TrimPrefix(path+": "+msg, ": ")
-			if flag := flagForField(cmd, path); flag != "" {
-				line += " (" + flag + ")"
-			}
-			out = append(out, line)
+			code, _ := d["code"].(string)
+			out = append(out, FieldError{Field: path, Flag: flagForField(cmd, path), Message: msg, Code: code})
 		}
 	}
 	if list, ok := fields["message"].([]interface{}); ok {
 		for _, item := range list {
 			if s, ok := item.(string); ok {
-				out = append(out, s)
+				out = append(out, FieldError{Message: s})
 			}
 		}
 	}

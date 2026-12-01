@@ -4,6 +4,8 @@ package output
 
 import (
 	"bytes"
+	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -11,10 +13,21 @@ import (
 )
 
 func table(t *testing.T, content any) (string, error) {
+	return tableAt(t, content, 0)
+}
+
+// tableAt prints content as a table width columns wide.
+func tableAt(t *testing.T, content any, width int) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := printTableOf(&out, content)
+	err := writeTableOf(&out, content, width)
 	return out.String(), err
+}
+
+// columnsOf splits a table line into its cells: columns are two or more
+// spaces apart, and a header's words one.
+func columnsOf(line string) []string {
+	return regexp.MustCompile(` {2,}`).Split(strings.TrimSpace(line), -1)
 }
 
 // {"environments": [...]} prints its environments as rows.
@@ -41,7 +54,7 @@ func TestATableShowsTheRowsAndThePlainFieldsUnderThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, footer, ok := strings.Cut(out, "\n\n")
-	if !ok || !strings.Contains(rows, "6b0c-transcript") || !strings.Contains(footer, "HASMORE") {
+	if !ok || !strings.Contains(rows, "6b0c-transcript") || !strings.Contains(footer, "HAS MORE") {
 		t.Errorf("want the rows, a blank line, then returned and hasMore; got:\n%s", out)
 	}
 }
@@ -63,5 +76,154 @@ func TestATableOfTwoListsFailsAndSaysWhatToUse(t *testing.T) {
 	_, err := table(t, twoLists{})
 	if err == nil || !strings.Contains(err.Error(), "tests, runs") || !strings.Contains(err.Error(), "-o json") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// The SDK marshals through a map, so its JSON comes with sorted keys. The
+// columns follow the Go type's fields instead, which is the API's order,
+// with the id and name first.
+func TestATableKeepsTheAPIsColumnOrder(t *testing.T) {
+	description := "Fired when a parcel ships"
+	out, err := table(t, &components.StableEventListResponse{Events: []components.StableEvent{
+		{ID: "6b0d-event", Name: "Order Shipped", RequestName: "Order_Shipped", Description: &description},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := columnsOf(strings.SplitN(out, "\n", 2)[0])
+	want := []string{"ID", "NAME", "REQUEST NAME", "DESCRIPTION", "IS SYSTEM", "CREATED AT", "UPDATED AT"}
+	if strings.Join(header, "|") != strings.Join(want, "|") {
+		t.Errorf("header %q, want %q", header, want)
+	}
+}
+
+// An empty list still prints as a table's rows, and a record's empty list
+// of rows isn't a column.
+func TestATableOfAnEmptyListSaysEmpty(t *testing.T) {
+	out, err := table(t, &components.StableEnvironmentListResponse{Environments: []components.StableEnvironment{}})
+	if err != nil || strings.TrimSpace(out) != "(empty)" {
+		t.Errorf("got %v:\n%s", err, out)
+	}
+	out, err = table(t, &components.StableEnvironmentListResponse{Environments: []components.StableEnvironment{{Alias: "main", Name: "Main"}}})
+	if err != nil || strings.Contains(out, "RELEASES") {
+		t.Errorf("an environment's empty releases aren't a column: %v\n%s", err, out)
+	}
+}
+
+// human-poweruser:F1's events, whose rows wrapped mid-word at 72, 100 and
+// 160 columns.
+func wideEvents() *components.StableEventListResponse {
+	long := "Fired by the shop backend when a parcel leaves the warehouse and gets a tracking number"
+	short := "Line one\nline two"
+	workflow := "6b0dafba297e8fc83d5487ff"
+	return &components.StableEventListResponse{Events: []components.StableEvent{
+		{ID: "6b0dafba297e8fc83d548802", Name: "Order Shipped", RequestName: "Order_Shipped", Description: &long},
+		{ID: "6b0dafba297e8fc83d548803", Name: "Refund", RequestName: "Refund", Description: &short, WorkflowID: &workflow, IsSystem: true},
+	}}
+}
+
+// At a terminal, the table fits: the widest columns are cut with "…", an ID
+// never is, and columns that don't fit even cut are named under it.
+func TestATableFitsTheTerminalsWidth(t *testing.T) {
+	for _, width := range []int{72, 100, 160} {
+		out, err := tableAt(t, wideEvents(), width)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+		for _, line := range lines {
+			if n := len([]rune(line)); n > width {
+				t.Errorf("at %d columns, a line is %d wide:\n%s", width, n, out)
+			}
+		}
+		for _, id := range []string{"6b0dafba297e8fc83d548802", "6b0dafba297e8fc83d548803"} {
+			if !strings.Contains(out, id) {
+				t.Errorf("at %d columns, ID %s was cut:\n%s", width, id, out)
+			}
+		}
+		if !strings.Contains(out, "Fired by the sh") || !strings.Contains(out, "…") {
+			t.Errorf("at %d columns, the description should be cut, not dropped:\n%s", width, out)
+		}
+		if width == 72 && !strings.Contains(out, "(Left out to fit 72 columns: WORKFLOW ID, IS SYSTEM,") {
+			t.Errorf("at 72 columns, the columns left out should be named:\n%s", out)
+		}
+	}
+
+	// Off a terminal nothing is cut.
+	out, err := table(t, wideEvents())
+	if err != nil || strings.Contains(out, "…") || !strings.Contains(out, "gets a tracking number") || strings.Contains(out, "Left out") {
+		t.Errorf("with no width, nothing is cut: %v\n%s", err, out)
+	}
+}
+
+// A cell is one line, so a description with a newline doesn't push the rows
+// below it out of their columns.
+func TestATableCellIsOneLine(t *testing.T) {
+	out, err := table(t, wideEvents())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[2], "Line one line two") {
+		t.Errorf("want a header and two rows:\n%s", out)
+	}
+}
+
+// Credits read 0.9714999999999999. A number keeps at most four decimals, a
+// small one three significant digits, and a whole number every digit.
+func TestATableRoundsNumbers(t *testing.T) {
+	for literal, want := range map[string]string{
+		"0.9714999999999999": "0.9715",
+		"1.0150000000000001": "1.015",
+		"0.000012345":        "0.0000123",
+		"1796059460997":      "1796059460997",
+		"9007199254740993":   "9007199254740993",
+		"2.5e-7":             "0.00000025",
+		"42.0":               "42",
+	} {
+		if got := cellText(json.Number(literal)); got != want {
+			t.Errorf("%s shows as %s, want %s", literal, got, want)
+		}
+	}
+	out, err := table(t, &components.StableTestRunResponse{Run: components.StableTestRun{ID: "R1", TotalCredits: 0.9714999999999999}})
+	if err != nil || !strings.Contains(out, "0.9715") || strings.Contains(out, "0.97149") {
+		t.Errorf("got %v:\n%s", err, out)
+	}
+}
+
+// The project every row is in is what was asked about, not a column; it is
+// when rows differ.
+func TestATableLeavesOutTheProjectEveryRowShares(t *testing.T) {
+	list := func(projects ...string) *components.StableTranscriptPropertyListResponse {
+		res := &components.StableTranscriptPropertyListResponse{}
+		for i, p := range projects {
+			res.Properties = append(res.Properties, components.StableTranscriptProperty{ID: string(rune('a' + i)), Name: "rating", ProjectID: p})
+		}
+		return res
+	}
+	out, err := table(t, list("p1", "p1"))
+	if err != nil || strings.Contains(out, "PROJECT ID") {
+		t.Errorf("one project: %v\n%s", err, out)
+	}
+	out, err = table(t, list("p1", "p2"))
+	if err != nil || !strings.Contains(out, "PROJECT ID") {
+		t.Errorf("two projects: %v\n%s", err, out)
+	}
+}
+
+// A record's values are cut to fit too.
+func TestATableRecordFitsTheTerminalsWidth(t *testing.T) {
+	description := strings.Repeat("A coffee shop agent that takes orders. ", 5)
+	out, err := tableAt(t, &components.StableProjectResponse{Project: components.StableProject{ID: "6b0c-project", Name: "Coffee", Description: &description}}, 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+		if n := len([]rune(line)); n > 60 {
+			t.Errorf("a line is %d wide:\n%s", n, out)
+		}
+	}
+	if !strings.Contains(out, "A coffee shop agent") || !strings.Contains(out, "…") {
+		t.Errorf("the description should be cut:\n%s", out)
 	}
 }

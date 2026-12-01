@@ -6,6 +6,13 @@
 // the variable and then reported an error, and running it again made a
 // second one. An unknown --output-format was never reported at all: Result
 // fell through to its YAML-like default and exited 0.
+//
+// PrepareCallOpts checks both before the command's own request. But forms,
+// pickers, a draft's compile and `vf docs search` come earlier or don't call
+// it, and `test run create-suite --wait` kept a copy of the check. So the
+// root command now checks --jq before any command runs, and the copy calls
+// CompileJq. A filter that parses and still fails on the response is
+// jqfail.go's.
 
 package output
 
@@ -35,18 +42,29 @@ func ValidateOutputFlags(cmd *cobra.Command) error {
 	if format != "" && !contains(OutputFormats, format) {
 		return fmt.Errorf("invalid value for %s: %q; valid options: %s", source, format, strings.Join(OutputFormats, ", "))
 	}
+	return ValidateJq(cmd)
+}
+
+// ValidateJq rejects a --jq expression that cannot run. The root command
+// calls it before any command runs, so a typo fails before a form opens or
+// a request is sent: a picker's list, a draft's compile, a docs search.
+func ValidateJq(cmd *cobra.Command) error {
 	if expr, _ := flagutil.GetStringFlag(cmd, "jq"); expr != "" {
-		// Compiling as well as parsing catches a function that does not
-		// exist, which parses fine.
-		query, err := gojq.Parse(expr)
-		if err == nil {
-			_, err = gojq.Compile(query)
-		}
-		if err != nil {
+		if err := CompileJq(expr); err != nil {
 			return fmt.Errorf("invalid --jq expression %q: %w", expr, err)
 		}
 	}
 	return nil
+}
+
+// CompileJq reports why expr cannot run, or nil. Compiling as well as
+// parsing catches a function that does not exist, which parses fine.
+func CompileJq(expr string) error {
+	query, err := gojq.Parse(expr)
+	if err == nil {
+		_, err = gojq.Compile(query)
+	}
+	return err
 }
 
 func contains(list []string, s string) bool {

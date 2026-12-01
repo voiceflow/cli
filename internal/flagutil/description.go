@@ -22,10 +22,32 @@
 // descriptions across eight generated files — would be twelve standing merge
 // conflicts that silently stop covering a thirteenth flag the day the spec adds
 // one.
+//
+// It also gives a flag words where the spec gave it none. The generator fills
+// the gap with the flag's type, which help already shows, or with a generated
+// type name:
+//
+//	-p, --project-id string            [required]
+//	    --timezone string              string value
+//	    --overwrite string             JSON value (one of: boolean | StableDocumentController_createText_overwrite_enum)
+//	    --body-param.boolean string    StableEvaluationCreateRequest_Boolean variant as JSON
+//	    --description string           An optional description … (default "null")
+//
+// describeFlag gives the flags every command shares (--project-id,
+// --environment-alias, --user-id) a real description, an ID flag "The
+// workflow's ID", and a few common names their meaning; drops a placeholder
+// that only repeats the type; lists a boolean-or-enum union's values; and
+// names a union's forms by what the user types. hideNullDefault drops
+// `(default "null")`: leaving the flag out sends null, which it does anyway.
 
 package flagutil
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+
+	"github.com/spf13/cobra"
+)
 
 // flagDescription prepares an OpenAPI description for use as a pflag usage
 // string, neutralizing backticks so they cannot be read as a value placeholder.
@@ -34,4 +56,125 @@ func flagDescription(description string) string {
 		return description
 	}
 	return strings.ReplaceAll(description, "`", "'")
+}
+
+// sharedFlags are the flags most commands take, described the same way on
+// every one. A spec description that names the subject (an analytics
+// filter's "The ID or alias of the environment to filter results by") is
+// kept; a missing one, or one the spec copied from a neighbouring field
+// ("Addresses one message on one tool" on --project-id), is replaced.
+var sharedFlags = map[string]struct{ subject, text string }{
+	"project-id":        {"project", "The project's ID: in Creator, under the agent's Settings → General, or from 'vf project list'."},
+	"environment-alias": {"environment", "The environment's alias, such as main or dev; 'vf environment list' lists them."},
+	"user-id":           {"user", "Any string that names the conversation's user. Use the same one to continue the conversation."},
+}
+
+// commonFlags describe a name that means one thing wherever the spec left it
+// undescribed.
+var commonFlags = map[string]string{
+	"timezone": "A time zone name, such as America/New_York.",
+	"cursor":   "The cursor the previous page returned, to get the next one.",
+	"global":   "The agent's own, not a playbook's.",
+}
+
+// placeholders are what the generator writes for an undescribed field: its
+// type, which help shows already.
+var placeholders = map[string]bool{"string value": true, "number value": true, "integer value": true, "boolean flag": true}
+
+// describeFlag is m with a description that says what the flag is: see the
+// top of this file.
+func describeFlag(m FlagMeta) FlagMeta {
+	m.Description = describe(m.FlagName, m.Kind, m.Description)
+	if m.Union != nil {
+		u := *m.Union // the generated metadata is shared; leave it as it is
+		u.TypeDescription = unionValues(u.TypeDescription)
+		u.Variants = append([]UnionVariantMeta(nil), u.Variants...)
+		for i, v := range u.Variants {
+			if generated, ok := strings.CutSuffix(v.Description, " variant as JSON"); ok && !strings.Contains(generated, " ") {
+				u.Variants[i].Description = formAsJSON(m.FlagName, v)
+			}
+		}
+		m.Union = &u
+	}
+	return m
+}
+
+// DescribeFlag is m as help describes it, for the other places that show a
+// flag's description, such as a form's field.
+func DescribeFlag(m FlagMeta) FlagMeta { return describeFlag(m) }
+
+// describe is the description of the flag name: the spec's own when it says
+// something, a better one when it doesn't. Its "(options: …)" and
+// "[required]" stay.
+func describe(name string, kind FlagKind, description string) string {
+	text, required := strings.CutSuffix(strings.TrimSpace(description), "[required]")
+	text = strings.TrimSpace(text)
+	options := ""
+	if strings.HasPrefix(text, "options: ") {
+		text, options = "", text
+	} else if i := strings.LastIndex(text, " (options: "); i >= 0 && strings.HasSuffix(text, ")") {
+		text, options = text[:i], strings.TrimSuffix(text[i+2:], ")")
+	}
+
+	base := name[strings.LastIndexByte(name, '.')+1:] // a form's field: body-param.agent.test-id
+	shared, isShared := sharedFlags[base]
+	switch {
+	case isShared && !strings.Contains(strings.ToLower(text), shared.subject):
+		text = shared.text
+	case text != "" && !placeholders[text]:
+		// the spec's own words
+	case commonFlags[base] != "":
+		text = commonFlags[base]
+	case kind == FlagKindBool && strings.HasPrefix(base, "include-"):
+		text = "Include the " + strings.ReplaceAll(strings.TrimPrefix(base, "include-"), "-", " ") + " in the response."
+	case strings.HasSuffix(base, "-id"):
+		text = "The " + strings.ReplaceAll(strings.TrimSuffix(base, "-id"), "-", " ") + "'s ID."
+	default:
+		text = "" // help shows the type already
+	}
+
+	out := text
+	switch {
+	case options != "" && out != "":
+		out += " (" + options + ")"
+	case options != "":
+		out = options
+	}
+	if required {
+		out = strings.TrimSpace(out + " [required]")
+	}
+	return out
+}
+
+// booleanOrEnum is a union of a boolean and its string form, which the
+// generator writes with the enum's type name:
+// "JSON value (one of: boolean | StableDocumentController_createText_overwrite_enum)".
+var booleanOrEnum = regexp.MustCompile(`^JSON value \(one of: boolean \| [A-Z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+_enum\)$`)
+
+// unionValues lists the values of a union that is a boolean or its string
+// form in place of the enum's type name. Every such enum's values are "true"
+// and "false"; TestBooleanEnumsAreTrueAndFalse checks the next one too.
+func unionValues(typeDescription string) string {
+	if booleanOrEnum.MatchString(typeDescription) {
+		return "true or false"
+	}
+	return typeDescription
+}
+
+// formAsJSON describes the flag that takes a union's form v whole, as JSON,
+// by the name the user types for it rather than its generated type name.
+func formAsJSON(union string, v UnionVariantMeta) string {
+	form := strings.TrimPrefix(v.FlagName, union+".")
+	if v.CanExpand && len(v.Fields) > 0 {
+		return "The " + form + " form as JSON, instead of its --" + v.FlagName + ".* flags."
+	}
+	return "The " + form + " form as JSON."
+}
+
+// hideNullDefault keeps help from showing (default "null") on a flag that
+// sends null when it is left out, which is what leaving it out means anyway.
+func hideNullDefault(cmd *cobra.Command, m FlagMeta) {
+	if f := cmd.Flags().Lookup(m.FlagName); f != nil && f.DefValue == "null" {
+		f.DefValue = ""
+	}
 }

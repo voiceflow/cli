@@ -56,6 +56,7 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	httpClient = WrapClientForTimeout(httpClient, timeout) // timeout.go: --timeout covers reading the response too
 	httpClient = WrapClientForSpinner(cmd, httpClient)     // spinner.go: ✻ while a request is in flight
 	httpClient = WrapClientForDiagnostics(cmd, httpClient)
+	httpClient = WrapClientForConfirm(cmd, httpClient) // confirm.go: a delete asks before it sends, at a terminal
 	sdkOpts = append(sdkOpts, sdk.WithClient(httpClient))
 	return sdk.New(sdkOpts...), nil
 }
