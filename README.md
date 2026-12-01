@@ -662,6 +662,8 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`integration-usage`](docs/vf_analytics_query_integration-usage.md) - Query integration usage
 * [`unique-user-count`](docs/vf_analytics_query_unique-user-count.md) - Query unique user count
 * [`objective-metrics`](docs/vf_analytics_query_objective-metrics.md) - Query objective metrics
+* [`topics`](docs/vf_analytics_query_topics.md) - Query topics
+* [`topic-details`](docs/vf_analytics_query_topic-details.md) - Query topic details
 
 ### [test](docs/vf_test.md)
 

@@ -12534,7 +12534,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_call_count
@@ -12578,7 +12578,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_call_duration
@@ -12621,7 +12621,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_workspace_transcript_count
@@ -12664,7 +12664,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_project_transcript_count
@@ -12708,7 +12708,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_project_transcript_cost
@@ -12751,7 +12751,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_workspace_interaction_count
@@ -12794,7 +12794,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_project_interaction_count
@@ -12837,7 +12837,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_organization_token_usage
@@ -12880,7 +12880,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_workspace_token_usage
@@ -12923,7 +12923,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_project_token_usage
@@ -12966,7 +12966,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_hourly_organization_token_usage
@@ -13010,7 +13010,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_hourly_project_token_usage
@@ -13053,7 +13053,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_daily_token_usage
@@ -13097,7 +13097,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_entity_token_usage
@@ -13140,7 +13140,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_category_token_usage
@@ -13183,7 +13183,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_playbook_usage
@@ -13227,7 +13227,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_workflow_usage
@@ -13270,7 +13270,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_prompt_usage
@@ -13313,7 +13313,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_intent_usage
@@ -13356,7 +13356,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_function_usage
@@ -13399,7 +13399,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_api_tool_usage
@@ -13442,7 +13442,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_mcp_tool_usage
@@ -13485,7 +13485,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_knowledge_base_document_usage
@@ -13528,7 +13528,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_integration_usage
@@ -13571,7 +13571,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_unique_user_count
@@ -13614,7 +13614,7 @@ paths:
         mcp:
           tool: voiceflow_analytics
           toolDescription: |-
-            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Read-only.
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
             Predecessor: select the project first.
             Successor: search transcripts to drill into the specific conversations behind a metric.
           operation: query_objective_metrics
@@ -13648,6 +13648,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StableAnalyticsQueryObjectiveMetricsResponse'
+      tags:
+        - Analytics
+      security:
+        - token: []
+  /v1/stable/analytics/query/topics/project/{projectID}:
+    post:
+      operationId: StableAnalyticsController_queryTopics
+      x-vf:
+        mcp:
+          tool: voiceflow_analytics
+          toolDescription: |-
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
+            Predecessor: select the project first.
+            Successor: search transcripts to drill into the specific conversations behind a metric.
+          operation: query_topics
+          operationDescription: |-
+            WHAT — What customers ask the assistant about, sorted into topics, over a date range. Returns every topic with its conversations, the rate at which they met the assistant's objective and how many conversations that rate was evaluated over, CSAT, the same numbers for the previous period of equal length, and whether the topic is new.
+            USE WHEN — Asked what customers ask about most, which topics resolve or convert worst, which topics got better or worse, which topics are new or what new things customers ask about, where customers are least satisfied, or what to improve next. Start here before proposing a change to the assistant, unless topics are off for the project. A topic with many conversations and a low or falling `rate` is the strongest lead. When no date range is given, default to the last 30 days.
+            AFTER — voiceflow_analytics.query_topic_details for one topic to see what handled it and read its conversations. voiceflow_transcript.search with a topic's `transcriptFilter` as one of its `filters`, and the same `startDate`, `endDate` and `environmentAlias` as this query, to search further. The filter alone lists the topic's conversations across all dates and environments.
+            DO NOT — Report a null `rate` or `csat` as zero: null means nothing was evaluated or scored. Do not compare with `previous` when it is null. Call a topic new only when `isNew` is true, never because of a recent `createdAt` or a null `previous`, and do not call a topic gone because of a null `previous`. Do not rank topics by `rate` alone: a rate over a handful of conversations is noise, so weigh it by `evaluatedConversations`, the conversations it was computed over, and weigh `csat` by `csatResponses`. Do not draw conclusions while `status` is `collecting`; say topics are still gathering conversations. When `status` is `off`, say topics are turned off and can be turned on from the Topics card on the Analytics page. When `status` is `unavailable`, say topics are not available for this assistant yet, and do not suggest turning them on. In every state but `ready`, or when every topic has 0 `conversations`, go on from objective metrics and transcripts.
+            SCOPE — Published production traffic only. Draft and test sessions are excluded and cannot be requested. Ranges longer than 366 days are rejected.
+        cli:
+          command: analytics query topics
+      x-speakeasy-group: analytics.query
+      x-speakeasy-name-override: topics
+      summary: Query topics
+      description: Query what customers ask about, sorted into topics, and how each topic performs over a date range.
+      parameters:
+        - name: projectID
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableAnalyticsQueryTopicsRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableAnalyticsQueryTopicsResponse'
+      tags:
+        - Analytics
+      security:
+        - token: []
+  /v1/stable/analytics/query/topic-details/project/{projectID}:
+    post:
+      operationId: StableAnalyticsController_queryTopicDetails
+      x-vf:
+        mcp:
+          tool: voiceflow_analytics
+          toolDescription: |-
+            The Analytics dashboard surface — pre-defined widgets for the assistant's objective metric (conversion rate or resolution rate), CSAT, deflection, total chats, total interactions, unique users, latency, credits usage, playbook usage, tool usage, Knowledge Base document usage, time/dollars saved. Also topics: what customers ask about, sorted into topics, with each topic's conversations, objective rate and CSAT. Read-only.
+            Predecessor: select the project first.
+            Successor: search transcripts to drill into the specific conversations behind a metric.
+          operation: query_topic_details
+          operationDescription: |-
+            WHAT — One topic over a date range: the Main Agent, playbooks, workflows, Knowledge Base documents and tools that ran in its conversations, and its most recent conversations with whether each met the assistant's objective and its CSAT score.
+            USE WHEN — A topic looks weak or is getting worse and you need to know which part of the assistant handles it, or want conversations of the topic to read before proposing a fix. The playbook or workflow that runs in most of a weak topic's conversations is the first place to look.
+            BEFORE — voiceflow_analytics.query_topics to find the topic and its `topicID`.
+            AFTER — voiceflow_transcript.get with a `transcriptID` to read a conversation. Then read what handled the topic by its `id`: voiceflow_playbook.get for a `playbook`, voiceflow_workflow.get for a `workflow`, voiceflow_document.get for a `knowledge_base_document`, voiceflow_function.get for a `function`, voiceflow_api_tool.get for an `api_tool`, and voiceflow_agent.get for the Main Agent. An `integration_tool` or `mcp_tool` `id` is a tool name, which these operations do not accept. Call this again with `nextCursor` as `cursor` for older conversations.
+            DO NOT — Read `handledBy` as blame: it lists what ran, not what failed, so read some of the conversations that missed the objective before proposing a change. Do not name the Main Agent as the handler of a topic because it ran: it runs in most conversations. Do not treat an empty `handledBy` as nothing having run; usage is only recorded from October 2026, and `recordedConversations` is the number of conversations it covers. Do not report a null `resolved`, `converted` or `csat` as a failure or a zero. An unknown `topicID`, or topics that are off or not available, return empty lists, not an error.
+            SCOPE — Published production traffic only. Ranges longer than 366 days are rejected.
+        cli:
+          command: analytics query topic-details
+      x-speakeasy-group: analytics.query
+      x-speakeasy-name-override: topic-details
+      summary: Query topic details
+      description: Query what handled the conversations of one topic, and its most recent conversations.
+      parameters:
+        - name: projectID
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableAnalyticsQueryTopicDetailsRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableAnalyticsQueryTopicDetailsResponse'
       tags:
         - Analytics
       security:
@@ -34107,6 +34200,440 @@ components:
       required:
         - endDate
         - startDate
+      additionalProperties: false
+    StableAnalyticsTopicPeriodMetrics:
+      type: object
+      properties:
+        conversations:
+          type: number
+          description: Conversations sorted into the topic in the period. Only conversations that topics have classified are counted, so the total across topics can be lower than all conversations in the period.
+        rate:
+          nullable: true
+          description: Percentage (0-100) of `evaluatedConversations` that met the assistant's objective, rounded to one decimal. Null when none was evaluated or the assistant measures no objective; never report a null as 0%.
+          type: number
+        evaluatedConversations:
+          nullable: true
+          description: Conversations of the topic evaluated against the assistant's objective, which `rate` is computed over. Often fewer than `conversations`. 0 when none was evaluated. Null when the assistant measures no objective.
+          type: number
+        csat:
+          nullable: true
+          description: Mean CSAT survey score, from 1 to 5. Null when no conversation of the topic was scored.
+          type: number
+        csatResponses:
+          type: number
+          description: 'Conversations of the topic with a CSAT score: the base of `csat`.'
+      required:
+        - conversations
+        - rate
+        - evaluatedConversations
+        - csat
+        - csatResponses
+    StableAnalyticsQueryTopicsResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - unavailable
+            - off
+            - collecting
+            - ready
+          description: 'The state of topics for the whole assistant, across all dates and environments, not only the requested range. `ready`: topics are on and have enough conversations to read. `collecting`: topics are on but fewer than 20 conversations are sorted, so the numbers are too thin to draw conclusions from. `off`: topics are turned off for the assistant; they can be turned on from the Topics card on the Analytics page. `unavailable`: topics are not available for this assistant yet, so there is nothing to turn on. When `off` or `unavailable`, `topics` is empty, `previousPeriod` is null, and `other`''s numbers are placeholders, not measurements.'
+          x-enumNames:
+            - UNAVAILABLE
+            - OFF
+            - COLLECTING
+            - READY
+        objective:
+          nullable: true
+          description: What every `rate` measures. Null when the assistant measures neither, and every `rate` and `evaluatedConversations` is then null.
+          type: string
+          enum:
+            - conversion
+            - resolution
+          x-enumNames:
+            - CONVERSION
+            - RESOLUTION
+        previousPeriod:
+          nullable: true
+          description: The period of the same length just before the requested one, which every `previous` covers. Null when topics were not sorting conversations for the whole of it, because it starts before topics were turned on or before the first topics were created; every `previous` is then null.
+          type: object
+          properties:
+            startDate:
+              type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+              description: The first instant of the previous period, inclusive.
+            endDate:
+              type: string
+              format: date-time
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+              description: The last instant of the previous period, inclusive.
+          required:
+            - startDate
+            - endDate
+        topics:
+          type: array
+          items:
+            type: object
+            properties:
+              conversations:
+                type: number
+                description: Conversations sorted into the topic in the period. Only conversations that topics have classified are counted, so the total across topics can be lower than all conversations in the period.
+              rate:
+                nullable: true
+                description: Percentage (0-100) of `evaluatedConversations` that met the assistant's objective, rounded to one decimal. Null when none was evaluated or the assistant measures no objective; never report a null as 0%.
+                type: number
+              evaluatedConversations:
+                nullable: true
+                description: Conversations of the topic evaluated against the assistant's objective, which `rate` is computed over. Often fewer than `conversations`. 0 when none was evaluated. Null when the assistant measures no objective.
+                type: number
+              csat:
+                nullable: true
+                description: Mean CSAT survey score, from 1 to 5. Null when no conversation of the topic was scored.
+                type: number
+              csatResponses:
+                type: number
+                description: 'Conversations of the topic with a CSAT score: the base of `csat`.'
+              previous:
+                nullable: true
+                description: The same numbers for `previousPeriod`. Null when there is no previous period, or when the topic was created after the previous period started; never read a null as a drop to or from zero. Counts cover classified conversations only, and rates and CSAT are taken over those same conversations, so the two periods stay comparable.
+                allOf:
+                  - $ref: '#/components/schemas/StableAnalyticsTopicPeriodMetrics'
+              transcriptFilter:
+                nullable: true
+                description: Pass this object unchanged as one entry of `filters` when searching transcripts, with the same `startDate`, `endDate` and `environmentAlias` as this query, to list the conversations of the topic. The filter alone matches the conversations of the topic across all dates and environments. Null until the assistant has its first topic result.
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: The ID of the built-in topics property of transcripts.
+                  op:
+                    type: string
+                    enum:
+                      - json_contains
+                    description: Always `json_contains`.
+                    x-enumNames:
+                      - JSON_CONTAINS
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        topicID:
+                          type: string
+                          description: The ID of the topic, or `other` for conversations that matched no topic.
+                      required:
+                        - topicID
+                    description: The topic to match.
+                required:
+                  - id
+                  - op
+                  - value
+              topicID:
+                type: string
+                description: The ID of the topic.
+              name:
+                type: string
+                description: The name of the topic, as the Analytics page shows it.
+              description:
+                type: string
+                description: What the topic covers, in one or two sentences.
+              createdAt:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                description: When the topic was created. A recently created topic has had less time to collect conversations, so it can read smaller than the theme behind it.
+              isNew:
+                type: boolean
+                description: 'Whether the topic is new: created in the last 30 days, counted back from now rather than from the requested range, and more than a day after the assistant''s first topics. The first topics are all created together when topics are turned on, so none of them is new. When asked what is new, name each new topic with when it appeared (`createdAt`) and its share of the conversations.'
+            required:
+              - conversations
+              - rate
+              - evaluatedConversations
+              - csat
+              - csatResponses
+              - previous
+              - transcriptFilter
+              - topicID
+              - name
+              - description
+              - createdAt
+              - isNew
+          description: Every topic of the assistant, most conversations first. Each conversation has at most one topic.
+        other:
+          type: object
+          properties:
+            conversations:
+              type: number
+              description: Conversations sorted into the topic in the period. Only conversations that topics have classified are counted, so the total across topics can be lower than all conversations in the period.
+            rate:
+              nullable: true
+              description: Percentage (0-100) of `evaluatedConversations` that met the assistant's objective, rounded to one decimal. Null when none was evaluated or the assistant measures no objective; never report a null as 0%.
+              type: number
+            evaluatedConversations:
+              nullable: true
+              description: Conversations of the topic evaluated against the assistant's objective, which `rate` is computed over. Often fewer than `conversations`. 0 when none was evaluated. Null when the assistant measures no objective.
+              type: number
+            csat:
+              nullable: true
+              description: Mean CSAT survey score, from 1 to 5. Null when no conversation of the topic was scored.
+              type: number
+            csatResponses:
+              type: number
+              description: 'Conversations of the topic with a CSAT score: the base of `csat`.'
+            previous:
+              nullable: true
+              description: The same numbers for `previousPeriod`. Null when there is no previous period, or when the topic was created after the previous period started; never read a null as a drop to or from zero. Counts cover classified conversations only, and rates and CSAT are taken over those same conversations, so the two periods stay comparable.
+              allOf:
+                - $ref: '#/components/schemas/StableAnalyticsTopicPeriodMetrics'
+            transcriptFilter:
+              nullable: true
+              description: Pass this object unchanged as one entry of `filters` when searching transcripts, with the same `startDate`, `endDate` and `environmentAlias` as this query, to list the conversations of the topic. The filter alone matches the conversations of the topic across all dates and environments. Null until the assistant has its first topic result.
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: The ID of the built-in topics property of transcripts.
+                op:
+                  type: string
+                  enum:
+                    - json_contains
+                  description: Always `json_contains`.
+                  x-enumNames:
+                    - JSON_CONTAINS
+                value:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      topicID:
+                        type: string
+                        description: The ID of the topic, or `other` for conversations that matched no topic.
+                    required:
+                      - topicID
+                  description: The topic to match.
+              required:
+                - id
+                - op
+                - value
+          required:
+            - conversations
+            - rate
+            - evaluatedConversations
+            - csat
+            - csatResponses
+            - previous
+            - transcriptFilter
+          description: Conversations that matched no topic. Placeholder numbers, not measurements, when `status` is `off` or `unavailable`.
+      required:
+        - status
+        - objective
+        - previousPeriod
+        - topics
+        - other
+    StableAnalyticsQueryTopicsRequest:
+      type: object
+      properties:
+        startDate:
+          type: string
+          allOf:
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+          description: The start of the range, an ISO 8601 timestamp.
+        endDate:
+          type: string
+          allOf:
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+          description: The end of the range, an ISO 8601 timestamp, at most 366 days after `startDate`.
+        interfaces:
+          description: The channels to filter results by. Defaults to all channels.
+          minItems: 1
+          type: array
+          items:
+            type: string
+            enum:
+              - phone
+              - webchat
+              - api
+              - sms
+            x-enumNames:
+              - PHONE
+              - WEBCHAT
+              - API
+              - SMS
+        environmentAlias:
+          description: The ID or alias of the environment to filter results by. Defaults to all environments.
+          type: string
+      required:
+        - startDate
+        - endDate
+      additionalProperties: false
+    StableAnalyticsQueryTopicDetailsResponse:
+      type: object
+      properties:
+        objective:
+          nullable: true
+          description: What the assistant measures. `resolved` is filled only when it is `resolution`, and `converted` only when it is `conversion`. Null when the assistant measures neither, and both are then null.
+          type: string
+          enum:
+            - conversion
+            - resolution
+          x-enumNames:
+            - CONVERSION
+            - RESOLUTION
+        recordedConversations:
+          type: number
+          description: 'Conversations of the topic in the period that recorded what ran in them: the base of every `handledBy[].conversations`, as in "ran in 7 of 10". Usage is only recorded from October 2026, so it can be lower than the topic''s conversations.'
+        handledBy:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - agent
+                  - playbook
+                  - workflow
+                  - knowledge_base_document
+                  - function
+                  - api_tool
+                  - integration_tool
+                  - mcp_tool
+                description: 'What the resource is. `agent` is the Main Agent: it runs in most conversations, so its row alone does not mean it handles the topic; look at the playbooks and workflows below it. `playbook`, `workflow`, `knowledge_base_document`, `function` and `api_tool` are resources of the assistant, read by `id`. `integration_tool` and `mcp_tool` are tools recorded by their name.'
+                x-enumNames:
+                  - AGENT
+                  - PLAYBOOK
+                  - WORKFLOW
+                  - KNOWLEDGE_BASE_DOCUMENT
+                  - FUNCTION
+                  - API_TOOL
+                  - INTEGRATION_TOOL
+                  - MCP_TOOL
+              id:
+                type: string
+                description: The ID of the resource. For `integration_tool` and `mcp_tool`, the tool's name, which no operation accepts as an ID.
+              name:
+                nullable: true
+                description: The current name of the resource. Null when it no longer exists in the assistant.
+                type: string
+              conversations:
+                type: number
+                description: Conversations of the topic the resource ran in at least once, out of `recordedConversations`.
+              runs:
+                type: number
+                description: Runs of the resource across those conversations.
+            required:
+              - type
+              - id
+              - name
+              - conversations
+              - runs
+          description: 'What ran in the conversations of the topic, grouped by type, most conversations first within each: the top five of each type. The Main Agent comes first when it ran.'
+        recentConversations:
+          type: array
+          items:
+            type: object
+            properties:
+              transcriptID:
+                type: string
+                description: The ID of the conversation's transcript.
+              createdAt:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+                description: When the conversation started.
+              resolved:
+                nullable: true
+                description: Whether the conversation was resolved. Null when it was not evaluated, or when `objective` is not `resolution`; never read a null as unresolved.
+                type: boolean
+              converted:
+                nullable: true
+                description: Whether the conversation converted. Null when it was not evaluated, or when `objective` is not `conversion`; never read a null as not converted.
+                type: boolean
+              csat:
+                nullable: true
+                description: The CSAT survey score, from 1 to 5. Null when it was not scored.
+                type: number
+            required:
+              - transcriptID
+              - createdAt
+              - resolved
+              - converted
+              - csat
+          description: Conversations of the topic in the period, newest first, at most `conversationLimit`. Conversations whose transcript was deleted are left out, so a page can hold fewer than `conversationLimit`, or none, while `nextCursor` is set.
+        nextCursor:
+          nullable: true
+          description: Pass as `cursor`, with the same other fields, to read the next, older page of `recentConversations`. Null when there are no more.
+          type: string
+      required:
+        - objective
+        - recordedConversations
+        - handledBy
+        - recentConversations
+        - nextCursor
+    StableAnalyticsQueryTopicDetailsRequest:
+      type: object
+      properties:
+        startDate:
+          type: string
+          allOf:
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+          description: The start of the range, an ISO 8601 timestamp.
+        endDate:
+          type: string
+          allOf:
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            - type: string
+              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+          description: The end of the range, an ISO 8601 timestamp, at most 366 days after `startDate`.
+        interfaces:
+          description: The channels to filter results by. Defaults to all channels.
+          minItems: 1
+          type: array
+          items:
+            type: string
+            enum:
+              - phone
+              - webchat
+              - api
+              - sms
+            x-enumNames:
+              - PHONE
+              - WEBCHAT
+              - API
+              - SMS
+        environmentAlias:
+          description: The ID or alias of the environment to filter results by. Defaults to all environments.
+          type: string
+        topicID:
+          type: string
+          minLength: 1
+          description: A `topicID` from the topics query, or `other` for the conversations that matched no topic.
+        conversationLimit:
+          default: 10
+          description: The most conversations to return in `recentConversations`, newest first. Defaults to 10.
+          type: integer
+          minimum: 1
+          maximum: 20
+        cursor:
+          description: The `nextCursor` of the previous response, to read the next, older page of `recentConversations`. Send the same `topicID`, dates, `interfaces` and `environmentAlias` as that request. Omit it for the first page.
+          type: string
+          minLength: 1
+      required:
+        - startDate
+        - endDate
+        - topicID
       additionalProperties: false
     StableAPIToolV2:
       type: object
