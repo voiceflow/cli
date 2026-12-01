@@ -32,10 +32,12 @@ const (
 
 // sendExample leads with typed words, the usual turn, then starts and ends
 // a conversation. Each line runs as written; an end needs a reason (see
-// endaction.go).
-const sendExample = `  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --version-param draft --text 'What are your hours?'
-  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --version-param draft --action '{"type":"launch"}'
-  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --version-param draft --action '{"type":"end","payload":{"reason":"done"}}'`
+// endaction.go). They talk to the draft, the default (version.go), but for
+// the one that says how to talk to the published version.
+const sendExample = `  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --text 'What are your hours?'
+  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{"type":"launch"}'
+  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{"type":"end","payload":{"reason":"done"}}'
+  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --version-param published --text 'What are your hours?'`
 
 // addTextFlag gives cmd --text, and examples that use it.
 func addTextFlag(cmd *cobra.Command) {
