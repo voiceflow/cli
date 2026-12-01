@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -47,11 +48,50 @@ func TestACreateSaysTheDocumentIsProcessingAndHowToCheck(t *testing.T) {
 		}
 	}
 
-	stderr.Reset()
+}
+
+// "ready: the knowledge base answers from it" held only for the draft. The
+// round-6 help-center editor's published query found nothing until she ran
+// `environment publish` (human-kb:F1). A ready document is ready in the
+// draft, and Next is the publish that puts it in the published version.
+func TestAReadyDocumentIsReadyInTheDraft(t *testing.T) {
+	atATerminal(t)
+	cmd := &cobra.Command{Use: "create-text"}
+	cmd.Flags().String("overwrite", "", "")
+	var stderr bytes.Buffer
+	cmd.SetErr(&stderr)
+	ref := docRef{id: "d1", name: "billing.md", projectID: "p1", alias: "main"}
+	ready := components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusSuccess}
+
 	_ = cmd.Flags().Set("overwrite", "true")
-	announceAdded(cmd, ref, components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusSuccess})
-	if got := stderr.String(); !strings.Contains(got, "Replaced billing.md (d1) · ready") || strings.Contains(got, "Next:") {
-		t.Errorf("a document that's ready needs no next step:\n%s", got)
+	announceAdded(cmd, ref, ready)
+	got := stderr.String()
+	for _, want := range []string{"Replaced billing.md (d1) · ready in the draft\n", "Next:", `vf environment publish -p p1 -e main --name "Replace billing.md"`, "your live agent"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "the knowledge base answers from it") {
+		t.Errorf("only the draft's knowledge base has it yet:\n%s", got)
+	}
+
+	// After --wait, and in the home prompt, which still asks which
+	// environment to publish unless the line says.
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	session.Set("environment-alias", "main", "Main")
+	stderr.Reset()
+	get := &cobra.Command{Use: "get"}
+	get.SetErr(&stderr)
+	if err := (waited{status: ready, took: 2 * time.Second}).outcome(get, ref, ""); err != nil {
+		t.Fatal(err)
+	}
+	got = stderr.String()
+	for _, want := range []string{"billing.md (d1) is ready in the draft (2s)", `vf environment publish -e main --name "Add billing.md"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
 	}
 }
 

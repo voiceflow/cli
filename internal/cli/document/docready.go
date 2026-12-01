@@ -34,6 +34,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -352,7 +353,7 @@ func announceAdded(cmd *cobra.Command, ref docRef, status components.KBDocumentS
 	what := verb(cmd) + " " + ref.call()
 	switch status.Type {
 	case components.KnowledgeBaseDocumentStatusSuccess:
-		fmt.Fprintln(w, u.Status(ui.StatusDone, what+" · ready: the knowledge base answers from it"))
+		sayReady(cmd, what+" · ready in the draft", ref)
 		return
 	case components.KnowledgeBaseDocumentStatusError:
 		if rateLimited(status) { // ratelimited.go
@@ -369,6 +370,39 @@ func announceAdded(cmd *cobra.Command, ref docRef, status components.KBDocumentS
 		{Command: ref.get(true), Does: "wait until it's ready"},
 		{Command: "vf document list -o table" + ref.scope(), Does: "every document's status"},
 	})
+}
+
+// sayReady says a document is ready, in the draft, and gives the publish that
+// puts it in the published version. "ready: the knowledge base answers from
+// it" held only for the draft: a query of the published version found
+// nothing until `environment publish` (round-6 sweep, human-kb:F1), and the
+// published version is the one your live agent uses.
+func sayReady(cmd *cobra.Command, what string, ref docRef) {
+	w := cmd.ErrOrStderr()
+	fmt.Fprintln(w, output.UI(cmd, w).Status(ui.StatusDone, what))
+	nextSteps(cmd, []ui.Tip{{Command: ref.publish(cmd), Does: "your live agent's knowledge base has it after this"}})
+}
+
+// publish is the command that publishes the draft, the document with it,
+// named for what was done: "Add billing.md". Publishing asks which
+// environment even with one current, so -e stays in the home prompt.
+func (d docRef) publish(cmd *cobra.Command) string {
+	c := "vf environment publish" + d.scope()
+	if !strings.Contains(c, " -e ") {
+		c += " -e " + d.alias
+	}
+	did := "Add"
+	switch {
+	case cmd.Name() == "update":
+		did = "Update"
+	case verb(cmd) == "Replaced":
+		did = "Replace"
+	}
+	name := d.name
+	if name == "" {
+		name = "document " + d.id
+	}
+	return c + " --name " + strconv.Quote(did+" "+name)
 }
 
 // nextSteps prints tips under "Next:", as a create's are (output/created.go).
@@ -498,12 +532,11 @@ func (w waited) outcome(cmd *cobra.Command, ref docRef, did string) error {
 	switch w.status.Type {
 	case components.KnowledgeBaseDocumentStatusSuccess:
 		if announces(cmd) {
-			what := ref.call() + " is ready"
+			what := ref.call() + " is ready in the draft"
 			if did != "" {
-				what = did + " " + ref.call() + " · ready"
+				what = did + " " + ref.call() + " · ready in the draft"
 			}
-			fmt.Fprintln(cmd.ErrOrStderr(), output.UI(cmd, cmd.ErrOrStderr()).Status(ui.StatusDone,
-				fmt.Sprintf("%s: the knowledge base answers from it (%s)", what, w.took.Round(time.Second))))
+			sayReady(cmd, fmt.Sprintf("%s (%s)", what, w.took.Round(time.Second)), ref)
 		}
 		return nil
 	case components.KnowledgeBaseDocumentStatusError:
