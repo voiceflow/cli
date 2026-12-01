@@ -5,11 +5,15 @@ package cli
 import (
 	"bytes"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 // sections splits help into its sections after their headings, keyed by
@@ -60,7 +64,9 @@ func checkColumns(t *testing.T, path, unwrapped, wrapped string) {
 		var got []string
 		column := -1
 		for _, line := range after[name] {
-			if strings.TrimSpace(line) == "" || indentOf(line) == 0 {
+			// A command too wide for the column moves left to fit, whole
+			// (helpwrap.go).
+			if strings.TrimSpace(line) == "" || indentOf(line) == 0 || aCommand(line) {
 				continue
 			}
 			if indentOf(line) <= rowIndent {
@@ -78,19 +84,45 @@ func checkColumns(t *testing.T, path, unwrapped, wrapped string) {
 			continue
 		}
 		for _, line := range after[name] {
-			if indentOf(line) > 0 && indentOf(line) <= rowIndent && !terms[line] && column > 0 && len(line) > column && (line[column-1] != ' ' || line[column] == ' ') {
+			if indentOf(line) > 0 && indentOf(line) <= rowIndent && !terms[line] && !aCommand(line) && column > 0 && len(line) > column && (line[column-1] != ' ' || line[column] == ' ') {
 				t.Errorf("%s: %s: a description should start at column %d: %q", path, name, column, line)
 			}
 		}
 	}
 }
 
+// midWordBreaks are the lines of help, in the sections named (by heading;
+// "" is the description, where the prompt lists a group's commands), that
+// a terminal width columns wide would break mid-word: those wider than it,
+// but for a command, which stays whole to be copied (ui/wrap.go), and a
+// lone word, which can break nowhere else.
+func midWordBreaks(help string, width int, in ...string) []string {
+	var found []string
+	section := ""
+	for _, line := range strings.Split(help, "\n") {
+		if helpHeading.MatchString(line) {
+			section = line
+			continue
+		}
+		if slices.Contains(in, section) && ansi.StringWidth(line) > width && len(strings.Fields(line)) > 1 && !aCommand(line) {
+			found = append(found, line)
+		}
+	}
+	return found
+}
+
 // At 72 columns `evaluation create --help`'s descriptions ran under its
 // flags, and `secret --help`'s list-overrides summary continued as
-// "version", which read as a command. Every command's help keeps its
-// columns at 72, and at 60 and 100 too.
+// "version", which read as a command. At 80 and 100 columns, testers saw
+// the terminal break `agent --help`'s list of commands in the prompt
+// mid-word ("as numbered line" / "s") and carry it on at the left edge, and
+// the prompt's footer take the flags' column. Every command's help keeps
+// its columns at 60, 72, 80 and 100, in the prompt too, and no command list
+// or example breaks mid-word.
 func TestEveryCommandsHelpKeepsItsColumns(t *testing.T) {
 	root := testRoot(t)
+	prompt := testRoot(t)
+	setPromptHelp(prompt, ui.New(io.Discard, ui.Options{Decorate: true}))
 	saved := helpWidth
 	t.Cleanup(func() { helpWidth = saved })
 	render := func(c *cobra.Command, width int) string {
@@ -100,16 +132,46 @@ func TestEveryCommandsHelpKeepsItsColumns(t *testing.T) {
 		c.HelpFunc()(c, nil)
 		return out.String()
 	}
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		for _, width := range []int{60, 72, 100} {
-			checkColumns(t, c.CommandPath()+" at "+strconv.Itoa(width), render(c, 0), render(c, width))
+	var walk func(c, inPrompt *cobra.Command)
+	walk = func(c, inPrompt *cobra.Command) {
+		for _, width := range []int{60, 72, 80, 100} {
+			at := " at " + strconv.Itoa(width)
+			wrapped := render(c, width)
+			checkColumns(t, c.CommandPath()+at, render(c, 0), wrapped)
+			for _, line := range midWordBreaks(wrapped, width, "Available Commands:", "Examples:") {
+				t.Errorf("%s%s: the terminal breaks %q mid-word", c.CommandPath(), at, line)
+			}
+			inside := render(inPrompt, width)
+			checkColumns(t, c.CommandPath()+" in the prompt"+at, render(inPrompt, 0), inside)
+			look := []string{"Examples:"}
+			if len(helpChildren(inPrompt)) > 0 {
+				look = append(look, "") // a group's commands, before any heading; elsewhere it is code, as written
+			}
+			for _, line := range midWordBreaks(inside, width, look...) {
+				t.Errorf("%s in the prompt%s: the terminal breaks %q mid-word", c.CommandPath(), at, line)
+			}
 		}
-		for _, sub := range c.Commands() {
-			walk(sub)
+		subs := inPrompt.Commands()
+		for i, sub := range c.Commands() {
+			walk(sub, subs[i])
 		}
 	}
-	walk(root)
+	walk(root, prompt)
+
+	helpWidth = func(io.Writer) int { return 100 }
+	if got := promptHelp(t, "agent"); !strings.Contains(got, "  read-instructions            Read a page of the main agent's routing instructions as numbered\n                               lines\n") {
+		t.Errorf("the prompt's agent --help should break read-instructions' summary between words, under the summaries:\n%s", got)
+	}
+	helpWidth = func(io.Writer) int { return 80 }
+	if got := promptHelp(t, "document", "create-text"); !strings.HasSuffix(got, "\n\nGlobal flags such as --output-format, --jq and --dry-run work here too;\n--help on its own lists them.\n") {
+		t.Errorf("the prompt's footer should wrap at the left edge, not the flags' column:\n%s", got)
+	}
+	if got := helpAt(t, 80, "document", "update"); !strings.Contains(got, "\n                         vf document create-text --file <path> --overwrite true.\n") {
+		t.Errorf("a command too wide for its column should move left to fit 80 columns, whole:\n%s", got)
+	}
+	if got := helpAt(t, 72, "test", "run", "create-suite"); !strings.Contains(got, "then prints\nthe suite's results") {
+		t.Errorf("create-suite's description should be wrapped as a paragraph, leaving no word alone:\n%s", got)
+	}
 
 	got := helpAt(t, 72, "evaluation", "create")
 	for _, want := range []string{

@@ -17,6 +17,11 @@
 // two-fifths of the width, the section moves the column left, to two-fifths
 // of the width, and a flag too long for it has its description on the line
 // below, as man pages lay one out.
+//
+// A line at the left edge is never a row. The prompt's footer, "Global
+// flags such as --output-format, --jq " and so on, has a space at column
+// 43, where `document create-text --help` puts its descriptions, so it was
+// read as a row and continued 43 columns in.
 
 package cli
 
@@ -50,8 +55,10 @@ func layoutColumns(lines []string, width int) []string {
 		case text == "":
 			// A blank line, or a row with no description.
 			out = append(out, strings.TrimRight(line, " "))
-		case !strings.HasSuffix(term, " "):
-			// A line not set in the columns.
+		case !strings.HasSuffix(term, " ") || !strings.HasPrefix(term, " "):
+			// A line not set in the columns: a line at the left edge, such as
+			// the footer after the flags, is never a row, even where a space
+			// happens to fall at the column.
 			out = append(out, ui.WrapLine(line, width, ui.Hang(line)))
 		case strings.TrimSpace(term) == "":
 			// A row's description, continued on a line of its own.

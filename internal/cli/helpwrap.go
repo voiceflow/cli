@@ -8,9 +8,17 @@
 // description under the description, a command's summary under the
 // summary, an exit code's meaning under the meaning (ui/wrap.go).
 //
-// What is there to copy stays as written: the Usage, Aliases and Examples
-// sections, and lines of the description that are indented, which are code
-// or a table. Help to a pipe, and in agent mode, is not wrapped at all.
+// What is there to copy stays as written: the Usage and Aliases sections,
+// every command (an example, or one in a flag's description), and lines of
+// the description that are indented, which are code or a table. A command
+// too wide for its column moves left until it fits, whole. Help to a pipe,
+// and in agent mode, is not wrapped at all.
+//
+// At 80 and 100 columns testers still saw breaks mid-word: the prompt's
+// list of a group's commands, indented and so left as written
+// (prompt_help.go); its footer, taking the flags' column (helpcolumns.go);
+// a command under a flag's description at column 35; and help written with
+// line breaks of its own, wrapped again a line at a time.
 
 package cli
 
@@ -31,7 +39,8 @@ import (
 // helpHeading is a section's heading in help: "Usage:", "Required Flags:".
 var helpHeading = regexp.MustCompile(`^[A-Z][A-Za-z ]*:$`)
 
-// asWritten are the help sections whose lines are there to copy.
+// asWritten are the help sections whose lines are there to copy. Examples
+// are commands, which the wrapper keeps whole, so it wraps them like prose.
 var asWritten = map[string]bool{"Usage:": true, "Aliases:": true, "Examples:": true}
 
 // wrapHelp has every command's help wrap to the terminal's width.
@@ -78,8 +87,15 @@ func wrapHelpText(help string, width int) string {
 	flush := func(end int) {
 		body := lines[start:end]
 		switch {
+		case section == "Examples:":
+			// Each example is a command, which stays whole (ui/wrap.go), and
+			// whatever is not one breaks between words like the rest.
+			for i, line := range body {
+				body[i] = ui.WrapLine(line, width, ui.Hang(line))
+			}
 		case asWritten[section]:
 		case section == "":
+			body = joinParagraphs(body)
 			for i, line := range body {
 				if !strings.HasPrefix(ansi.Strip(line), " ") {
 					body[i] = ui.WrapLine(line, width, ui.Hang(line))
@@ -87,6 +103,9 @@ func wrapHelpText(help string, width int) string {
 			}
 		default:
 			body = layoutColumns(body, width)
+		}
+		if section != "Usage:" && section != "Aliases:" {
+			body = fitCommands(body, width)
 		}
 		out = append(out, body...)
 	}
@@ -99,4 +118,68 @@ func wrapHelpText(help string, width int) string {
 	}
 	flush(len(lines))
 	return strings.Join(out, "\n")
+}
+
+// joinParagraphs joins the lines of each paragraph of the description into
+// one, to be wrapped to the terminal as a whole. Some help is written with
+// line breaks of its own, at about 80 columns, and wrapping each line again
+// at 72 left a word alone on a line: "…then prints" / "the" / "suite's
+// results…" in `test run create-suite --help`. An indented line, a blank
+// one, a list item, a command and the line after a colon start afresh.
+func joinParagraphs(lines []string) []string {
+	var out []string
+	for _, line := range lines {
+		if n := len(out); n > 0 && carriesOn(ansi.Strip(out[n-1]), ansi.Strip(line)) {
+			out[n-1] = strings.TrimRight(out[n-1], " ") + " " + line
+			continue
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// carriesOn reports whether line goes on with the paragraph prev is in.
+func carriesOn(prev, line string) bool {
+	prose := func(s string) bool {
+		return strings.TrimSpace(s) != "" && !strings.HasPrefix(s, " ") && ui.Hang(s) == 0 &&
+			!strings.HasPrefix(s, "vf ") && !strings.HasPrefix(s, "$ ")
+	}
+	return prose(prev) && prose(line) && !strings.HasSuffix(strings.TrimSpace(prev), ":")
+}
+
+// fitCommands moves a line that holds just a command, too wide for the
+// terminal at its indent, left until it fits. A command is never broken
+// (ui/wrap.go), so one that came after "To replace it:" under a flag's
+// description at column 35 ran past the edge, and the terminal broke it
+// mid-word: "--overwrite tr" / "ue.". One wider than the whole terminal
+// stays where it is.
+func fitCommands(lines []string, width int) []string {
+	if len(lines) == 0 {
+		return lines
+	}
+	var out []string
+	for _, line := range strings.Split(strings.Join(lines, "\n"), "\n") { // a wrapped row is lines of its own
+		plain := ansi.Strip(line)
+		text := strings.TrimLeft(plain, " ")
+		w := ansi.StringWidth(text)
+		if ansi.StringWidth(plain) > width && w <= width && isCommandLine(text) {
+			line = strings.Repeat(" ", width-w) + strings.TrimLeft(line, " ")
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// isCommandLine reports whether line holds just a command, perhaps quoted
+// and ending a sentence: "vf document create-text --file <path> --overwrite
+// true.", or 'vf environment list'. A command whose last value is quoted
+// keeps its quote.
+func isCommandLine(line string) bool {
+	text := strings.TrimRight(strings.TrimSpace(ansi.Strip(line)), ".,;:")
+	for _, q := range []string{"'", "`"} {
+		if len(text) > 1 && strings.HasPrefix(text, q) && strings.HasSuffix(text, q) {
+			text = text[1 : len(text)-1]
+		}
+	}
+	return ui.IsCommand(text)
 }

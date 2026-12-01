@@ -31,11 +31,14 @@ func setPromptHelp(root *cobra.Command, u *ui.UI) {
 			standard(cmd, args)
 			return
 		}
-		writeWrapped(cmd.OutOrStdout(), helpWidth(cmd.OutOrStdout()), func(w io.Writer) { writePromptHelp(u, w, cmd) }) // helpwrap.go: between words
+		width := helpWidth(cmd.OutOrStdout())
+		writeWrapped(cmd.OutOrStdout(), width, func(w io.Writer) { writePromptHelp(u, w, cmd, width) }) // helpwrap.go: between words
 	})
 }
 
-func writePromptHelp(u *ui.UI, w io.Writer, cmd *cobra.Command) {
+// writePromptHelp writes cmd's help for the prompt, its list of commands
+// laid out for a terminal width columns wide (0: not wrapped).
+func writePromptHelp(u *ui.UI, w io.Writer, cmd *cobra.Command, width int) {
 	desc := strings.TrimSpace(cmd.Long)
 	if desc == "" {
 		desc = strings.TrimSpace(cmd.Short)
@@ -46,13 +49,9 @@ func writePromptHelp(u *ui.UI, w io.Writer, cmd *cobra.Command) {
 
 	if children := helpChildren(cmd); len(children) > 0 {
 		// A group, or vf itself: its commands, named as the menu names them.
-		width := 0
-		for _, c := range children {
-			width = max(width, len(c.Name()))
-		}
 		fmt.Fprintln(w)
-		for _, c := range children {
-			fmt.Fprintf(w, "  %s  %s\n", u.Accent(fmt.Sprintf("%-*s", width, c.Name())), u.Muted(usage.SummaryOf(c)))
+		for _, row := range commandRows(u, children, width) {
+			fmt.Fprintln(w, row)
 		}
 		if !cmd.HasParent() {
 			// --help on its own is where the global flags are listed.
@@ -81,6 +80,48 @@ func writePromptHelp(u *ui.UI, w io.Writer, cmd *cobra.Command) {
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, u.Muted("Global flags such as --output-format, --jq and --dry-run work here too; --help on its own lists them."))
+}
+
+// commandRows lists commands, a name and a summary to a row, the summaries
+// wrapped to width and continued under the summaries (helpcolumns.go). The
+// list is indented, and help leaves an indented line of its description as
+// written, so it was never wrapped: at 100 columns the terminal broke
+// `agent --help`'s rows mid-word ("as numbered line" / "s") and continued
+// them at the left edge, under the names.
+func commandRows(u *ui.UI, commands []*cobra.Command, width int) []string {
+	nameWidth := 0
+	for _, c := range commands {
+		nameWidth = max(nameWidth, len(c.Name()))
+	}
+	plain := make([]string, len(commands))
+	for i, c := range commands {
+		plain[i] = fmt.Sprintf("  %-*s  %s", nameWidth, c.Name(), usage.SummaryOf(c))
+	}
+	if width > 0 {
+		plain = layoutColumns(plain, width)
+	}
+	// Colored after the layout, which reads plain text: a name in the
+	// accent color, and its summary muted.
+	var rows []string
+	next := 0
+	for _, line := range plain {
+		if next < len(commands) {
+			if name := commands[next].Name(); strings.HasPrefix(line, "  "+name+" ") || line == "  "+name {
+				rest := strings.TrimPrefix(line, "  "+name)
+				gap := len(rest) - len(strings.TrimLeft(rest, " "))
+				row := "  " + u.Accent(name) + rest[:gap]
+				if rest[gap:] != "" {
+					row += u.Muted(rest[gap:])
+				}
+				rows = append(rows, row)
+				next++
+				continue
+			}
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		rows = append(rows, line[:indent]+u.Muted(line[indent:]))
+	}
+	return rows
 }
 
 // helpChildren are the commands help lists under cmd: those Cobra lists,

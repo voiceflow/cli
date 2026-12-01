@@ -56,7 +56,7 @@ func checkWrapped(t *testing.T, unwrapped, wrapped string, width int) {
 // aCommand reports whether line holds just a command, perhaps quoted and
 // ending a sentence: "vf document create-text --file <path> --overwrite true."
 func aCommand(line string) bool {
-	return ui.IsCommand(strings.Trim(strings.TrimSpace(line), "'`.,;:"))
+	return isCommandLine(line) // helpwrap.go
 }
 
 // At 72 and 100 columns, help broke mid-word ("--body - reads it f" / "rom
