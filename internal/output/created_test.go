@@ -79,14 +79,14 @@ func TestOutsideThePromptNothingBecomesCurrent(t *testing.T) {
 }
 
 func TestCreatedObjectUnwrapsTheResponse(t *testing.T) {
-	obj := createdObject(extractResultContent(projectCreated("p1", "Help bot", "w1")))
+	obj := createdObject(extractResultContent(projectCreated("p1", "Help bot", "w1")), "project")
 	if firstString(obj, "id") != "p1" || firstString(obj, "name") != "Help bot" || within(obj) != " in workspace w1" {
 		t.Errorf("got %v, within %q", obj, within(obj))
 	}
-	if obj := createdObject(map[string]interface{}{"id": "v1", "name": "x"}); firstString(obj, "id") != "v1" {
+	if obj := createdObject(map[string]interface{}{"id": "v1", "name": "x"}, "variable"); firstString(obj, "id") != "v1" {
 		t.Errorf("a bare object is the thing itself: %v", obj)
 	}
-	if obj := createdObject(nil); firstString(obj, "id") != "" {
+	if obj := createdObject(nil, "project"); firstString(obj, "id") != "" {
 		t.Errorf("nothing: %v", obj)
 	}
 }
