@@ -1239,10 +1239,14 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 			injectDiscriminator(variantVal, u.DiscriminatorKey, v.DiscriminatorValue)
 
 			// Build variant fields using the same per-kind builders
+			var missing missingFlags // missing.go: every field the form needs in one error
 			for _, fm := range v.Fields {
-				if err := buildFieldOnValue(cmd, variantVal, fm); err != nil {
+				if err := missing.collect(buildFieldOnValue(cmd, variantVal, fm)); err != nil {
 					return err
 				}
+			}
+			if err := missing.err(); err != nil {
+				return err
 			}
 
 			variantPtr := reflect.New(variantType)

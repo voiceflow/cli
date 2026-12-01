@@ -156,6 +156,12 @@ func refusedTogether(cmd *cobra.Command, set map[string]bool) []string {
 			if set[other] {
 				problems = append(problems, "gives --"+name+" and --"+other+", which vf refuses together")
 			}
+			// `test turn create --user` and --agent both give --body-param.
+			for _, rival := range sorted(set) {
+				if r := cmd.Flags().Lookup(rival); rival > name && r != nil && slices.Contains(r.Annotations[flagutil.StandsFor], other) {
+					problems = append(problems, "gives --"+name+" and --"+rival+", which both stand for --"+other+" and vf refuses together")
+				}
+			}
 		}
 		// --body-param.api.* and --body-param.function.* are two forms of
 		// --body-param.

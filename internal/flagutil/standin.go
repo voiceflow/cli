@@ -20,6 +20,10 @@ import (
 // its value. A required flag is given when a flag that stands for it is.
 const StandsFor = "vf:stands-for"
 
+// standIns annotates a flag with the flags that stand in for it, in the
+// order StandIn named them: `test turn create --user` before --agent.
+const standIns = "vf:stand-ins"
+
 // StandIn marks flag as giving each of others, and says so in their help.
 func StandIn(cmd *cobra.Command, flag string, others ...string) {
 	if cmd.Flags().Lookup(flag) == nil {
@@ -29,6 +33,7 @@ func StandIn(cmd *cobra.Command, flag string, others ...string) {
 	for _, name := range others {
 		if f := cmd.Flags().Lookup(name); f != nil {
 			f.Usage = strings.Replace(f.Usage, "[required]", "[required, or --"+flag+"]", 1)
+			_ = cmd.Flags().SetAnnotation(name, standIns, append(slices.Clone(f.Annotations[standIns]), flag))
 		}
 	}
 }
@@ -43,8 +48,16 @@ func StoodInFor(cmd *cobra.Command, names []string, name string) bool {
 	return false
 }
 
-// StandInFor is the flag that stands in for name on cmd, or "" when none does.
+// StandInFor is the flag that stands in for name on cmd, the first StandIn
+// named when several do, or "" when none does.
 func StandInFor(cmd *cobra.Command, name string) string {
+	if f := cmd.Flags().Lookup(name); f != nil {
+		for _, stand := range f.Annotations[standIns] {
+			if cmd.Flags().Lookup(stand) != nil {
+				return stand
+			}
+		}
+	}
 	stand := ""
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
 		if stand == "" && slices.Contains(f.Annotations[StandsFor], name) {

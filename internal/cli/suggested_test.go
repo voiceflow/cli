@@ -270,14 +270,18 @@ func args(fs []flagArg) []string {
 
 // requiredFlags are c's required flags in help's order, a union by a form,
 // each with a value it takes, and apart from them the flags that stand in
-// for one (--text for --action), in place of those.
+// for one (--text for --action), in place of those. Of several that stand
+// in for one flag, which vf refuses together (`test turn create --user` and
+// --agent), it takes the one vf offers.
 func requiredFlags(c *cobra.Command, csv string) (required, stand []flagArg) {
 	var standing []string
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
-		if others := f.Annotations[flagutil.StandsFor]; len(others) > 0 && !f.Hidden {
-			stand = append(stand, flagArg{f.Name, valueFor(f, csv)})
-			standing = append(standing, f.Name)
+		others := f.Annotations[flagutil.StandsFor]
+		if len(others) == 0 || f.Hidden || flagutil.StandInFor(c, others[0]) != f.Name {
+			return
 		}
+		stand = append(stand, flagArg{f.Name, valueFor(f, csv)})
+		standing = append(standing, f.Name)
 	})
 	words := missingRequired(c, nil) // examplehelp.go
 	for i := 0; i < len(words); i++ {
@@ -289,7 +293,8 @@ func requiredFlags(c *cobra.Command, csv string) (required, stand []flagArg) {
 		if f.Value.Type() != "bool" {
 			i++ // its placeholder
 		}
-		if !flagutil.StoodInFor(c, standing, name) {
+		union, _, _ := strings.Cut(name, ".") // a form, --body-param.user, of a union --user stands in for
+		if !flagutil.StoodInFor(c, standing, name) && !flagutil.StoodInFor(c, standing, union) {
 			required = append(required, flagArg{name, valueFor(f, csv)})
 		}
 	}
