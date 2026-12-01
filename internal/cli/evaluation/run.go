@@ -35,6 +35,7 @@ func initRunCmd(parent *cobra.Command) error {
 		return fmt.Errorf("invalid metadata for run: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
+	sayTheTranscriptMustHaveEnded(cmd) // notended.go: the transcript's conversation must have ended
 	parent.AddCommand(cmd)
 	return nil
 }
@@ -74,7 +75,7 @@ func runRunCmd(cmd *cobra.Command, args []string) error {
 	}
 	res, err := s.Evaluation.Run(cmd.Context(), *req, sdkOpts...)
 	if err != nil {
-		return output.Error(cmd, err)
+		return runFailed(cmd, s, req, err) // notended.go: an open transcript gets the command that ends it
 	}
 
 	if err := output.Result(cmd, res); err != nil {
