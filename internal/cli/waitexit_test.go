@@ -77,8 +77,10 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 				t.Errorf("all passed, but got error %v; output:\n%s", err, out)
 			}
 
+			// With -o json or --jq the error is the envelope, already printed
+			// with its own error_type; otherwise it is err's message.
 			out, err = runAgainst(t, waitBody("passed", "failed"), append(waitArgs, format...)...)
-			if err == nil || !strings.Contains(err.Error(), "1 of 2 runs did not pass") {
+			if err == nil || !strings.Contains(err.Error()+out, "1 of 2 runs did not pass") {
 				t.Errorf("a run failed, but got error %v; output:\n%s", err, out)
 			}
 			if code := ExitCode(err); code != output.ExitNotPassed {
@@ -87,9 +89,12 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 			if !strings.Contains(out, "failed") {
 				t.Errorf("the result wasn't printed before the error:\n%s", out)
 			}
+			if format != nil && !strings.Contains(out, `"error_type": "test_runs_failed"`) {
+				t.Errorf("the envelope should say test_runs_failed:\n%s", out)
+			}
 
 			out, err = runAgainst(t, waitBody("passed", "running"), append(waitArgs, format...)...)
-			if err == nil || !strings.Contains(err.Error(), "still going") {
+			if err == nil || !strings.Contains(err.Error()+out, "still going") {
 				t.Errorf("a run was still going, but got error %v; output:\n%s", err, out)
 			}
 			if code := ExitCode(err); code != output.ExitTimeout {

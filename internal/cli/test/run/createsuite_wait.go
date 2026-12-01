@@ -482,10 +482,39 @@ func suiteOutcome(
 		return suiteError(cmd, "test_suite_failed",
 			fmt.Sprintf("%d of %d runs in suite %s did not pass (%d failed, %d canceled)",
 				notPassed, counts.Total, target.bulkID, counts.Failed, counts.Canceled),
-			[]string{fmt.Sprintf("Read a run's logs: vf test run get %s --run-id <id>", target.flags())})
+			readLogs(target, result))
 	}
 	output.Done(cmd, passed(int(counts.Total), target.bulkID)) // done.go: a ✓ line, as a failure ends with ✗
 	return nil
+}
+
+// maxLogSteps is how many runs that didn't pass get a step of their own.
+const maxLogSteps = 3
+
+// readLogs is the step that reads the logs of each run in the suite that
+// didn't pass, with its ID: the wait's answer lists them, failed ones first.
+// The step said --run-id <id> though the ID was known, and CI logs show
+// stderr, not the output that had it (round-6 sweep R6 #27, agent-ci:F6).
+func readLogs(target suiteTarget, result *components.StableTestRunSuiteWaitResponse) []string {
+	var steps []string
+	more := 0
+	for _, r := range result.Runs {
+		if r.Status != components.StableTestRunSuiteWaitResponseStatusFailed && r.Status != components.StableTestRunSuiteWaitResponseStatusCanceled {
+			continue
+		}
+		if len(steps) == maxLogSteps {
+			more++
+			continue
+		}
+		steps = append(steps, fmt.Sprintf("Read the %s run's logs: vf test run get %s --run-id %s", r.Status, target.flags(), shellQuote(r.RunID)))
+	}
+	if len(steps) == 0 {
+		return []string{fmt.Sprintf("Read a run's logs: vf test run get %s --run-id <id>, with an ID from the output's runs", target.flags())}
+	}
+	if more > 0 {
+		steps = append(steps, fmt.Sprintf("%d more runs didn't pass; the output's runs has their IDs", more))
+	}
+	return steps
 }
 
 // reportSuite writes a progress update to stderr: prose for a person, and in
@@ -545,12 +574,15 @@ func suiteAPIFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 	return reported
 }
 
-// suiteError reports a failure of --wait or of a suite. In agent mode that is
-// the structured envelope every other failure uses; otherwise a message and
-// hints on stderr. Either way the process exits with errorType's code: 6 for
-// runs that didn't pass, 5 for runs still going, 2 for a bad flag.
+// suiteError reports a failure of --wait or of a suite. In agent mode, and
+// with -o json or --jq, that is the structured envelope every other failure
+// uses, with errorType as its error_type; otherwise a message and hints on
+// stderr. (With --jq outside agent mode it was the envelope of a plain
+// error: error_type "error", the hints run into its explanation; R6 #27.)
+// Either way the process exits with errorType's code: 6 for runs that didn't
+// pass, 5 for runs still going, 2 for a bad flag.
 func suiteError(cmd *cobra.Command, errorType, message string, hints []string) error {
-	if output.IsAgentMode() {
+	if output.WantsJSONError(cmd) {
 		return output.AgentModeError(cmd, errorType, message, hints)
 	}
 	code := output.ExitCodeFor(errorType, 0)
