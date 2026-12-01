@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 var (
@@ -56,8 +57,8 @@ func TestUsageDescribesEachFlagAsHelpDoes(t *testing.T) {
 			if err != nil || c == parent {
 				t.Fatalf("--usage names a command vf doesn't have: %s", line)
 			}
-			if help, _ := strconv.Unquote(m[3]); help != c.Short {
-				t.Errorf("%s: --usage says %q, help says %q", c.CommandPath(), help, c.Short)
+			if help, _ := strconv.Unquote(m[3]); help != usage.SummaryOf(c) {
+				t.Errorf("%s: --usage says %q, help says %q", c.CommandPath(), help, usage.SummaryOf(c))
 			}
 			if strings.HasSuffix(line, "{") {
 				stack = append(stack, open{cmd: c, indent: m[1]})

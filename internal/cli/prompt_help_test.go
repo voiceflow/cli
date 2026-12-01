@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/ui"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // promptHelp runs `vf <args> --help` with the prompt's help in place, as
@@ -46,7 +47,7 @@ func TestPromptHelpForAGroupListsItsCommands(t *testing.T) {
 		t.Errorf("help should open with what the group is for:\n%s", got)
 	}
 	for _, c := range helpChildren(workflow) {
-		if !strings.Contains(got, "  "+c.Name()+" ") || !strings.Contains(got, c.Short) {
+		if !strings.Contains(got, "  "+c.Name()+" ") || !strings.Contains(got, usage.SummaryOf(c)) {
 			t.Errorf("help is missing %q:\n%s", c.Name(), got)
 		}
 	}

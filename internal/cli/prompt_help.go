@@ -19,6 +19,7 @@ import (
 	"github.com/spf13/pflag"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/ui"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // setPromptHelp makes every command under root print the prompt's help,
@@ -51,7 +52,7 @@ func writePromptHelp(u *ui.UI, w io.Writer, cmd *cobra.Command) {
 		}
 		fmt.Fprintln(w)
 		for _, c := range children {
-			fmt.Fprintf(w, "  %s  %s\n", u.Accent(fmt.Sprintf("%-*s", width, c.Name())), u.Muted(c.Short))
+			fmt.Fprintf(w, "  %s  %s\n", u.Accent(fmt.Sprintf("%-*s", width, c.Name())), u.Muted(usage.SummaryOf(c)))
 		}
 		if !cmd.HasParent() {
 			// --help on its own is where the global flags are listed.

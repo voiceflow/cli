@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // CommandNode represents a single item in the explorer tree.
@@ -60,7 +61,7 @@ func buildNode(cmd *cobra.Command) CommandNode {
 	node := CommandNode{
 		Name:        cmd.Name(),
 		FullPath:    trimRootPath(cmd.CommandPath()),
-		Description: cmd.Short,
+		Description: usage.SummaryOf(cmd),
 		LongDesc:    cmd.Long,
 		Example:     cmd.Example,
 	}

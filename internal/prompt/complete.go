@@ -14,6 +14,7 @@ import (
 
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/ui"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // Suggestion is one row of the menu.
@@ -138,7 +139,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	p := partial.text
 	var prefix, contains []Suggestion
 	for _, child := range visibleChildren(cmd) {
-		s := Suggestion{Label: child.Name(), Detail: child.Short, Group: hasSubcommands(child), From: partial.start}
+		s := Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), From: partial.start}
 		switch {
 		case strings.HasPrefix(child.Name(), p) || hasAliasPrefix(child, p):
 			prefix = append(prefix, s)
@@ -173,7 +174,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 			}
 			for _, word := range strings.Fields(path)[1:] {
 				if strings.HasPrefix(word, p) {
-					deep = append(deep, Suggestion{Label: path, Detail: c.Short, Group: hasSubcommands(c), From: cmdStart})
+					deep = append(deep, Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), From: cmdStart})
 					return
 				}
 			}
@@ -187,12 +188,12 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	if len(out) == 0 && len(p) >= fuzzyMin {
 		var cands []fuzzyCand
 		for _, child := range visibleChildren(cmd) {
-			cands = append(cands, fuzzyCand{Suggestion{Label: child.Name(), Detail: child.Short, Group: hasSubcommands(child), From: partial.start}, 0})
+			cands = append(cands, fuzzyCand{Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), From: partial.start}, 0})
 		}
 		if cmd == root && len(p) >= deepSearchMin {
 			walk(root, func(c *cobra.Command, path string) {
 				if strings.Contains(path, " ") {
-					cands = append(cands, fuzzyCand{Suggestion{Label: path, Detail: c.Short, Group: hasSubcommands(c), From: cmdStart}, 0})
+					cands = append(cands, fuzzyCand{Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), From: cmdStart}, 0})
 				}
 			})
 		}

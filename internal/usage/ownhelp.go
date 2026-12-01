@@ -33,6 +33,21 @@ import (
 // leaves it alone.
 const OwnHelp = "vf:usage-own-help"
 
+// Summary marks a command whose Short only restates its name ("Send") with
+// what lists of commands and --usage say it does instead
+// (cli/summaries.go). Short itself is unchanged: a delete's question and an
+// error's title are built from it.
+const Summary = "vf:summary"
+
+// SummaryOf is what a list of commands says c does: its Summary, else its
+// Short.
+func SummaryOf(c *cobra.Command) string {
+	if s := c.Annotations[Summary]; s != "" {
+		return s
+	}
+	return c.Short
+}
+
 var (
 	usageFlagLine = regexp.MustCompile(`^(\s*)flag "(?:-\S )?(--[^\s"]+)`)
 	usageFlagSpec = regexp.MustCompile(`^(\s*flag )"(?:-\S )?--[^\s"]+([^"]*)"`)
@@ -78,12 +93,12 @@ func withOwnHelp(cmd *cobra.Command, schema string) string {
 		if m := usageCmdLine.FindStringSubmatch(line); m != nil {
 			c := resolve(m[2])
 			if c != nil {
-				line = replaceHelp(line, c.Short)
+				line = replaceHelp(line, SummaryOf(c))
 			}
 			stack = append(stack, block{cmd: c, indent: m[1], has: map[string]bool{}})
 		} else if m := usageLeafLine.FindStringSubmatch(line); m != nil {
 			if c := resolve(m[2]); c != nil {
-				line = replaceHelp(line, c.Short)
+				line = replaceHelp(line, SummaryOf(c))
 			}
 		} else if m := usageFlagLine.FindStringSubmatch(line); m != nil {
 			var owner *cobra.Command // nil: a block vf doesn't know, kept as written

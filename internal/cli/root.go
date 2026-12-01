@@ -51,6 +51,7 @@ var rootCmd *cobra.Command
 func NewRootCommand() (*cobra.Command, error) {
 	cobra.AddTemplateFunc("groupedFlagUsages", groupedFlagUsages)
 	cobra.AddTemplateFunc("groupedGlobalFlagUsages", groupedGlobalFlagUsages)
+	cobra.AddTemplateFunc("summary", usage.SummaryOf)
 	rootCmd := &cobra.Command{
 		Use:           "vf",
 		Short:         "Build, test, and operate Voiceflow AI agents from your terminal",
@@ -247,6 +248,7 @@ func NewRootCommand() (*cobra.Command, error) {
 
 	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
+	summarizeCommands(rootCmd) // summaries.go: a summary says more than the command's name
 	foldGlobalFlags(rootCmd)   // globalflags.go: a command's help names the global flags in one line
 	documentExitCodes(rootCmd) // exitcode.go: 'vf --help' lists the exit codes
 	wrapHelp(rootCmd)          // helpwrap.go: help breaks between words at the terminal's edge
@@ -506,6 +508,10 @@ func groupedUsageTemplate() string {
 	oldGlobal := "Global Flags:\n" + ob + ".InheritedFlags.FlagUsages | trimTrailingWhitespaces" + cb
 	replGlobal := ob + "groupedGlobalFlagUsages .InheritedFlags | trimTrailingWhitespaces" + cb
 	result = strings.Replace(result, oldGlobal, replGlobal, 1)
+
+	// A list of commands says what each does by its summary, which may say
+	// more than its Short (summaries.go).
+	result = strings.ReplaceAll(result, ob+".Short"+cb, ob+"summary ."+cb)
 
 	return result
 }

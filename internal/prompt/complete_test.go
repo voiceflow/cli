@@ -11,6 +11,7 @@ import (
 
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/ui"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // tree is a small command tree shaped like vf's: groups with operations
@@ -306,5 +307,20 @@ func TestAStandInLeadsTheFlagsItGives(t *testing.T) {
 	}
 	if got := labels(complete(`send --action '{"type":"launch"}' --`)); !reflect.DeepEqual(got, rest) {
 		t.Errorf("with --action given: %v, want %v", got, rest)
+	}
+}
+
+// R4 #45: the home prompt lists a command by its summary (usage.Summary)
+// when one says more than its Short.
+func TestCompleteCommandsBySummary(t *testing.T) {
+	root := tree()
+	get, _, _ := root.Find([]string{"project", "get"})
+	get.Annotations = map[string]string{usage.Summary: "Get a project by ID, with its settings"}
+	got := map[string]string{}
+	for _, s := range Commands(root, nil)("project ") {
+		got[s.Label] = s.Detail
+	}
+	if got["get"] != "Get a project by ID, with its settings" || got["list"] != "List projects" {
+		t.Errorf("project's commands are listed as %q", got)
 	}
 }
