@@ -35,6 +35,7 @@ func initCreateCmd(parent *cobra.Command) error {
 	}
 	flagutil.RegisterFlags(cmd, createCmdMeta)
 	flagutil.ReadsText(cmd, "code") // flagutil/textfile.go: @file and - read the text
+	describeCode(cmd)               // codehelp.go: help shows what the code looks like
 	if err := flagutil.ValidateMeta[operations.StableFunctionControllerCreateRequest](createCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}
