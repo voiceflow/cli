@@ -85,7 +85,7 @@ func TestAStrayArgumentIsNamedAndNothingIsSent(t *testing.T) {
 		x := explainCLIError(cmd, err)
 		want := `vf conversation send takes no arguments (got "hello", "there"); pass values with flags`
 		if x.Type != "usage_error" || x.Title != want || !strings.Contains(explained(x), "`vf conversation send --help` lists its flags") ||
-			!strings.Contains(explained(x), "To send it as a message: `vf conversation send --environment-alias main --project-id p1 --user-id u1 --version-param draft --text 'hello there'`") {
+			!strings.Contains(explained(x), "To send it as a message: `vf conversation send --environment-alias main --project-id p1 --user-id u1 --version-param draft --text \"hello there\"`") {
 			t.Errorf("%s: got %+v", agent, x)
 		}
 		if got := output.IsAgentMode(); got != (agent == "--agent-mode=true") {
@@ -145,8 +145,16 @@ func TestWordsAfterTextAreTheRestOfTheMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	x, _ := explainStrayArgs(send.ValidateArgs(send.Flags().Args()))
-	want := "To send it as a message: `vf conversation send --user-id u1 --version-param draft --text 'Hello there friend'`"
+	want := "To send it as a message: `vf conversation send --user-id u1 --version-param draft --text \"Hello there friend\"`"
 	if all := explained(x); !strings.Contains(all, want) {
 		t.Errorf("want %q in:\n%s", want, all)
+	}
+	// R6 #51: the JSON put the command in single quotes, and the message
+	// in its own inside them, 'vf conversation send … --text 'Hello there
+	// friend''. The command is one span now.
+	for _, step := range x.Next {
+		if plain := output.Plain(step); strings.HasPrefix(plain, "To send it") && strings.Count(plain, "'") != 2 {
+			t.Errorf("the JSON hint isn't one span: %s", plain)
+		}
 	}
 }

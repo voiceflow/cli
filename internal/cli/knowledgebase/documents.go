@@ -7,25 +7,40 @@
 // `vf help` turned up `document` (round-5 sweep, human-newcomer:F4). Now the
 // help says where documents are added, and the home prompt's menu finds them
 // by "upload", "add", "kb" or "faq" (internal/prompt/complete.go).
+//
+// In round 6 `/know` in the menu still led to query alone, and `vf
+// knowledge-base add` to nothing (human-kb:F8, human-newcomer:F5). The group
+// now names the commands that add documents (usage.AddedWith): the menu
+// lists them under knowledge-base, and an unknown command points at them.
 
 package knowledgebase
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/usage"
+)
 
 // addingDocuments is what knowledge-base's help says about filling it.
 const addingDocuments = `Query the knowledge base: the documents your agent answers from.
 
 To add documents, use vf document:
-  vf document create-text --file faq.md
+  vf document create-text --file faq.md -p <id> -e <alias>
       a file: .txt, .md, .pdf or .docx
-  vf document create-url --url https://example.com/faq
+  vf document create-url --url https://example.com/faq -p <id> -e <alias>
       a web page
-  vf document create-table --name Plans --csv plans.csv
+  vf document create-table --name Plans --csv plans.csv -p <id> -e <alias>
       rows of structured data, from a spreadsheet
-  vf document list -o table
+  vf document list -o table -p <id> -e <alias>
       what's in it, and each document's status`
 
-// pointToDocuments says in cmd's help where documents are added.
+// pointToDocuments says in cmd's help where documents are added, and names
+// the commands that add them, for the home prompt's menu and an unknown
+// command's error (usage/addedwith.go).
 func pointToDocuments(cmd *cobra.Command) {
 	cmd.Long = addingDocuments
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+	cmd.Annotations[usage.AddedWith] = "document create-text\ndocument create-url\ndocument create-table"
 }

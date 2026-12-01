@@ -238,6 +238,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		for _, s := range target.SuggestionsFor(m[1]) {
 			x.Next = append(x.Next, "Did you mean `"+cmp.Or(fixedLine(cmd.Root(), m[1], s), target.CommandPath()+" "+s)+"`?") // typofix.go: the whole line
 		}
+		x.Next = append(x.Next, addedWith(target)...) // addedwith.go: knowledge-base add → vf document
 		x.Next = append(x.Next, "`"+target.CommandPath()+" --help` lists its commands")
 		return x
 	}
@@ -273,7 +274,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		if secretFlag(cmd, m[2]) { // historysecret.go: an error never repeats a secret
 			x.Title = "invalid value for --" + m[2]
 		}
-		x.Why = []string{lastCause(m[3]) + "."}
+		x.Why = []string{upperFirst(lastCause(m[3])) + "."} // "there is no file …" read as a sentence's middle (R6 #64)
 		x.Next = []string{help + " shows what each flag takes"}
 		return x
 	}
@@ -530,6 +531,14 @@ func lastCause(msg string) string {
 		return msg[i+2:]
 	}
 	return msg
+}
+
+// upperFirst is s starting with a capital, as a sentence does.
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 func trimAll(lines []string) []string {

@@ -283,10 +283,17 @@ var plainWord = regexp.MustCompile(`^[A-Za-z0-9_./:@%+=,-]+$`)
 // quotes otherwise. A long or multi-line value, a prompt or a body, would
 // bury the line, so it is <as before>.
 func shellWord(v string) string {
-	switch {
-	case len(v) > 60 || strings.ContainsAny(v, "\n`"):
+	if len(v) > 60 || strings.ContainsAny(v, "\n`") {
 		return "<as before>"
-	case plainWord.MatchString(v):
+	}
+	return quotedWord(v)
+}
+
+// quotedWord is v as one word for a shell, as it is or in double quotes.
+// Never single quotes: the JSON a hint goes to puts the hint's whole
+// command in single quotes (output.Plain).
+func quotedWord(v string) string {
+	if plainWord.MatchString(v) {
 		return v
 	}
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`).Replace(v) + `"`

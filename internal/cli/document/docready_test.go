@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
+	"github.com/voiceflow/cli/internal/session"
 )
 
 func atATerminal(t *testing.T) {
@@ -46,11 +48,93 @@ func TestACreateSaysTheDocumentIsProcessingAndHowToCheck(t *testing.T) {
 		}
 	}
 
-	stderr.Reset()
+}
+
+// "ready: the knowledge base answers from it" held only for the draft. The
+// round-6 help-center editor's published query found nothing until she ran
+// `environment publish` (human-kb:F1). A ready document is ready in the
+// draft, and Next is the publish that puts it in the published version.
+func TestAReadyDocumentIsReadyInTheDraft(t *testing.T) {
+	atATerminal(t)
+	cmd := &cobra.Command{Use: "create-text"}
+	cmd.Flags().String("overwrite", "", "")
+	var stderr bytes.Buffer
+	cmd.SetErr(&stderr)
+	ref := docRef{id: "d1", name: "billing.md", projectID: "p1", alias: "main"}
+	ready := components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusSuccess}
+
 	_ = cmd.Flags().Set("overwrite", "true")
-	announceAdded(cmd, ref, components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusSuccess})
-	if got := stderr.String(); !strings.Contains(got, "Replaced billing.md (d1) · ready") || strings.Contains(got, "Next:") {
-		t.Errorf("a document that's ready needs no next step:\n%s", got)
+	announceAdded(cmd, ref, ready)
+	got := stderr.String()
+	for _, want := range []string{"Replaced billing.md (d1) · ready in the draft (SUCCESS)\n", "Next:", `vf environment publish -p p1 -e main --name "Replace billing.md"`, "your live agent"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "the knowledge base answers from it") {
+		t.Errorf("only the draft's knowledge base has it yet:\n%s", got)
+	}
+
+	// After --wait, and in the home prompt, which still asks which
+	// environment to publish unless the line says.
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	session.Set("environment-alias", "main", "Main")
+	stderr.Reset()
+	get := &cobra.Command{Use: "get"}
+	get.SetErr(&stderr)
+	if err := (waited{status: ready, took: 2 * time.Second}).outcome(get, ref, ""); err != nil {
+		t.Fatal(err)
+	}
+	got = stderr.String()
+	for _, want := range []string{"billing.md (d1) is ready in the draft (SUCCESS, 2s)", `vf environment publish -e main --name "Add billing.md"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}
+
+// A wait said "Waiting up to 5m0s" (R6 #64): durations read as written.
+func TestDurationsReadAsAPersonWritesThem(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		5 * time.Minute: "5m", 30 * time.Minute: "30m", 2 * time.Hour: "2h", 90 * time.Minute: "1h30m",
+		90 * time.Second: "1m30s", 2 * time.Second: "2s", 10 * time.Second: "10s", time.Hour + 10*time.Second: "1h0m10s",
+	} {
+		if got := readable(d); got != want {
+			t.Errorf("readable(%v) = %q, want %q", d, got, want)
+		}
+	}
+}
+
+// Round 6's newcomer, in the home prompt with no current project, ran
+// `document create-url -p 6b0e… --url …`. Next said `vf document list -o
+// table`, which opened a picker. The -p typed on the line isn't the
+// context's, so the Next lines keep it, and its -e; the ones the context
+// holds, they leave out.
+func TestInTheHomePromptNextKeepsATypedProject(t *testing.T) {
+	atATerminal(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	cmd := &cobra.Command{Use: "create-url"}
+	var stderr bytes.Buffer
+	cmd.SetErr(&stderr)
+	ref := docRef{id: "d1", name: "Cold_brew_coffee", projectID: "6b0e33e3", alias: "main"}
+	pending := components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusPending}
+
+	announceAdded(cmd, ref, pending)
+	for _, want := range []string{"vf document get --document-id d1 --wait -p 6b0e33e3 -e main", "vf document list -o table -p 6b0e33e3 -e main"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("with no project current, missing %q in:\n%s", want, stderr.String())
+		}
+	}
+
+	session.Set("project-id", "6b0e33e3", "Cold brew bot")
+	session.Set("environment-alias", "main", "Main")
+	stderr.Reset()
+	announceAdded(cmd, ref, pending)
+	if got := stderr.String(); !strings.Contains(got, "vf document list -o table") || strings.Contains(got, " -p ") || strings.Contains(got, " -e ") {
+		t.Errorf("with the project and environment current, the lines need neither:\n%s", got)
 	}
 }
 

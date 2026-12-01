@@ -226,6 +226,7 @@ type DryRunClient struct {
 
 // Do logs the request preview and returns a synthetic 200 response.
 func (c *DryRunClient) Do(req *http.Request) (*http.Response, error) {
+	req = withDryRunPlan(req) // dryrunplan.go: the request as JSON, for stdout under -o json or --jq
 	fmt.Fprintf(c.Stderr, "[DRY-RUN] Would send: %s %s\n", req.Method, redactURL(req.URL.String()))
 	fmt.Fprintf(c.Stderr, "[DRY-RUN] Headers:\n%s", formatHeaders(redactHeaders(req.Header)))
 	if req.Body != nil {

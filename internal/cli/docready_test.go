@@ -103,7 +103,7 @@ func TestADocumentCreateWaitsUntilItIsProcessed(t *testing.T) {
 	if !strings.Contains(stdout, "SUCCESS") || strings.Contains(stdout, "PENDING") {
 		t.Errorf("the answer should carry the final status:\n%s", stdout)
 	}
-	if !strings.Contains(stderr, "Waiting up to 5m0s for billing.md") {
+	if !strings.Contains(stderr, "Waiting up to 5m for billing.md") {
 		t.Errorf("a person reading a pipe should see one line saying what it waits for:\n%s", stderr)
 	}
 }

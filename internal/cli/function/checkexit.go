@@ -15,12 +15,26 @@
 // passed, a person at a terminal gets a ✓ line. -o json and --jq skip
 // decoding the response, so the verdict reads the raw body and puts it back
 // to be printed as before.
+//
+// The words were the next trouble (round 6, R6 #71). The API's summary
+// counts the cases that threw as "failed", so "2 of 2 cases ran; 0 failed;
+// 1 of 2 matched what you expected." sat above "✗ 1 of 2 cases didn't
+// pass". vf prints that count as "threw" (-o json and --jq keep the
+// answer as sent). And a check that refused to run said so three times,
+// "Not checked: none of the 2 cases ran. Nothing was run." from the API,
+// then vf's "No case ran, so nothing was checked.", under the title "The
+// check didn't run", with no hint. The title now says it once, the why
+// keeps the rest of the API's reason, and inputs the function doesn't
+// declare get the command that declares one. The refusal's answer isn't
+// printed above it, since the error holds all it said (-o json and --jq
+// still print it).
 
 package function
 
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -53,6 +67,9 @@ func checkVerdict(cmd *cobra.Command, res *operations.StableFunctionControllerCh
 	if res == nil || client.IsDryRun(cmd) {
 		return noVerdict
 	}
+	if r := res.StableFunctionCheckResponse; r != nil && r.StableFunctionCheckResponse2 != nil {
+		r.StableFunctionCheckResponse2.Summary = failedCount.ReplaceAllString(r.StableFunctionCheckResponse2.Summary, "$1 threw")
+	}
 	var a checkAnswer
 	if !output.PeekJSON(res.HTTPMeta.Response, &a) {
 		return noVerdict
@@ -60,14 +77,21 @@ func checkVerdict(cmd *cobra.Command, res *operations.StableFunctionControllerCh
 	return func() error { return checkOutcome(cmd, a) }
 }
 
+// printCheck prints check's answer, but not a refusal's, {checked: false,
+// reason}, unless -o json or --jq asked for the answer as sent: the error
+// that follows says all it holds.
+func printCheck(cmd *cobra.Command, res *operations.StableFunctionControllerCheckResponse) error {
+	if res != nil && res.StableFunctionCheckResponse != nil && res.StableFunctionCheckResponse.StableFunctionCheckResponse1 != nil {
+		return nil
+	}
+	return output.Result(cmd, res)
+}
+
 // checkOutcome is nil only when every case ran and passed.
 func checkOutcome(cmd *cobra.Command, a checkAnswer) error {
 	if !a.Checked {
-		why := []string{"No case ran, so nothing was checked."}
-		if a.Reason != "" {
-			why = append([]string{a.Reason}, why...)
-		}
-		return failedCheck(cmd, "The check didn't run", why)
+		x := output.Explanation{Title: "The check didn't run", Why: notRunWhy(a.Reason), Next: declareInputs(cmd, a.Reason)}
+		return failedCheck(cmd, x)
 	}
 	var why []string
 	expected := false
@@ -91,7 +115,7 @@ func checkOutcome(cmd *cobra.Command, a checkAnswer) error {
 		}
 	}
 	if len(why) > 0 {
-		return failedCheck(cmd, fmt.Sprintf("%d of %d cases didn't pass", len(why), len(a.Cases)), why)
+		return failedCheck(cmd, output.Explanation{Title: fmt.Sprintf("%d of %d cases didn't pass", len(why), len(a.Cases)), Why: why})
 	}
 	done := fmt.Sprintf("%d of %d cases ran", len(a.Cases), len(a.Cases))
 	if expected {
@@ -102,7 +126,62 @@ func checkOutcome(cmd *cobra.Command, a checkAnswer) error {
 }
 
 // failedCheck reports a check that didn't pass, which exits 6.
-func failedCheck(cmd *cobra.Command, title string, why []string) error {
-	err := output.WithExitCode(errors.New(title), output.ExitNotPassed)
-	return output.Report(cmd, output.Explanation{Type: "function_check_failed", Title: title, Why: why}, err)
+func failedCheck(cmd *cobra.Command, x output.Explanation) error {
+	x.Type = "function_check_failed"
+	err := output.WithExitCode(errors.New(x.Title), output.ExitNotPassed)
+	return output.Report(cmd, x, err)
+}
+
+var (
+	// failedCount is the summary's count of the cases that threw: "0 failed".
+	failedCount = regexp.MustCompile(`\b(\d+) failed\b`)
+	// notRun are the sentences of a refusal's reason that only say no case
+	// ran, which the title says: "Not checked: none of the 2 cases ran.",
+	// "Nothing was run."
+	notRun = regexp.MustCompile(`^(?:Not checked: )?(?:[Nn]one of the \d+ cases? ran|Nothing was run)\.?$`)
+	// unknownInputs names the inputs a case gave that the function doesn't
+	// declare: "Unknown inputs: order_number, email."
+	unknownInputs = regexp.MustCompile(`Unknown inputs?: ([\w, ]+)\.`)
+	inputName     = regexp.MustCompile(`^[A-Za-z_]\w*$`)
+)
+
+// notRunWhy is a refusal's reason without the sentences that only say that
+// no case ran: "Unknown inputs: order_number. The function declares no
+// inputs."
+func notRunWhy(reason string) []string {
+	var kept []string
+	for _, sentence := range strings.SplitAfter(reason, ". ") {
+		sentence = strings.TrimSpace(sentence)
+		if sentence != "" && !notRun.MatchString(sentence) {
+			kept = append(kept, strings.TrimPrefix(sentence, "Not checked: "))
+		}
+	}
+	if len(kept) == 0 {
+		return nil
+	}
+	return []string{strings.Join(kept, " ")}
+}
+
+// declareInputs are the commands that declare the inputs the reason says
+// the function doesn't, as the check was typed: `vf function variable
+// create … --type input --name order_number`.
+func declareInputs(cmd *cobra.Command, reason string) []string {
+	m := unknownInputs.FindStringSubmatch(reason)
+	if m == nil {
+		return nil
+	}
+	given := func(name, placeholder string) string {
+		if f := cmd.Flags().Lookup(name); f != nil && f.Value.String() != "" && !strings.ContainsAny(f.Value.String(), " '\"") {
+			return f.Value.String()
+		}
+		return placeholder
+	}
+	var next []string
+	for _, name := range strings.Split(m[1], ",") {
+		if name = strings.TrimSpace(name); inputName.MatchString(name) && len(next) < 3 {
+			next = append(next, fmt.Sprintf("To declare %s as an input of the function: `vf function variable create --project-id %s --environment-alias %s --function-id %s --type input --name %s`",
+				name, given("project-id", "<id>"), given("environment-alias", "<alias>"), given("function-id", "<id>"), name))
+		}
+	}
+	return next
 }

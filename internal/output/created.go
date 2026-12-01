@@ -49,12 +49,14 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 	case "delete":
 		forgetDeleted(cmd)
 		return noop
+	case "update", "publish":
+		return afterChange(cmd, res) // updated.go: a ✓ line and Next, as a create has
 	case "create", "clone", "duplicate":
 	default:
 		return noop
 	}
 	group := cmd.Parent().Name()
-	obj := createdObject(extractResultContent(res))
+	obj := createdObject(extractResultContent(res), group)
 	id := firstString(obj, "id", "alias")
 	if id == "" {
 		return noop // a dry run, or a response vf can't read a thing from
@@ -72,13 +74,7 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 	}
 	fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Created "+what+within(obj)))
 	return func() {
-		tips := nextSteps(cmd, group, id, obj)
-		if len(tips) > 0 {
-			fmt.Fprintln(os.Stderr, u.Bold("Next:"))
-			for _, row := range u.Tips(tips, ui.TerminalWidth(os.Stderr)-2) {
-				fmt.Fprintln(os.Stderr, "  "+row)
-			}
-		}
+		writeNext(u, nextSteps(cmd, group, id, obj)) // updated.go
 		if cur, ok := session.Get(contextFlags[group]); ok && cur.Value == id {
 			call := cur.Name
 			if call == "" {
@@ -96,13 +92,19 @@ func announces(cmd *cobra.Command) bool {
 	return jq == "" && resolveOutputFormat(cmd) == "pretty" && !IsAgentMode() && UI(cmd, os.Stderr).Decorated()
 }
 
-// createdObject is the thing a create returned: the response itself, or
-// the one object it wraps ({"project": {...}}).
-func createdObject(content interface{}) map[string]interface{} {
+// createdObject is the thing a create in group returned: the response
+// itself, the object under the group's name, or the one object it wraps
+// ({"project": {...}}). A secret made with a value comes with where the
+// value is served, {"secret": {...}, "environmentAlias": "main", …}, and
+// read as the whole answer it had no ID, so it had no ✓ line and no Next.
+func createdObject(content interface{}, group string) map[string]interface{} {
 	v, err := jsonValue(content)
 	m, ok := v.(map[string]interface{})
 	if err != nil || !ok {
 		return nil
+	}
+	if obj, ok := m[fieldOf(group)].(map[string]interface{}); ok && firstString(m, "id", "alias") == "" {
+		return obj // nextneeds.go: "api-tool" is apiTool
 	}
 	if firstString(m, "id", "alias") != "" || len(m) != 1 {
 		return m

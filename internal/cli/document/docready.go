@@ -34,6 +34,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -105,7 +106,7 @@ func checkWaitFlags(cmd *cobra.Command, _ []string) error {
 	}
 	if maxWait, _ := cmd.Flags().GetDuration(maxWaitFlag); maxWait <= 0 {
 		return usageError(cmd, fmt.Sprintf("--%s must be more than zero, got %s", maxWaitFlag, maxWait),
-			fmt.Sprintf("Pass a duration such as --%s 10m, or drop it to wait up to %s", maxWaitFlag, defaultMaxWait))
+			fmt.Sprintf("Pass a duration such as --%s 10m, or drop it to wait up to %s", maxWaitFlag, readable(defaultMaxWait)))
 	}
 	return nil
 }
@@ -133,17 +134,19 @@ func (d docRef) call() string {
 }
 
 // get is the command that shows the document, with --wait when wait is set.
-// Inside the home prompt the project and environment are left out, since the
-// prompt fills them.
+// Inside the home prompt the project and environment are left out when the
+// prompt's context holds them; a -p typed on the line, it doesn't.
 func (d docRef) get(wait bool) string {
 	c := "vf document get --document-id " + d.id
 	if wait {
 		c += " --wait"
 	}
-	if !session.Active() {
-		c += " -p " + d.projectID + " -e " + d.alias
-	}
-	return c
+	return c + d.scope()
+}
+
+// scope is " -p … -e …", less what the home prompt's context fills in.
+func (d docRef) scope() string {
+	return session.Scope(d.projectID, d.alias)
 }
 
 // createdDocument is the answer of create-text, create-url and create-table.
@@ -350,7 +353,7 @@ func announceAdded(cmd *cobra.Command, ref docRef, status components.KBDocumentS
 	what := verb(cmd) + " " + ref.call()
 	switch status.Type {
 	case components.KnowledgeBaseDocumentStatusSuccess:
-		fmt.Fprintln(w, u.Status(ui.StatusDone, what+" · ready: the knowledge base answers from it"))
+		sayReady(cmd, what+" · ready in the draft (SUCCESS)", ref)
 		return
 	case components.KnowledgeBaseDocumentStatusError:
 		if rateLimited(status) { // ratelimited.go
@@ -363,14 +366,39 @@ func announceAdded(cmd *cobra.Command, ref docRef, status components.KBDocumentS
 		return
 	}
 	fmt.Fprintln(w, u.Status(ui.StatusDone, what+" · processing ("+string(status.Type)+"), usually for under a minute"))
-	list := "vf document list -o table"
-	if !session.Active() {
-		list += " -p " + ref.projectID + " -e " + ref.alias
-	}
 	nextSteps(cmd, []ui.Tip{
 		{Command: ref.get(true), Does: "wait until it's ready"},
-		{Command: list, Does: "every document's status"},
+		{Command: "vf document list -o table" + ref.scope(), Does: "every document's status"},
 	})
+}
+
+// sayReady says a document is ready, in the draft, and gives the publish that
+// puts it in the published version. "ready: the knowledge base answers from
+// it" held only for the draft: a query of the published version found
+// nothing until `environment publish` (round-6 sweep, human-kb:F1), and the
+// published version is the one your live agent uses.
+func sayReady(cmd *cobra.Command, what string, ref docRef) {
+	w := cmd.ErrOrStderr()
+	fmt.Fprintln(w, output.UI(cmd, w).Status(ui.StatusDone, what))
+	nextSteps(cmd, []ui.Tip{{Command: ref.publish(cmd), Does: "your live agent's knowledge base has it after this"}})
+}
+
+// publish is the command that publishes the draft, the document with it,
+// named for what was done: "Add billing.md".
+func (d docRef) publish(cmd *cobra.Command) string {
+	c := "vf environment publish" + session.PublishScope(d.projectID, d.alias)
+	did := "Add"
+	switch {
+	case cmd.Name() == "update":
+		did = "Update"
+	case verb(cmd) == "Replaced":
+		did = "Replace"
+	}
+	name := d.name
+	if name == "" {
+		name = "document " + d.id
+	}
+	return c + " --name " + strconv.Quote(did+" "+name)
 }
 
 // nextSteps prints tips under "Next:", as a create's are (output/created.go).
@@ -479,10 +507,14 @@ func showProgress(cmd *cobra.Command, ref docRef, maxWait time.Duration) func() 
 	}
 	spinner := u.Spin(w, "Processing "+what+"…", "ctrl-c stops waiting, not the processing")
 	if !spinner.Active() {
-		fmt.Fprintf(w, "Waiting up to %s for %s to be processed…\n", maxWait, what)
+		fmt.Fprintf(w, "Waiting up to %s for %s to be processed…\n", readable(maxWait), what)
 	}
 	return spinner.Stop
 }
+
+// readable is d as a person writes it: 5m, not Go's 5m0s ("Waiting up to
+// 30m0s", R6 #64); 1m30s and 2s as they are.
+func readable(d time.Duration) string { return ui.Duration(d) }
 
 // outcome says how the wait ended, once the answer is printed, and returns
 // how the command exits: nil when the document is ready.
@@ -500,12 +532,11 @@ func (w waited) outcome(cmd *cobra.Command, ref docRef, did string) error {
 	switch w.status.Type {
 	case components.KnowledgeBaseDocumentStatusSuccess:
 		if announces(cmd) {
-			what := ref.call() + " is ready"
+			what := ref.call() + " is ready in the draft"
 			if did != "" {
-				what = did + " " + ref.call() + " · ready"
+				what = did + " " + ref.call() + " · ready in the draft"
 			}
-			fmt.Fprintln(cmd.ErrOrStderr(), output.UI(cmd, cmd.ErrOrStderr()).Status(ui.StatusDone,
-				fmt.Sprintf("%s: the knowledge base answers from it (%s)", what, w.took.Round(time.Second))))
+			sayReady(cmd, fmt.Sprintf("%s (SUCCESS, %s)", what, readable(w.took.Round(time.Second))), ref)
 		}
 		return nil
 	case components.KnowledgeBaseDocumentStatusError:
@@ -524,7 +555,7 @@ func (w waited) outcome(cmd *cobra.Command, ref docRef, did string) error {
 			},
 		}, errors.New(message+": "+failureReason(w.status)))
 	}
-	message := fmt.Sprintf("%s was still processing after %s", ref.call(), w.maxWait)
+	message := fmt.Sprintf("%s was still processing after %s", ref.call(), readable(w.maxWait))
 	return output.Report(cmd, output.Explanation{
 		Type:  "timeout",
 		Title: message,

@@ -132,7 +132,10 @@ describe("stdin in an agent's shell", () => {
     const result = await agentShell(ARGS.split(' '));
 
     expect(Date.now() - started, 'vf waited on a socket that never writes').toBeLessThan(NO_WAIT_MS);
-    expect(result.exitCode, result.stderr).toBe(0);
+    // No body came, so the update sets nothing: refused as a usage error, not
+    // sent (internal/client/emptyupdate.go).
+    expect(result.exitCode, result.stderr).toBe(2);
+    expect(result.stderr).toContain('nothing_to_update');
   });
 
   it('still reads a body the socket delivers as vf starts', async () => {

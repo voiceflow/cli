@@ -476,7 +476,7 @@ func selectedCommandPath(cmd *cobra.Command) []string {
 
 func EmitSchema(cmd *cobra.Command, w io.Writer) error {
 	path := strings.Join(selectedCommandPath(cmd), " ")
-	if schema, ok := usageSchemas[path]; ok {
+	if schema, ok := schemaFor(cmd, path); ok { // livetree.go: a command the spec doesn't have is written from the tree
 		schema = withOwnHelp(cmd, schema) // ownhelp.go: flags whose help vf writes
 		_, err := io.WriteString(w, schema)
 		return err

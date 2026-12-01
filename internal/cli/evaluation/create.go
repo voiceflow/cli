@@ -55,11 +55,13 @@ func initCreateCmd(parent *cobra.Command) error {
 		Example: "  vf evaluation create --project-id <id>",
 		RunE:    runCreateCmd,
 	}
+	enabledUnlessGiven(createCmdMeta) // evalflags.go: enabled is false unless given
 	flagutil.RegisterFlags(cmd, createCmdMeta)
 	if err := flagutil.ValidateMeta[operations.StableEvaluationControllerCreateRequest](createCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
+	addEvaluationHelp(cmd) // evalflags.go: what each form is, and an example of each
 	parent.AddCommand(cmd)
 	return nil
 }

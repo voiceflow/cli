@@ -86,7 +86,7 @@ func TestEnvironmentDiffSaysThePromptIsNotCompared(t *testing.T) {
 		args      []string
 		want, not []string
 	}{
-		{name: "pretty, unchanged", body: unchangedDiff, want: []string{"diff:", sameResources, promptLine}, not: []string{"No differences.", "notCompared"}},
+		{name: "pretty, unchanged", body: unchangedDiff, want: []string{"diff:", sameResources, promptLine, "`vf environment publish -p p1 -e main --name <name>` ships it."}, not: []string{"No differences.", "notCompared", "'vf environment publish'"}},
 		{name: "pretty, changed", body: changedDiff, want: []string{"diff:", promptLine}, not: []string{"No differences", "notCompared"}},
 		{name: "agent mode, unchanged", body: unchangedDiff, agent: true, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},
 		{name: "yaml, unchanged", body: unchangedDiff, args: []string{"-o", "yaml"}, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},
@@ -251,6 +251,32 @@ func TestKnowledgeBaseQueryShowsTheAnswerFirst(t *testing.T) {
 			wantInOrder(t, out, c.want, c.not)
 		})
 	}
+}
+
+// Round 6's help-center editor added five documents, each "ready", and a
+// query of the published version said "No sources: nothing in the knowledge
+// base matched." It had none of them until she ran `environment publish`
+// (human-kb:F1). A published query that finds nothing now says documents
+// may not be published yet, with the draft query and the publish as Next.
+func TestAPublishedQueryWithNoSourcesSaysDocumentsMayNotBePublished(t *testing.T) {
+	none := strings.Replace(kbChunksOnly, `"chunks":`+kbChunks, `"chunks":[]`, 1)
+	url := viewServer(t, map[string]string{"/v1/stable/knowledge-base/query": none})
+	query := []string{"knowledge-base", "query", "-p", "p1", "-e", "main", "--question", "How long do refunds take?", "--synthesis=false"}
+
+	out, _ := runView(t, url, false, append(query, "-v", "published")...)
+	wantInOrder(t, out, []string{
+		"No sources: nothing in the published knowledge base matched.",
+		"Documents added since the last publish may not be in it yet.",
+		"Next:",
+		`vf knowledge-base query --question "How long do refunds take?" -p p1 -e main`,
+		"vf environment publish -p p1 -e main --name <name>",
+	}, nil)
+
+	out, _ = runView(t, url, true, append(query, "-v", "published")...)
+	wantInOrder(t, out, []string{"noSources:", "may not be in it yet", "`vf knowledge-base query --question \\\"How long do refunds take?\\\" -p p1 -e main`"}, nil)
+
+	out, _ = runView(t, url, false, query...)
+	wantInOrder(t, out, []string{"No sources: nothing in the knowledge base matched."}, []string{"publish", "Next:"})
 }
 
 // -o json is the response as the API sent it.

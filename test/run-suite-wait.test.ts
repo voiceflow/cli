@@ -164,7 +164,7 @@ describe('create-suite --wait', () => {
 
     expect(result.exitCode, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ bulkID: BULK_ID, done: true, counts: { passed: 2 } });
-    expect(result.stderr).toContain(`Started suite ${BULK_ID} with 2 runs`);
+    expect(result.stderr).toContain(`Started suite ${BULK_ID} with 2 runs. Waiting up to 30m for it to finish`);
     expect(result.stderr).toContain(`keep waiting with: vf test run wait-suite ${target()} --bulk-id ${BULK_ID}`);
     expect(result.stderr).toContain('1 of 2 passed, 1 still going');
     expect(waits()).toHaveLength(2);
@@ -179,7 +179,8 @@ describe('create-suite --wait', () => {
     expect(result.exitCode).toBe(6);
     expect(JSON.parse(result.stdout).runs[0].failedChecks[0].reason).toBe('Did not greet the user');
     expect(result.stderr).toContain(`1 of 2 runs in suite ${BULK_ID} did not pass (1 failed, 0 canceled)`);
-    expect(result.stderr).toContain(`vf test run get ${target()} --run-id <id>`);
+    expect(result.stderr).toContain(`vf test run get ${target()} --run-id r1`);
+    expect(result.stderr).not.toContain('<id>');
   });
 
   it('writes nothing but JSON to stderr in agent mode: progress events, then the error envelope', async () => {

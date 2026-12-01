@@ -9,6 +9,22 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+// A wait in steps says each on the same line, in place.
+func TestSpinnerSaysEachStepOnOneLine(t *testing.T) {
+	var out bytes.Buffer
+	s := New(&out, Options{Decorate: true}).Spin(&out, "Compiling the draft…", "ctrl-c to cancel")
+	time.Sleep(2 * spinnerTick)
+	s.Say("Waiting for the agent…", "ctrl-c stops waiting")
+	time.Sleep(2 * spinnerTick)
+	s.Stop()
+	got := out.String()
+	first := strings.Index(got, "Compiling the draft… 0s · ctrl-c to cancel")
+	second := strings.Index(got, "Waiting for the agent… 0s · ctrl-c stops waiting")
+	if first < 0 || second < first || strings.Contains(got, "\n") {
+		t.Errorf("want each step in turn, on one line:\n%q", got)
+	}
+}
+
 func TestSpinnerDrawsThenErasesItsLine(t *testing.T) {
 	var out bytes.Buffer
 	s := New(&out, Options{Decorate: true}).Spin(&out, "Waiting for you…", "ctrl-c to cancel")

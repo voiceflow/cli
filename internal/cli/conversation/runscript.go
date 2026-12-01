@@ -78,12 +78,14 @@ func runRunScriptCmd(cmd *cobra.Command, args []string) error {
 	if output.WantsRawJSON(cmd) {
 		sdkOpts = append(sdkOpts, operations.WithSkipDeserialization())
 	}
-	if err := compileBeforeScript(cmd, s, req); err != nil { // autocompile.go: the script runs the latest edits
+	wait, err := compileBeforeScript(cmd, s, req) // autocompile.go: the script runs the latest edits
+	if err != nil {
 		return err
 	}
-	res, err := s.Conversation.RunScript(cmd.Context(), *req, sdkOpts...)
+	res, err := s.Conversation.RunScript(wait.ctx, *req, sdkOpts...)
+	wait.stop() // autocompile.go: the spinner line goes before anything prints
 	if err != nil {
-		return output.Error(cmd, err)
+		return scriptFailed(cmd, wait, req, err) // canceled.go: a Ctrl-C says whether the script went out
 	}
 
 	if err := output.Result(cmd, res); err != nil {

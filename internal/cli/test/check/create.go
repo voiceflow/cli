@@ -39,6 +39,7 @@ func initCreateCmd(parent *cobra.Command) error {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
+	addCheckFlags(cmd) // checkflags.go: --turn-id, --llm-eval and --equals
 	parent.AddCommand(cmd)
 	return nil
 }
@@ -48,13 +49,17 @@ func runCreateCmd(cmd *cobra.Command, args []string) error {
 	if usage.UsageRequested(cmd) {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
 	}
-	if interactive.ShouldPrompt(cmd, createCmdMeta) {
-		if err := interactive.PromptAndSetFlags(cmd, createCmdMeta); err != nil {
+	formMeta := checkFormMeta(cmd, createCmdMeta) // checkflags.go: the form asks for the turn and the criteria
+	if interactive.ShouldPrompt(cmd, formMeta) {
+		if err := interactive.PromptAndSetFlags(cmd, formMeta); err != nil {
 			return err
 		}
 	}
+	if err := checkFromFlags(cmd); err != nil { // checkflags.go: --llm-eval and --equals give a response check
+		return err
+	}
 	req, err := flagutil.BuildRequest[operations.StableTestCheckControllerCreateRequest](cmd, createCmdMeta, "Body", "body")
-	if err != nil {
+	if err = finishCheck(cmd, req, err); err != nil { // checkflags.go: --turn-id gives the turn
 		return err
 	}
 	s, err := client.NewClient(cmd)

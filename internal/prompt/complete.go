@@ -163,6 +163,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	if cmd == root {
 		out = append(out, byIntent(root, p, cmdStart, out)...) // intents.go: "upload", "add", "kb", "faq"
 	}
+	out = append(out, addedWith(root, cmd, p, cmdStart, out)...) // intents.go: knowledge-base, then the commands that add documents
 
 	// At the top level, a word that names no command may name a deeper one.
 	if cmd == root && len(p) >= deepSearchMin {

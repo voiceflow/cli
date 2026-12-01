@@ -43,6 +43,22 @@ const TextHelp = "@file reads the text from a file, and - from stdin."
 // SecretHelp is what a flag that holds a secret says about reading it.
 const SecretHelp = "@file reads the value from a file, and - from stdin, which keeps it off the command line."
 
+// takesText marks a JSON flag whose field holds text: the generator types
+// --instructions as JSON because its field may be null, yet it takes text
+// (jsonexample.go marks it).
+const takesText = "vf:takes-text"
+
+// TakesText is whether f takes plain text: it reads @file and - (ReadsText,
+// ReadsSecret), or it is a JSON flag whose field holds a string. A form
+// labels such a field text, not JSON.
+func TakesText(f *pflag.Flag) bool {
+	if f == nil {
+		return false
+	}
+	_, reads := f.Value.(*textValue)
+	return reads || len(f.Annotations[takesText]) > 0
+}
+
 // textValue is a flag's value that reads @path and - before it is set.
 type textValue struct {
 	pflag.Value
@@ -87,13 +103,29 @@ func readsFrom(cmd *cobra.Command, secret bool, help string, names []string) {
 			continue
 		}
 		f.Value = &textValue{Value: f.Value, cmd: cmd, name: name, secret: secret}
-		// Ahead of "[required]", which help shows last.
-		text, required := strings.CutSuffix(strings.TrimSpace(f.Usage), "[required]")
-		f.Usage = strings.TrimSpace(strings.TrimSpace(text) + " " + help)
-		if required {
-			f.Usage += " [required]"
-		}
+		f.Usage = AppendHelp(f.Usage, help)
 	}
+}
+
+// AppendHelp is a flag's help with more after it, as a sentence of its own,
+// ahead of the "[required]" help shows last. Help that ends in a JSON shape
+// ends in } or ], and `--cases` read "…expectOutputs?: { <key>: string } }]
+// @file reads the text from a file…" as one run-on line.
+func AppendHelp(help, more string) string {
+	text, required := strings.CutSuffix(strings.TrimSpace(help), "[required]")
+	text = strings.TrimSpace(text)
+	switch {
+	case text == "":
+		text = more
+	case strings.ContainsAny(text[len(text)-1:], ".!?:"):
+		text += " " + more
+	default:
+		text += ". " + more
+	}
+	if required {
+		text += " [required]"
+	}
+	return text
 }
 
 // SetText sets flag name of cmd to text as it is, without reading a file or

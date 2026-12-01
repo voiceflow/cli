@@ -43,6 +43,10 @@ func fixedLine(root *cobra.Command, wrong, fix string) string {
 	if flags.Parse(rest) != nil {
 		return ""
 	}
+	if f := flags.Lookup(strings.TrimPrefix(fix, "--")); f != nil && f.Value.Type() == "bool" && !strings.Contains(words[i], "=") &&
+		i+1 < len(words) && !strings.HasPrefix(words[i+1], "-") {
+		return "" // `--usre hi` meant --user: the true/false --usage takes no "hi"
+	}
 	line := []string{cmd.CommandPath()}
 	local := cmd.LocalFlags()
 	fits := true

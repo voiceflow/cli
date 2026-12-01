@@ -43,6 +43,9 @@ func markJSONFlags(cmd *cobra.Command, t reflect.Type, meta []FlagMeta) {
 		if ft, ok := fieldTypeAt(t, m.FieldPath); ok {
 			example = jsonExample(ft, m.Annotations)
 			describeShape(cmd, m.FlagName, ft) // description.go: "JSON object" says less than its keys
+			if targetsStringValue(ft) {
+				_ = cmd.Flags().SetAnnotation(m.FlagName, takesText, []string{"true"}) // textfile.go: TakesText
+			}
 		}
 		_ = cmd.Flags().SetAnnotation(m.FlagName, TakesJSON, []string{example})
 	}

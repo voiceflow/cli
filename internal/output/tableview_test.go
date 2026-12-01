@@ -123,7 +123,9 @@ func wideEvents() *components.StableEventListResponse {
 }
 
 // At a terminal, the table fits: the widest columns are cut with "…", an ID
-// never is, and columns that don't fit even cut are named under it.
+// never is, and columns that don't fit even cut are named under it. At 72
+// the description, cut to "Fired by the sh…", would say little where IS
+// SYSTEM says all it has in 9 columns, so it is left out (tablefit.go).
 func TestATableFitsTheTerminalsWidth(t *testing.T) {
 	for _, width := range []int{72, 100, 160} {
 		out, err := tableAt(t, wideEvents(), width)
@@ -141,11 +143,11 @@ func TestATableFitsTheTerminalsWidth(t *testing.T) {
 				t.Errorf("at %d columns, ID %s was cut:\n%s", width, id, out)
 			}
 		}
-		if !strings.Contains(out, "Fired by the sh") || !strings.Contains(out, "…") {
+		if width > 72 && (!strings.Contains(out, "Fired by the sh") || !strings.Contains(out, "…")) {
 			t.Errorf("at %d columns, the description should be cut, not dropped:\n%s", width, out)
 		}
-		if width == 72 && !strings.Contains(out, "(Left out to fit 72 columns: WORKFLOW ID, IS SYSTEM,") {
-			t.Errorf("at 72 columns, the columns left out should be named:\n%s", out)
+		if width == 72 && (!strings.Contains(out, "IS SYSTEM") || !strings.Contains(out, "(Left out to fit 72 columns: DESCRIPTION, WORKFLOW ID,")) {
+			t.Errorf("at 72 columns, IS SYSTEM should stay and the columns left out be named:\n%s", out)
 		}
 	}
 

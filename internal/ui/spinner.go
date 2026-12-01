@@ -29,6 +29,7 @@ const spinnerTick = 120 * time.Millisecond
 type Spinner struct {
 	w     io.Writer
 	u     *UI
+	mu    sync.Mutex // guards msg and hint, which Say changes while run draws
 	msg   string
 	hint  string
 	start time.Time
@@ -61,6 +62,15 @@ func (u *UI) SpinAfter(w io.Writer, delay time.Duration, msg, hint string) *Spin
 // Active reports whether the spinner is drawing, which it does only at a
 // terminal.
 func (s *Spinner) Active() bool { return s.u.Decorated() }
+
+// Say changes the message and hint from the next frame on, for a wait in
+// steps on one line: "Compiling the draft…", then "Waiting for the agent…".
+// The elapsed time still counts from the start.
+func (s *Spinner) Say(msg, hint string) {
+	s.mu.Lock()
+	s.msg, s.hint = msg, hint
+	s.mu.Unlock()
+}
 
 // Stop erases the spinner's line and leaves the cursor at its start, ready
 // for whatever reports the outcome. It is safe to call more than once.
@@ -96,7 +106,10 @@ func (s *Spinner) run(delay time.Duration) {
 func (s *Spinner) draw(frame int) {
 	glyph := SpinnerFrames[frame%len(SpinnerFrames)]
 	elapsed := formatElapsed(time.Since(s.start))
-	msg, hint := fitSpinner(s.width(), glyph, s.msg, elapsed, s.hint)
+	s.mu.Lock()
+	msg, hint := s.msg, s.hint
+	s.mu.Unlock()
+	msg, hint = fitSpinner(s.width(), glyph, msg, elapsed, hint)
 	line := s.u.Accent(glyph) + " " + msg + " " + s.u.Muted(elapsed)
 	if hint != "" {
 		line += s.u.Muted(" " + Separator.Symbol() + " " + hint)

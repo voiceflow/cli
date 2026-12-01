@@ -34,6 +34,7 @@ func initUpdateCmd(parent *cobra.Command) error {
 		Example: "  vf state update --user-id <id> --project-id <id> --environment-alias <value> --version-param published --stack '[]'",
 		RunE:    runUpdateCmd,
 	}
+	draftUnlessPublished(updateCmdMeta) // version.go: --version-param defaults to draft, as send's does
 	flagutil.RegisterFlags(cmd, updateCmdMeta)
 	if err := flagutil.ValidateMeta[operations.StableConversationStateControllerUpdateRequest](updateCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for update: %w", err)

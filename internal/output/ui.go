@@ -52,7 +52,7 @@ func wantsColor(colorFlag string, terminal bool) bool {
 	return terminal
 }
 
-func isTerminal(w io.Writer) bool {
+var isTerminal = func(w io.Writer) bool { // a var: export_test.go stands in a terminal
 	f, ok := w.(interface{ Fd() uintptr })
 	return ok && term.IsTerminal(int(f.Fd()))
 }

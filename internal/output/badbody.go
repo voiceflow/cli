@@ -14,7 +14,8 @@
 // that variableStates was missing. The chain's types name the path to the
 // field, each the root type's name plus the field's: Request → User →
 // Payload1 → VariableStates1 is user.payload.variableStates. vf now says
-// that, and gives the cause in full. The next step used to be "`--help`
+// that, without the SDK's type names, which no flag or key uses (another
+// cause is still given in full). The next step used to be "`--help`
 // lists the body's fields", which it didn't; now it gives the JSON of the
 // form the field is in, which help shows too (flagutil/forms.go).
 
@@ -70,12 +71,15 @@ func explainBadBody(cmd *cobra.Command, err error) (Explanation, bool) {
 		if len(types) > 0 {
 			root = types[0]
 		}
+		// The SDK's own words name its types, StableTestTurnCreateRequest…,
+		// which no flag or JSON key does: the path says it instead.
 		if path := marshalPath(root, append(types, m[1])); path != "" {
 			x.Title = action(cmd) + ": the body has no value for " + path
+			x.Why = []string{"The request wasn't sent.", path + " takes a value, and none was given."}
 			x.Next = formShape(cmd, path, x.Next) // the form's JSON, where help gives it
 		} else {
 			x.Title = action(cmd) + ": the body is none of its forms"
-			x.Why = []string{"The body takes one of several forms, and none was given, so the request wasn't sent.", said}
+			x.Why = []string{"The body takes one of several forms, and none was given, so the request wasn't sent."}
 			x.Next = []string{"`" + cmd.CommandPath() + " --help` lists the forms and their flags"}
 			if line := LineWithAForm(cmd); line != "" {
 				x.Next = append([]string{"Give it one, such as: `" + line + "`"}, x.Next...)

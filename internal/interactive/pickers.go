@@ -168,7 +168,7 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	picker := pickers[flag]
 	// The home prompt's current one, unless the command changes or removes
 	// what it picks: then the list asks, with the current one first.
-	if cur, ok := session.Get(flag); ok && !p.changes(flag) {
+	if cur, ok := session.Get(flag); ok && !p.changes(flag) && p.inCurrent(picker) {
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+describe(picker.Noun, cur)+", the current one"))
 		return p.set(flag, cur.Value)
 	}
@@ -188,8 +188,28 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	session.Set(flag, v, p.names[flag]) // what you pick becomes current
+	if p.inCurrent(picker) {
+		session.Set(flag, v, p.names[flag]) // what you pick becomes current
+	}
 	return p.set(flag, v)
+}
+
+// inCurrent is whether what picker lists from is current in the home
+// prompt's context, or not chosen yet. An environment picked for a -p typed
+// on the line belongs to that project, not to the current one: made
+// current, it showed as "environment Main" with no project, and the current
+// environment would have been taken for another project.
+func (p *picking) inCurrent(picker Picker) bool {
+	for _, n := range picker.Needs {
+		v, done := p.picked[n]
+		if f := p.cmd.Flags().Lookup(n); !done && f != nil && f.Changed {
+			v = f.Value.String()
+		}
+		if v != "" && !session.Holds(n, v) {
+			return false
+		}
+	}
+	return true
 }
 
 // set records v as flag's value, and sets the flag when the command has it.

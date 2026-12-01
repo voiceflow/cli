@@ -156,18 +156,20 @@ func soundsTransient(message string) bool {
 
 // withScope is next, a command in the same tree as cmd, with the scope flags
 // cmd was given that next also takes, so it runs when pasted. In the home
-// prompt, where the context fills them in, it is next as is.
+// prompt it leaves out the ones the context holds, and keeps a -p typed on
+// the line, which the context doesn't fill in.
 func withScope(cmd *cobra.Command, next string) string {
-	if session.Active() || cmd == nil {
+	if cmd == nil {
 		return next
 	}
 	target, _, err := cmd.Root().Find(strings.Fields(next)[1:])
 	if err != nil || target == nil {
 		return next
 	}
+	unheld := session.Unheld(scopeGiven(cmd)) // nextneeds.go
 	for _, name := range scopeFlags {
 		f := cmd.Flags().Lookup(name)
-		if f == nil || !f.Changed || target.Flags().Lookup(name) == nil || strings.Contains(next, "--"+name) {
+		if f == nil || !f.Changed || !unheld[name] || target.Flags().Lookup(name) == nil || strings.Contains(next, "--"+name) {
 			continue
 		}
 		next += " --" + name + " " + quoteArg(f.Value.String())

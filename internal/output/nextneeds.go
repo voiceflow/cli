@@ -62,7 +62,7 @@ func stillNeeded(cmd, target *cobra.Command, next string) string {
 		if f.Hidden || len(required) == 0 || required[0] != "true" || len(f.Annotations[flagutil.UnionNeedsAForm]) > 0 {
 			return
 		}
-		if slices.ContainsFunc(words, func(w string) bool { return w == "--"+f.Name || strings.HasPrefix(w, "--"+f.Name+"=") }) {
+		if slices.ContainsFunc(words, func(w string) bool { return w == "--"+f.Name || strings.HasPrefix(w, "--"+f.Name+"=") }) || contextFills(words, f.Name) {
 			return
 		}
 		value := "<value>"
@@ -72,6 +72,35 @@ func stillNeeded(cmd, target *cobra.Command, next string) string {
 		add.WriteString(" --" + f.Name + " " + value)
 	})
 	return add.String()
+}
+
+// scopeGiven is the scope flags cmd was given and their values, typed or
+// filled in by the home prompt's context.
+func scopeGiven(cmd *cobra.Command) map[string]string {
+	given := map[string]string{}
+	for _, name := range scopeFlags {
+		if f := cmd.Flags().Lookup(name); f != nil && f.Changed {
+			given[name] = f.Value.String()
+		}
+	}
+	return given
+}
+
+// contextFills is whether the home prompt's context fills in flag for a
+// line of words: it holds one, and the line names no broader level it
+// doesn't hold. A line with a typed -p needs its -e as well.
+func contextFills(words []string, flag string) bool {
+	cur, ok := session.Get(flag)
+	if !ok {
+		return false
+	}
+	given := map[string]string{flag: cur.Value}
+	for i, w := range words[:max(len(words)-1, 0)] {
+		if name := strings.TrimPrefix(w, "--"); name != w && slices.Contains(scopeFlags, name) {
+			given[name] = words[i+1]
+		}
+	}
+	return !session.Unheld(given)[flag]
 }
 
 // fieldOf is the field a flag names in an answer: function-id is

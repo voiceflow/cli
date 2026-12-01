@@ -35,6 +35,7 @@ import (
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
+	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -66,7 +67,7 @@ func showAnswer(cmd *cobra.Command, res *operations.StableKnowledgeBaseControlle
 	switch output.FormatOf(cmd) {
 	case "pretty":
 		out, done := output.ResultWriter(cmd)
-		writeAnswer(output.UI(cmd, cmd.OutOrStdout()), out, answer, asked, debug)
+		writeAnswer(output.UI(cmd, cmd.OutOrStdout()), out, answer, asked, debug, unpublished(cmd))
 		done()
 		if debug {
 			fmt.Fprintln(cmd.OutOrStdout())
@@ -74,7 +75,7 @@ func showAnswer(cmd *cobra.Command, res *operations.StableKnowledgeBaseControlle
 		}
 		return nil
 	case "toon":
-		return output.Result(cmd, digest(answer, asked, debug))
+		return output.Result(cmd, digest(answer, asked, debug, unpublished(cmd)))
 	case "table":
 		if !asked {
 			return output.Result(cmd, struct {
@@ -83,6 +84,29 @@ func showAnswer(cmd *cobra.Command, res *operations.StableKnowledgeBaseControlle
 		}
 	}
 	return output.Result(cmd, res)
+}
+
+// notYetPublished is why a query of the published version may find nothing.
+// After a help-center editor added five documents, each "ready", a published
+// query said "No sources: nothing in the knowledge base matched." until she
+// ran `environment publish` (round-6 sweep, human-kb:F1).
+const notYetPublished = "Documents added since the last publish may not be in it yet."
+
+// unpublished is what a query of the published version that finds nothing
+// suggests: the same question of the draft, which has every document added,
+// and the publish. Each runs as written, in the home prompt too. nil for a
+// draft query.
+func unpublished(cmd *cobra.Command) []ui.Tip {
+	if v, _ := flagutil.GetStringFlag(cmd, "version-param"); v != "published" {
+		return nil
+	}
+	project, _ := flagutil.GetStringFlag(cmd, "project-id")
+	alias, _ := flagutil.GetStringFlag(cmd, "environment-alias")
+	question, _ := flagutil.GetStringFlag(cmd, "question")
+	return []ui.Tip{
+		{Command: "vf knowledge-base query --question " + strconv.Quote(question) + session.Scope(project, alias), Does: "search the draft, which has every document added"},
+		{Command: "vf environment publish" + session.PublishScope(project, alias) + " --name <name>", Does: "publish the draft, documents and all"},
+	}
 }
 
 // synthesized reports whether an answer was asked for: with
@@ -134,8 +158,10 @@ func score(f float64) string {
 //
 //	Each source's text and the token use · --show-debug shows them
 //
-// Without an answer asked for, each source's text prints under it.
-func writeAnswer(u *ui.UI, out io.Writer, a components.Answer, asked, debug bool) {
+// Without an answer asked for, each source's text prints under it. With no
+// sources from the published version, it says why that may be, and next
+// gives the commands that check and fix it.
+func writeAnswer(u *ui.UI, out io.Writer, a components.Answer, asked, debug bool, next []ui.Tip) {
 	const label = "Answer  "
 	indent := strings.Repeat(" ", len(label))
 	text := ""
@@ -157,6 +183,14 @@ func writeAnswer(u *ui.UI, out io.Writer, a components.Answer, asked, debug bool
 	}
 
 	list := sources(a)
+	if len(list) == 0 && len(next) > 0 {
+		fmt.Fprintln(out, u.Fit(u.Muted("No sources: nothing in the published knowledge base matched. "+notYetPublished), 0))
+		fmt.Fprintln(out, u.Bold("Next:"))
+		for _, row := range u.Tips(next, ui.TerminalWidth(out)-2) {
+			fmt.Fprintln(out, "  "+row)
+		}
+		return
+	}
 	if len(list) == 0 {
 		fmt.Fprintln(out, u.Muted("No sources: nothing in the knowledge base matched."))
 		return
@@ -189,9 +223,10 @@ func writeAnswer(u *ui.UI, out io.Writer, a components.Answer, asked, debug bool
 }
 
 // digest is the result for an agent: the answer, then its sources, best
-// first. TOON sorts keys, so the names keep that order: answer, sources,
-// textHidden (or usage, with --show-debug).
-func digest(a components.Answer, asked, debug bool) map[string]any {
+// first. TOON sorts keys, so the names keep that order: answer, noSources
+// (with next, when the published version found none), sources, textHidden
+// (or usage, with --show-debug).
+func digest(a components.Answer, asked, debug bool, next []ui.Tip) map[string]any {
 	list := sources(a)
 	rows := make([]map[string]any, len(list))
 	for i, s := range list {
@@ -201,6 +236,13 @@ func digest(a components.Answer, asked, debug bool) map[string]any {
 		}
 	}
 	d := map[string]any{"sources": rows}
+	if len(list) == 0 && len(next) > 0 {
+		var says []string
+		for _, tip := range next {
+			says = append(says, "`"+tip.Command+"`: "+tip.Does)
+		}
+		d["noSources"] = "Nothing in the published knowledge base matched. " + notYetPublished + " " + strings.Join(says, "; ") + "."
+	}
 	if !asked {
 		return d
 	}

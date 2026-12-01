@@ -50,6 +50,19 @@ func StartSpinner(cmd *cobra.Command, msg string) (stop func()) {
 	return output.UI(cmd, w).SpinAfter(w, spinnerDelay, msg, "ctrl-c to cancel").Stop
 }
 
+// StartSpinnerLine is StartSpinner for a wait in steps, such as a compile
+// then a conversation turn, on one line: Say changes the message and hint,
+// and Stop ends it. Make its requests WithoutSpinner, so they draw none of
+// their own. Where StartSpinner draws nothing, the line draws nothing.
+func StartSpinnerLine(cmd *cobra.Command, msg, hint string) *ui.Spinner {
+	w := cmd.ErrOrStderr()
+	u := output.UI(cmd, w)
+	if IsDebug(cmd) || IsDryRun(cmd) {
+		u = ui.Plain()
+	}
+	return u.SpinAfter(w, spinnerDelay, msg, hint)
+}
+
 type spinnerMessageKey struct{}
 
 // WithSpinnerMessage makes the spinner say msg for requests made with ctx,

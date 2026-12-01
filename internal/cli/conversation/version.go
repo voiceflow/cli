@@ -6,14 +6,14 @@
 // three flags every turn, and leaving --version-param out opened a
 // draft/published picker each time (round-5 sweep, human-newcomer:F6,
 // agent-builder:F12). Now it defaults to draft, and its help says what each
-// version is. A send to the draft is compiled first when it starts a
-// conversation (autocompile.go), whether draft was given or defaulted.
+// version is. A turn with the draft is compiled first (autocompile.go),
+// whether draft was given or defaulted.
 
 package conversation
 
 import "github.com/voiceflow/cli/internal/flagutil"
 
-const sendVersionHelp = "Which version to talk to: draft, your latest edits, compiled first when a conversation starts; " +
+const sendVersionHelp = "Which version to talk to: draft, your latest edits, compiled before each turn; " +
 	"or published, what your live users talk to since the last 'vf environment publish'. (options: draft, published)"
 
 // draftUnlessPublished makes send's --version-param default to draft. It
