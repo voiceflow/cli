@@ -18702,6 +18702,10 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/ProjectEnvironmentPullStatus'
+        pullHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectEnvironmentPullEvent'
         trafficPercentage:
           type: number
           minimum: 0
@@ -18889,6 +18893,29 @@ components:
         - collection
         - id
         - name
+    ProjectEnvironmentPullEvent:
+      type: object
+      properties:
+        createdAt:
+          type: string
+        sourceName:
+          type: string
+        baseBackupID:
+          nullable: true
+          type: number
+        beforeBackupID:
+          type: number
+        sourceBackupID:
+          type: number
+        createdByUserID:
+          type: number
+      required:
+        - createdAt
+        - sourceName
+        - baseBackupID
+        - beforeBackupID
+        - sourceBackupID
+        - createdByUserID
     ProjectCustomTheme:
       type: object
       properties:
