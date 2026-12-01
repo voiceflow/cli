@@ -280,7 +280,7 @@ Next:
   vf agent read-instructions  read its agent's instructions
   vf environment list         its environments
   vf project get              see it
-Help bot is now your current project: later commands use it. use changes it.
+Help bot is now your current project in this window: later commands use it. use changes it.
 
 ╭─ workspace Acme › project Help bot ─────────────────────────────╮
 │ ❯ Try "agent read-instructions"                                 │

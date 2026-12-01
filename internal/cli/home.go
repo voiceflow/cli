@@ -181,6 +181,7 @@ func runLine(ctx context.Context, u *ui.UI, args []string) {
 	cmd, err := root.ExecuteContextC(ctx)
 	switch {
 	case err == nil:
+		adoptProject(ctx, cmd, u) // use.go: a -p typed while no project is current makes it current
 	case err.Error() == "": // already reported, as in main
 	case ctx.Err() != nil:
 		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
@@ -213,8 +214,10 @@ var useLevels = map[string]string{
 }
 
 // use shows the current workspace and project, picks a new one, or clears
-// them: `use`, `use project`, `use clear`. Ctrl-C cancels ctx.
+// them: `use`, `use project`, `use project 6b0f…`, `use clear`. Ctrl-C
+// cancels ctx.
 func use(ctx context.Context, cmd *cobra.Command, u *ui.UI, args []string) {
+	args = useWords(args) // use.go: `use -p 6b0f…` is `use project 6b0f…`
 	switch {
 	case len(args) == 0:
 		showCurrent(u)
@@ -233,10 +236,12 @@ func use(ctx context.Context, cmd *cobra.Command, u *ui.UI, args []string) {
 		case err != nil:
 			_ = renderError(cmd, err)
 		case it.Value != "":
-			fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Using "+args[0]+" "+it.Name+" from now on"))
+			fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Using "+args[0]+" "+it.Name+" from now on in this window"))
 		}
+	case len(args) > 1 && useLevels[args[0]] != "":
+		useOn(ctx, cmd, u, args[0], strings.Join(args[1:], " ")) // use.go: by ID or name
 	default:
-		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "use takes workspace, project, environment, organization or clear"))
+		output.Render(cmd, useProblem(args)) // use.go: what is wrong, and a line that runs
 	}
 }
 
