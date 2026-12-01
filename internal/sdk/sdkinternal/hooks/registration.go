@@ -5,7 +5,5 @@ package hooks
 func initHooks(h *Hooks) {
 	h.registerBeforeRequestHook(&clientTypeHook{})
 
-	teach := &teachHook{}
-	h.registerBeforeRequestHook(teach)
-	h.registerAfterErrorHook(teach)
+	h.registerBeforeRequestHook(&teachHook{})
 }

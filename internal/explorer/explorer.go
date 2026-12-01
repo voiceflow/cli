@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/termbg"
 )
 
 // Run launches the interactive explorer TUI.
@@ -15,6 +16,7 @@ import (
 func Run(root *cobra.Command, version string) ([]string, error) {
 	tree := BuildTree(root)
 	m := newModel(tree, version)
+	termbg.Detect() // ../termbg: ask the terminal's background before the explorer takes the terminal
 	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion())
 	result, err := p.Run()
 	if err != nil {

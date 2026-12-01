@@ -38,10 +38,13 @@
 package flagutil
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,6 +64,9 @@ const agentSocketWait = 250 * time.Millisecond
 // ErrStdinTimeout is returned when stdin stayed open past StdinReadTimeout
 // without delivering data or closing.
 var ErrStdinTimeout = errors.New("timed out reading stdin")
+
+// ErrStdinEmpty is returned when `--body -` finds stdin empty.
+var ErrStdinEmpty = errors.New("stdin was empty")
 
 // isAgentMode reports whether an AI coding agent is running vf. The output
 // package owns agent detection and installs its IsAgentMode here when the
@@ -157,4 +163,122 @@ func (f *firstReadSignal) Read(p []byte) (int, error) {
 	n, err := f.r.Read(p)
 	f.once.Do(func() { close(f.arrived) })
 	return n, err
+}
+
+// Body flags turn stdin off; `--body -` turns it back on.
+//
+// Stdin used to be read as the body whenever it wasn't a terminal, and merged
+// with the flags. So a command run from a script or an agent's shell took
+// input that was never meant for it: `sleep 15 | vf variable update …
+// --default-value x` waited 10 seconds and failed, `bash < script.sh` lost
+// every line after vf, and `cmd | while read -r n; do vf … --name "$n"; done`
+// stopped after one pass. Now a command given any body flag doesn't read
+// stdin at all, as gh reads it only for `--input -`. With no body flags,
+// piped stdin is still the body, so `echo '{…}' | vf <command>` and
+// `vf <command> < body.json` work as before. To merge piped JSON with flags,
+// which used to happen on its own, pass `--body -`: the flags still win.
+
+// bodyFlagsGiven reports whether any flag that fills part of the body was
+// given. Path and query parameters aren't part of the body.
+func bodyFlagsGiven(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) bool {
+	for _, m := range meta {
+		if bodyFieldPath != "" && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+			continue
+		}
+		if FlagChanged(cmd, m.FlagName) || (m.Kind == FlagKindUnion && HasAnyFlagWithPrefix(cmd, m.FlagName+".")) {
+			return true
+		}
+	}
+	return false
+}
+
+// unread is the command whose body flags left a piped or redirected stdin
+// unread, and its body flags, so that a missing-flag error can say where the
+// body went: `echo '{"name":…,"color":…}' | vf variable create --name x`
+// otherwise fails with "needs --color-param" and no word about stdin.
+var unread struct {
+	cmd       *cobra.Command
+	bodyFlag  string
+	bodyFlags []FlagMeta
+}
+
+// stdinLeftUnread runs when body flags were given, so stdin wasn't read. A
+// JSON body waiting in a file on stdin (`vf … --name x < body.json`, which
+// used to merge the file in) gets a note on stderr. It looks with ReadAt,
+// which leaves the file where it was, and says nothing for a script or a list
+// of lines. A pipe can't be looked into without taking what it holds, so a
+// pipe, or a file the note didn't cover, is remembered for StdinLeftUnread.
+// A terminal, /dev/null or an agent's socket isn't stdin anyone piped into.
+func stdinLeftUnread(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath, bodyFlagName string) {
+	if cmd.InOrStdin() != os.Stdin || bodyFlagName == "" {
+		return
+	}
+	stat, err := os.Stdin.Stat()
+	if err != nil {
+		return
+	}
+	switch mode := stat.Mode(); {
+	case mode.IsRegular():
+		if jsonBodyWaiting(stat) {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Note: stdin holds a JSON body, which isn't read when body flags are given. To merge it with the flags, add --%s -\n", bodyFlagName)
+			return
+		}
+	case mode&os.ModeNamedPipe != 0:
+	default:
+		return
+	}
+	unread.cmd, unread.bodyFlag, unread.bodyFlags = cmd, bodyFlagName, nil
+	for _, m := range meta {
+		if bodyFieldPath == "" || strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+			unread.bodyFlags = append(unread.bodyFlags, m)
+		}
+	}
+}
+
+// jsonBodyWaiting reports whether the rest of the regular file on stdin, up
+// to 1 MiB, is a JSON object.
+func jsonBodyWaiting(stat os.FileInfo) bool {
+	at, err := os.Stdin.Seek(0, io.SeekCurrent)
+	if err != nil || stat.Size()-at <= 0 || stat.Size()-at > 1<<20 {
+		return false
+	}
+	rest := make([]byte, stat.Size()-at)
+	if n, err := os.Stdin.ReadAt(rest, at); err != nil && n < len(rest) {
+		return false
+	}
+	body := bytes.TrimSpace(rest)
+	return len(body) > 0 && body[0] == '{' && json.Valid(body)
+}
+
+// StdinLeftUnread reports whether cmd's body flags left a piped or redirected
+// stdin unread when --flag, a part of the body, went missing, and names the
+// whole-body flag that reads stdin (`--body -`).
+func StdinLeftUnread(cmd *cobra.Command, flag string) (bodyFlag string, ok bool) {
+	if unread.cmd == nil || unread.cmd != cmd {
+		return "", false
+	}
+	for _, m := range unread.bodyFlags {
+		if m.FlagName == flag || (m.Kind == FlagKindUnion && strings.HasPrefix(flag, m.FlagName+".")) {
+			return unread.bodyFlag, true
+		}
+	}
+	return "", false
+}
+
+// bodyFlagValue is the whole-body flag's value; `--body -` reads it from stdin.
+func bodyFlagValue(cmd *cobra.Command, name string) (string, error) {
+	v, _ := GetStringFlag(cmd, name)
+	if strings.TrimSpace(v) != "-" {
+		return v, nil
+	}
+	data, err := readStdinBounded(cmd.InOrStdin(), 0)
+	if err != nil {
+		return "", fmt.Errorf("failed to read stdin for --%s -: %w", name, err)
+	}
+	body := strings.TrimSpace(string(data))
+	if body == "" {
+		// Not "needs --name": the body was asked for and never came.
+		return "", fmt.Errorf("%[1]w, and --%[2]s - reads the body from it\nPipe the body in: echo '{…}' | %[3]s --%[2]s -", ErrStdinEmpty, name, cmd.CommandPath())
+	}
+	return body, nil
 }

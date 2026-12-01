@@ -227,7 +227,10 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 
 	// Priority 1: --body flag (explicit whole-body JSON)
 	if bodyFlagName != "" && FlagChanged(cmd, bodyFlagName) {
-		bodyJSON, _ := GetStringFlag(cmd, bodyFlagName)
+		bodyJSON, err := bodyFlagValue(cmd, bodyFlagName) // stdin.go: `--body -` reads stdin
+		if err != nil {
+			return nil, err
+		}
 		if bodyJSON != "" {
 			if bodyFieldPath != "" {
 				bodyField, err := navigateToField(v, bodyFieldPath)
@@ -251,7 +254,7 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 	// flag) have no body for stdin to fill — consuming piped JSON there would
 	// both surprise pipelines and re-relax required path/query params via the
 	// bodyPrePopulated relaxation below.
-	if !bodyPrePopulated && (bodyFieldPath != "" || bodyFlagName != "") {
+	if !bodyPrePopulated && (bodyFieldPath != "" || bodyFlagName != "") && !bodyFlagsGiven(cmd, meta, bodyFieldPath) { // stdin.go: body flags turn stdin off; `--body -` turns it on
 		// Bounded: an open pipe that never sends data and never closes would
 		// otherwise block here forever, and in an agent's shell a silent socket
 		// is no body at all. See internal/flagutil/stdin.go.
@@ -276,6 +279,10 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 			}
 			bodyPrePopulated = true
 		}
+	}
+
+	if !bodyPrePopulated && bodyFlagsGiven(cmd, meta, bodyFieldPath) {
+		stdinLeftUnread(cmd, meta, bodyFieldPath, bodyFlagName) // stdin.go: say so when a body on stdin went unread
 	}
 
 	// When body provided via --body flag or stdin, relax Required checks for body fields
@@ -331,7 +338,10 @@ func BuildRequestBody[T any](cmd *cobra.Command, flagName string, annotations st
 	var requestData string
 
 	if FlagChanged(cmd, flagName) {
-		requestData, _ = GetStringFlag(cmd, flagName)
+		var err error
+		if requestData, err = bodyFlagValue(cmd, flagName); err != nil { // stdin.go: `--body -` reads stdin
+			return nil, err
+		}
 	} else {
 		// Same rules as BuildRequest above.
 		stdin, err := readStdinBody(cmd)
@@ -1174,6 +1184,7 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 	}
 
 	// Priority 2 & 3: Per-variant flags (discriminated only)
+	unionType = unionValueType(unionType) // unionnullable.go: an OptionalNullable[T]'s variants live on T
 	for _, v := range u.Variants {
 		if !HasAnyFlagWithPrefix(cmd, v.FlagName) {
 			continue
@@ -1226,6 +1237,9 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 // setUnionFieldValue sets a union field on the request struct.
 // Handles both value (Shape) and pointer (*Shape) field types.
 func setUnionFieldValue(field reflect.Value, val reflect.Value, isPtr bool) {
+	if setOptionalNullable(field, val) { // unionnullable.go: an OptionalNullable[T] holds the built *T
+		return
+	}
 	if isPtr {
 		// field is *UnionType, val is *UnionType from reflect.New
 		field.Set(val)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
+	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 	"github.com/zalando/go-keyring"
 )
@@ -157,7 +158,7 @@ func TestHomeBannerTipsFollowSignIn(t *testing.T) {
 	if got := commands(signIn{signed: false}); !strings.Contains(got, "vf auth login") || !strings.Contains(got, "vf auth signup") {
 		t.Errorf("signed out, the banner should offer sign-in first: %s", got)
 	}
-	if got := commands(signIn{signed: true}); strings.Contains(got, "vf auth") || !strings.Contains(got, "vf workspace list") {
+	if got := commands(signIn{signed: true}); strings.Contains(got, "vf auth") || !strings.HasPrefix(got, "vf project create") {
 		t.Errorf("signed in, the banner should offer work, not sign-in: %s", got)
 	}
 }
@@ -205,4 +206,29 @@ func TestEveryGroupHasADescription(t *testing.T) {
 		}
 	}
 	check(root)
+}
+
+// The empty prompt suggests the likely next command for what is current.
+func TestThePlaceholderFollowsTheContext(t *testing.T) {
+	session.Start()
+	t.Cleanup(session.Stop)
+	signed := signIn{signed: true}
+	if got := placeholderFor(signIn{}); got != `Try "auth login"` {
+		t.Errorf("signed out: %q", got)
+	}
+	if got := placeholderFor(signed); got != `Try "project create"` {
+		t.Errorf("signed in with nothing current, make a project: %q", got)
+	}
+	session.Set("workspace-id", "w1", "Acme")
+	if got := placeholderFor(signed); got != `Try "project create"` {
+		t.Errorf("a workspace alone: make a project in it, got %q", got)
+	}
+	session.Set("project-id", "p1", "Help bot")
+	if got := placeholderFor(signed); got != `Try "agent read-instructions"` {
+		t.Errorf("a project: %q", got)
+	}
+	session.Set("project-id", "p1", "Help bot")
+	if got := placeholderFor(signIn{}); got != `Try "auth login"` {
+		t.Errorf("signed out wins over the context: %q", got)
+	}
 }

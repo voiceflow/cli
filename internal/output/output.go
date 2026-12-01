@@ -97,6 +97,9 @@ func WantsRawJSON(cmd *cobra.Command) bool {
 // Parses --header flags into operations.WithSetHeaders options.
 // Server resolution and skip-deserialization are handled per-operation.
 func PrepareCallOpts(cmd *cobra.Command) ([]operations.Option, error) {
+	if err := ValidateOutputFlags(cmd); err != nil { // validate.go: before the request, not after
+		return nil, err
+	}
 	var opts []operations.Option
 	if hdrs, _ := flagutil.GetStringArrayFlag(cmd, "header"); len(hdrs) > 0 {
 		headerMap := make(map[string]string, len(hdrs))
@@ -146,6 +149,7 @@ func ValidateGlobalServerName(cmd *cobra.Command, validNames map[string]string) 
 
 // Result formats and outputs the response based on the --output-format flag.
 func Result(cmd *cobra.Command, res interface{}) error {
+	defer afterResult(cmd, res)()  // created.go: what was made, then what to do next
 	out, done := ResultWriter(cmd) // fold.go: folds a long result inside the home prompt
 	defer done()
 	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
@@ -156,7 +160,7 @@ func Result(cmd *cobra.Command, res interface{}) error {
 
 	// === BINARY CHECK (must be before raw passthrough) ===
 	// Binary responses (io.ReadCloser, []byte) bypass all formatting.
-	// This prevents tryReadRawBody from consuming binary as JSON.
+	// This prevents readRawBody from consuming binary as JSON.
 	if binaryContent := extractResultContent(res); binaryContent != nil {
 		if rc, ok := binaryContent.(io.ReadCloser); ok {
 			defer rc.Close()
@@ -174,7 +178,11 @@ func Result(cmd *cobra.Command, res interface{}) error {
 	// Read it directly for lossless JSON output, avoiding the
 	// deserialize-then-reserialize round-trip.
 	if format == "json" || jqExpr != "" {
-		if rawBody := tryReadRawBody(res); len(rawBody) > 0 {
+		rawBody, readErr := readRawBody(res) // rawbody.go: a read cut off by --timeout is an error, not empty output
+		if readErr != nil {
+			return Error(cmd, readErr)
+		}
+		if len(rawBody) > 0 {
 			if includeHeaders {
 				headers := extractResponseHeaders(res)
 				var parsed interface{}
@@ -271,6 +279,9 @@ func Result(cmd *cobra.Command, res interface{}) error {
 		}
 		fmt.Fprint(out, toonStr)
 	default: // "pretty" or unset
+		if writeDocument(cmd, out, content) { // document.go: a prompt's page, as a document
+			return nil
+		}
 		if err := prettyPrint(out, content, colorize); err != nil {
 			return err
 		}
@@ -400,28 +411,14 @@ func Error(cmd *cobra.Command, err error) error {
 			}
 		}
 
-		// Surface the error so the user can see what went wrong.
-		if body != "" && statusCode != 0 {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nAPI Error (HTTP %d):%s\n%s\n", statusCode, sdkErrorDetail(err), formatErrorBody(body))
-		} else if body != "" {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nAPI Error:\n%s\n", formatErrorBody(body))
-		} else {
-			// Connection errors, auth failures, and other non-API errors
-			// have no body or status code — print the error message directly.
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nError: %s\n", err.Error())
-		}
-
-		// Auth hint for 401/403
-		if statusCode == 401 || statusCode == 403 {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nHint: run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token.\n", cliName, cliName, cliName)
-		}
-
-		return AlreadyReported(err) // see reported.go
+		Render(cmd, explain(cmd, err, statusCode, body)) // explain.go: what happened, why, and what to do next
+		return AlreadyReported(err)                      // see reported.go
 	}
 
 	out := cmd.ErrOrStderr()
 	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
 	colorize := ShouldColorize(colorFlag)
+	explained := explain(cmd, err, statusCode, body) // explain.go: added to the JSON as explanation, hints and docs_url
 
 	// Try to extract the raw body from error types via reflection.
 	// Works with APIError and typed SDK errors that have a Body field.
@@ -438,10 +435,9 @@ func Error(cmd *cobra.Command, err error) error {
 						m["status_code"] = statusCode
 					}
 				}
+				Envelope(m, explained) // explain.go
 				if IsAgentMode() {
 					enrichAgentError(m, err, statusCode)
-				} else if statusCode == 401 || statusCode == 403 {
-					m["_hint"] = fmt.Sprintf("run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token", cliName, cliName, cliName)
 				}
 				if enriched, mergeErr := json.MarshalIndent(m, "", "  "); mergeErr == nil {
 					jsonData = enriched
@@ -455,10 +451,9 @@ func Error(cmd *cobra.Command, err error) error {
 				if statusCode != 0 {
 					envelope["status_code"] = statusCode
 				}
+				Envelope(envelope, explained) // explain.go
 				if IsAgentMode() {
 					enrichAgentError(envelope, err, statusCode)
-				} else if statusCode == 401 || statusCode == 403 {
-					envelope["_hint"] = fmt.Sprintf("run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token", cliName, cliName, cliName)
 				}
 				if enriched, mergeErr := json.MarshalIndent(envelope, "", "  "); mergeErr == nil {
 					jsonData = enriched
@@ -468,7 +463,7 @@ func Error(cmd *cobra.Command, err error) error {
 	} else {
 		// Fallback: wrap error info in a consistent JSON envelope
 		envelope := map[string]interface{}{
-			"error": err.Error(),
+			"error": explained.Title, // explain.go: the SDK's message repeats the whole body
 		}
 		if statusCode != 0 {
 			envelope["status_code"] = statusCode
@@ -476,10 +471,9 @@ func Error(cmd *cobra.Command, err error) error {
 		if body != "" {
 			envelope["body"] = body
 		}
+		Envelope(envelope, explained) // explain.go
 		if IsAgentMode() {
 			enrichAgentError(envelope, err, statusCode)
-		} else if statusCode == 401 || statusCode == 403 {
-			envelope["_hint"] = fmt.Sprintf("run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token", cliName, cliName, cliName)
 		}
 		var marshalErr error
 		jsonData, marshalErr = json.MarshalIndent(envelope, "", "  ")
@@ -505,22 +499,6 @@ func Error(cmd *cobra.Command, err error) error {
 	printJSON(out, jsonData, colorize)
 
 	return AlreadyReported(err) // see reported.go
-}
-
-// tryReadRawBody attempts to read the raw HTTP response body from the response
-// envelope. Returns the body bytes if the body was unread (skip-deserialization
-// was active), or nil if the body was already consumed (normal deserialization).
-func tryReadRawBody(res interface{}) []byte {
-	httpRes := extractHTTPResponse(res)
-	if httpRes == nil || httpRes.Body == nil {
-		return nil
-	}
-	rawBody, err := io.ReadAll(httpRes.Body)
-	httpRes.Body.Close()
-	if err != nil || len(rawBody) == 0 {
-		return nil
-	}
-	return rawBody
 }
 
 // derefToStruct dereferences pointer/interface values and validates the result
@@ -690,6 +668,7 @@ func extractErrorResponseHeaders(err error) http.Header {
 // remain as arrays. Key order is not guaranteed; callers relying on deterministic output
 // should sort separately (json.Marshal sorts map keys; printResponseHeadersPretty sorts explicitly).
 func flattenHeaders(headers http.Header) map[string]interface{} {
+	headers = redactResponseHeaders(headers) // headerredact.go: no credentials, as --debug
 	if len(headers) == 0 {
 		return nil
 	}
@@ -775,6 +754,7 @@ func outputWithHeaders(out io.Writer, content interface{}, headers http.Header, 
 // printResponseHeadersPretty prints HTTP response headers in aligned key-value
 // format, similar to prettyPrint but as a separate section.
 func printResponseHeadersPretty(w io.Writer, headers http.Header, colorize bool) {
+	headers = redactResponseHeaders(headers) // headerredact.go: no credentials, as --debug
 	if len(headers) == 0 {
 		return
 	}

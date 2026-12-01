@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/voiceflow/cli/internal/termbg"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -28,6 +29,9 @@ type Options struct {
 	// Keys enter a word of their own when pressed on an empty line, as if
 	// it were typed and run: {"ctrl+o": "more"}.
 	Keys map[string]string
+	// Context is set into the box's top border: what the next command uses
+	// when it needs one and none is given (internal/session).
+	Context string
 }
 
 // maxRows is how many suggestions the menu shows at once; it scrolls with
@@ -42,6 +46,7 @@ const maxRows = 8
 // like a shell session.
 func Read(opts Options) (line string, ok bool, err error) {
 	m := newModel(opts)
+	termbg.Detect() // ../termbg: ask the terminal's background before the prompt takes the terminal
 	final, err := tea.NewProgram(m, tea.WithInput(opts.In), tea.WithOutput(opts.Out)).Run()
 	if err != nil {
 		return "", false, err
@@ -56,6 +61,7 @@ type model struct {
 	width    int
 	complete Completer
 	keys     map[string]string
+	context  string // set into the top border
 
 	history []string
 	histAt  int    // len(history) while editing a new line
@@ -67,6 +73,9 @@ type model struct {
 	browsing    bool // / or Tab on an empty line opened every command
 	help        bool // ? on an empty line opened the shortcuts
 	armed       bool // Ctrl-C on an empty line; a second one exits
+	// quiet: the menu would only list flags nothing needs, after a command
+	// that can run as typed, so it stays shut until Tab or a dash opens it.
+	quiet bool
 
 	searching bool   // ctrl-r: searching history, as a shell does
 	query     string // what the search looks for
@@ -86,7 +95,7 @@ func newModel(o Options) *model {
 	}
 	in.Cursor.SetMode(cursor.CursorStatic)
 	in.Focus()
-	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, history: o.History, histAt: len(o.History)}
+	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, context: o.Context, history: o.History, histAt: len(o.History)}
 	m.resize()
 	return m
 }
@@ -200,11 +209,12 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.menuVisible() && m.enterCompletes() {
 			picked := m.suggestions[m.sel]
 			m.accept()
-			// Finishing a command that takes nothing more runs it, as Enter
-			// on a Claude Code slash command does: "vers" runs version. A
-			// group, or a command with flags to offer, waits for more; so
-			// does a flag, which waits for its value.
-			if len(m.suggestions) > 0 || strings.HasPrefix(picked.Label, "-") {
+			// Finishing a command that needs nothing more runs it, as Enter
+			// on a Claude Code slash command does: "vers" runs version, and
+			// "agent read-ins" runs with its project and environment filled
+			// in. A group, or a command with a flag you must give, waits for
+			// more; so does a flag, which waits for its value.
+			if m.menuVisible() || strings.HasPrefix(picked.Label, "-") {
 				return m, nil
 			}
 		}
@@ -256,6 +266,15 @@ func (m *model) refresh() {
 	before, _ := m.split()
 	if m.complete != nil && (m.browsing || strings.TrimSpace(before) != "") {
 		m.suggestions = m.complete(before)
+	}
+	m.quiet = strings.HasSuffix(before, " ") && len(m.suggestions) > 0
+	for _, s := range m.suggestions {
+		if !strings.HasPrefix(s.Label, "-") || s.Required {
+			m.quiet = false // a command to pick, or a flag you must give
+		}
+	}
+	if m.quiet {
+		m.dismissed = true // Tab or a dash opens it, as a shell's completion does
 	}
 }
 
@@ -435,7 +454,7 @@ func (m *model) View() string {
 		row += strings.Repeat(" ", pad)
 	}
 	lines := []string{
-		u.Subtle("╭" + strings.Repeat("─", w-2) + "╮"),
+		m.topBorder(w),
 		u.Subtle("│") + " " + ansi.Truncate(row, inner, "") + " " + u.Subtle("│"),
 		u.Subtle("╰" + strings.Repeat("─", w-2) + "╯"),
 	}
@@ -453,6 +472,18 @@ func (m *model) View() string {
 	return strings.Join(lines, "\n")
 }
 
+// topBorder is the box's top edge, with the context set into it the way the
+// banner sets its title: ╭─ workspace Acme › project Help bot ───╮.
+func (m *model) topBorder(w int) string {
+	u := m.ui
+	label := ansi.Truncate(m.context, max(w-6, 0), "…")
+	if label == "" {
+		return u.Subtle("╭" + strings.Repeat("─", w-2) + "╮")
+	}
+	dashes := w - 5 - lipgloss.Width(label)
+	return u.Subtle("╭─ ") + label + u.Subtle(" "+strings.Repeat("─", max(dashes, 0))+"╮")
+}
+
 // footer is the one muted line under the box when no menu is open: how to
 // find commands while the line is empty, how to run it once it is not.
 func (m *model) footer() string {
@@ -462,6 +493,8 @@ func (m *model) footer() string {
 		return "Press Ctrl-C again to exit"
 	case m.input.Value() == "":
 		return "/ for commands" + sep + "? for shortcuts"
+	case m.quiet && !m.menuVisible():
+		return "enter to run" + sep + "tab or - for flags"
 	}
 	return "enter to run" + sep + "ctrl-c to clear"
 }

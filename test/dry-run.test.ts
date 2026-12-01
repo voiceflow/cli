@@ -101,7 +101,7 @@ describe('--dry-run', () => {
     const result = await vf([...createProject, '--server-url', serverURL]);
 
     expect(result.exitCode, result.stderr).toBe(1);
-    expect(result.stderr).toContain('unknown status code');
+    expect(result.stderr).toContain('unexpected HTTP 200');
   });
 
   // The rule must not hide real failures: a request that cannot be built fails
@@ -111,7 +111,7 @@ describe('--dry-run', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).not.toContain(PREVIEWED);
-    expect(result.stderr).toContain('error serializing request body');
+    expect(result.stderr).toContain("the request wasn't sent");
   });
 });
 

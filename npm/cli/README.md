@@ -16,7 +16,13 @@ This package installs a prebuilt binary for your platform via an optional depend
 
 ## Authenticate
 
-Create a personal access token in Voiceflow under **Settings → Access tokens** (tokens start with `vfp_`), then:
+At a terminal, sign in through the browser:
+
+```bash
+vf auth login
+```
+
+For scripts, CI and coding agents, create a personal key in Voiceflow under **Settings → Personal keys** (keys start with `vfp_`), then:
 
 ```bash
 export VF_TOKEN=vfp_...

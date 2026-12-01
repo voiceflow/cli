@@ -11,6 +11,7 @@ import (
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/oauth"
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/termbg"
 	"golang.org/x/term"
 	"os"
 )
@@ -117,7 +118,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 				[]string{
 					fmt.Sprintf("Run '%s auth login' without --manual/--no-interactive to get a browser sign-in URL to give the user", "vf"),
 					fmt.Sprintf("Pass the token directly: '%s auth login --token <token>'", "vf"),
-					fmt.Sprintf("Set credentials via environment variables (prefix: %s_)", "VF"),
+					"Or set VF_TOKEN to a personal key the user creates under Settings → Personal keys", // errors.go: concrete next steps
 					fmt.Sprintf("Run '%s auth whoami' to verify current authentication", "vf"),
 				},
 			)
@@ -243,6 +244,7 @@ func authIsInteractive(cmd *cobra.Command) bool {
 
 // authFormTheme builds the form theme for auth login.
 func authFormTheme() *huh.Theme {
+	termbg.Detect() // ../termbg: ask the terminal's background before the form takes the terminal
 	t := *huh.ThemeBase()
 
 	accent := lipgloss.Color("#397DFF")

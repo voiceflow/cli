@@ -7,18 +7,21 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
 	"strings"
 
+	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/interactive"
 	"github.com/voiceflow/cli/internal/oauth"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/prompt"
+	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -27,6 +30,7 @@ var homeWords = []prompt.Suggestion{
 	{Label: "exit", Detail: "Leave vf (or ctrl-d)"},
 	{Label: "clear", Detail: "Clear the screen"},
 	{Label: "more", Detail: "Show the rest of folded output (or ctrl-o)"},
+	{Label: "use", Detail: "Show or change the current workspace and project"},
 }
 
 // homeKeys are keys that run a prompt word on an empty line.
@@ -65,20 +69,19 @@ func runHome(cmd *cobra.Command) error {
 func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error {
 	inPrompt = true
 	defer func() { inPrompt = false }()
+	session.Start() // what later lines use when they need one (internal/session)
+	defer session.Stop()
 
-	complete := prompt.Commands(cmd.Root(), homeWords)
+	complete := prompt.CommandsFilling(cmd.Root(), homeWords, interactive.FillNote)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
 	for {
-		placeholder := `Try "workspace list"`
-		if !state.signed {
-			placeholder = `Try "auth login"`
-		}
+		placeholder := placeholderFor(state)
 		fmt.Fprintln(out)
 		line, ok, err := prompt.Read(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
 			Complete: complete, History: history, Placeholder: placeholder,
-			Keys: homeKeys,
+			Keys: homeKeys, Context: session.Label(),
 		})
 		if err != nil || !ok {
 			return err
@@ -88,8 +91,9 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if line == "" {
 			continue
 		}
-		if len(history) == 0 || history[len(history)-1] != line {
-			history = append(history, line)
+		kept := forHistory(cmd.Root(), line) // historysecret.go: no secret's value on ↑
+		if len(history) == 0 || history[len(history)-1] != kept {
+			history = append(history, kept)
 		}
 
 		args, err := prompt.SplitArgs(line)
@@ -117,7 +121,11 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			}
 			continue
 		}
-		saveHistory(histFile, line)
+		saveHistory(histFile, kept)
+		if args[0] == "use" {
+			use(cmd, u, args[1:])
+			continue
+		}
 		runLine(u, args)
 		state = signInState(cmd) // a line may have signed in or out
 	}
@@ -146,15 +154,90 @@ func runLine(u *ui.UI, args []string) {
 	root.SetArgs(args)
 	ctx, stop := interruptible()
 	defer stop()
-	err = renderFlagValueError(root, root.ExecuteContext(ctx))
+	if cmd, err := unknownSubcommand(root, args); err != nil {
+		_ = renderError(cmd, err)
+		return
+	}
+	cmd, err := root.ExecuteContextC(ctx)
 	switch {
 	case err == nil:
 	case err.Error() == "": // already reported, as in main
 	case ctx.Err() != nil:
 		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
 	default:
-		fmt.Fprintln(os.Stderr, err.Error())
+		_ = renderError(cmd, err) // errors.go, as in main
 	}
+}
+
+// placeholderFor is the faint suggestion in an empty prompt: the likely
+// next command. Signed in, the default is making a project; with a current
+// project, it is working in it (the first of a new project's next steps).
+// Each runs with nothing more typed: the context, or a picker, fills its
+// IDs.
+func placeholderFor(state signIn) string {
+	switch _, project := session.Get("project-id"); {
+	case !state.signed:
+		return `Try "auth login"`
+	case project:
+		return `Try "agent read-instructions"`
+	}
+	return `Try "project create"`
+}
+
+// useLevels are the words `use` takes, for the levels it can pick.
+var useLevels = map[string]string{
+	"organization": "organization-id",
+	"workspace":    "workspace-id",
+	"project":      "project-id",
+	"environment":  "environment-alias",
+}
+
+// use shows the current workspace and project, picks a new one, or clears
+// them: `use`, `use project`, `use clear`.
+func use(cmd *cobra.Command, u *ui.UI, args []string) {
+	switch {
+	case len(args) == 0:
+		showCurrent(u)
+	case len(args) == 1 && (args[0] == "clear" || args[0] == "none" || args[0] == "--clear"):
+		session.Clear("")
+		fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Nothing is current now: commands ask again"))
+	case len(args) == 1 && useLevels[args[0]] != "":
+		output.ResetAgentMode()
+		it, err := interactive.PickCurrent(cmd, useLevels[args[0]])
+		switch {
+		case err != nil && (errors.Is(err, huh.ErrUserAborted) || errors.Is(err, context.Canceled)):
+			fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
+		case err != nil:
+			_ = renderError(cmd, err)
+		case it.Value != "":
+			fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Using "+args[0]+" "+it.Name+" from now on"))
+		}
+	default:
+		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "use takes workspace, project, environment, organization or clear"))
+	}
+}
+
+// showCurrent lists what is current, broadest first.
+func showCurrent(u *ui.UI) {
+	var rows []string
+	for _, flag := range session.Levels {
+		if it, ok := session.Get(flag); ok {
+			row := fmt.Sprintf("  %-12s %s", session.Nouns[flag], it.Name)
+			if it.Name != it.Value {
+				row += "  " + u.Muted(it.Value)
+			}
+			rows = append(rows, row)
+		}
+	}
+	if len(rows) == 0 {
+		fmt.Fprintln(os.Stderr, u.Muted("Nothing is current yet. Create or pick a workspace or project, and later commands use it; or ")+u.Accent("use project")+u.Muted(" to pick one now."))
+		return
+	}
+	fmt.Fprintln(os.Stderr, u.Bold("Current:"))
+	for _, r := range rows {
+		fmt.Fprintln(os.Stderr, r)
+	}
+	fmt.Fprintln(os.Stderr, u.Muted("Commands that need one use these. ")+u.Accent("use project")+u.Muted(" changes the project, ")+u.Accent("use clear")+u.Muted(" drops them."))
 }
 
 // foldLines is how many lines of a result show before the rest folds away:
@@ -230,7 +313,7 @@ func signInState(cmd *cobra.Command) signIn {
 
 func homeBanner(s signIn) ui.Banner {
 	start := []ui.Tip{
-		{Command: "vf workspace list", Does: "your workspaces"},
+		{Command: "vf project create", Does: "start a new project"},
 		{Command: "vf explore", Does: "browse every command"},
 		{Command: "vf docs search <topic>", Does: "search the docs"},
 	}

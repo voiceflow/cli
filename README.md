@@ -77,7 +77,7 @@ Download pre-built binaries for your platform from the [releases page](https://g
 
 ## Quickstart: zero to a talking agent
 
-Runnable end to end by a person or by a coding agent. You need credentials and [`jq`](https://jqlang.org) (used only to pull IDs out of the JSON responses). At a terminal, `vf auth login` signs you in through the browser and stores the session for you (see [Browser sign-in](#browser-sign-in-oauth2)). For scripts, CI, and coding agents, create a **personal access token** in Voiceflow under **Settings → Access tokens** (tokens start with `vfp_`; they expire, default 30 days), then:
+Runnable end to end by a person or by a coding agent. You need credentials and [`jq`](https://jqlang.org) (used only to pull IDs out of the JSON responses). At a terminal, `vf auth login` signs you in through the browser and stores the session for you (see [Browser sign-in](#browser-sign-in-oauth2)). For scripts, CI, and coding agents, create a **personal key** in Voiceflow under **Settings → Personal keys** (keys start with `vfp_`; they expire, default 30 days), then:
 
 ```bash
 export VF_TOKEN=vfp_...   # every command also accepts --token
@@ -764,29 +764,32 @@ Individual flags override `--body` values:
 vf <command> --body '{"name": "John", "age": 30}' --name "Jane"
 ```
 
-### Stdin piping (lowest priority)
+### Stdin
 
-Pipe JSON into any command that accepts a request body:
+With no body flags, piped JSON is the body:
 
 ```bash
 echo '{"name": "John", "age": 30}' | vf <command>
-```
 
-Individual flags override stdin values:
-
-```bash
-# Result: {name: "Jane", age: 30}
-echo '{"name": "John", "age": 30}' | vf <command> --name "Jane"
-```
-
-This is useful for chaining commands, reading from files, or scripting:
-
-```bash
 # Read body from a file
 vf <command> < request.json
 
 # Pipe from another command
 curl -s https://example.com/data.json | vf <command>
+```
+
+Body flags turn stdin off, so a command run from a script or a loop never takes input that wasn't meant for it:
+
+```bash
+# Each pass gets its own line; vf leaves the rest for the loop
+cat names.txt | while read -r name; do vf <command> --name "$name"; done
+```
+
+To merge piped JSON with flags, read it with `--body -`. Individual flags still win:
+
+```bash
+# Result: {name: "Jane", age: 30}
+echo '{"name": "John", "age": 30}' | vf <command> --body - --name "Jane"
 ```
 
 ### Priority
@@ -796,8 +799,8 @@ When multiple input methods are used, the priority is:
 | Priority | Source | Description |
 |----------|--------|-------------|
 | 1 (highest) | Individual flags | `--name "Jane"` always wins |
-| 2 | `--body` flag | Whole-body JSON via flag |
-| 3 (lowest) | Stdin | Piped JSON input |
+| 2 | `--body` flag | Whole-body JSON via flag, or stdin with `--body -` |
+| 3 (lowest) | Stdin | Piped JSON, read only when no body flag is given |
 <!-- End Request Body Input [stdinpiping] -->
 
 <!-- Start Server Selection [server] -->
