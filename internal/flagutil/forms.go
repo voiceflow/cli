@@ -75,7 +75,7 @@ func describeForms(t reflect.Type, meta []FlagMeta) {
 		if key == "" || len(names) == 0 {
 			continue
 		}
-		setOwnHelp(cmd, m.FlagName, fmt.Sprintf("JSON value in one of %d forms, named by its %q: %s. --%s.<form> takes a form's JSON without %q, and its help shows the form's fields",
+		setOwnHelp(cmd, m.FlagName, fmt.Sprintf("JSON value in one of %d forms, named by its %q: %s. --%s.<form> takes a form's JSON without %q, and its help shows the form's fields.",
 			len(names), key, orList(names), m.FlagName, key))
 	}
 }

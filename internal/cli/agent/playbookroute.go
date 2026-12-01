@@ -105,7 +105,7 @@ func addPlaybookRouting(parent *cobra.Command) {
 	// `agent update --playbooks` said what the list does but not its shape.
 	for _, c := range parent.Commands() {
 		if f := c.Flags().Lookup("playbooks"); c.Name() == "update" && f != nil {
-			f.Usage += ` For example: '[{"playbookID":"<id>","description":"<when to hand off>"}]'. 'vf agent add-playbook' adds one without resending the list.`
+			f.Usage = flagutil.AppendHelp(f.Usage, `For example: '[{"playbookID":"<id>","description":"<when to hand off>"}]'. 'vf agent add-playbook' adds one without resending the list.`) // after the JSON shape, as a sentence of its own
 		}
 	}
 }

@@ -43,7 +43,7 @@ import (
 const StrictFlag = "strict"
 
 // StrictHelp is --strict's help.
-const StrictHelp = "Exit 1 when a {token} or a mention in what you wrote binds to nothing and is kept as text. The change is saved either way"
+const StrictHelp = "Exit 1 when a {token} or a mention in what you wrote binds to nothing and is kept as text. The change is saved either way."
 
 // unboundAnswer is what --strict reads of an answer.
 type unboundAnswer struct {

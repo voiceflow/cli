@@ -103,13 +103,29 @@ func readsFrom(cmd *cobra.Command, secret bool, help string, names []string) {
 			continue
 		}
 		f.Value = &textValue{Value: f.Value, cmd: cmd, name: name, secret: secret}
-		// Ahead of "[required]", which help shows last.
-		text, required := strings.CutSuffix(strings.TrimSpace(f.Usage), "[required]")
-		f.Usage = strings.TrimSpace(strings.TrimSpace(text) + " " + help)
-		if required {
-			f.Usage += " [required]"
-		}
+		f.Usage = AppendHelp(f.Usage, help)
 	}
+}
+
+// AppendHelp is a flag's help with more after it, as a sentence of its own,
+// ahead of the "[required]" help shows last. Help that ends in a JSON shape
+// ends in } or ], and `--cases` read "…expectOutputs?: { <key>: string } }]
+// @file reads the text from a file…" as one run-on line.
+func AppendHelp(help, more string) string {
+	text, required := strings.CutSuffix(strings.TrimSpace(help), "[required]")
+	text = strings.TrimSpace(text)
+	switch {
+	case text == "":
+		text = more
+	case strings.ContainsAny(text[len(text)-1:], ".!?:"):
+		text += " " + more
+	default:
+		text += ". " + more
+	}
+	if required {
+		text += " [required]"
+	}
+	return text
 }
 
 // SetText sets flag name of cmd to text as it is, without reading a file or
