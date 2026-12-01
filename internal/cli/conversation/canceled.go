@@ -106,12 +106,17 @@ func mayHaveReached(what, next string) output.Explanation {
 }
 
 // lastTurnCommand is the command that shows the last message the agent got
-// from userID, and its reply: the runtime keeps them in the user's state as
-// last_utterance and last_response.
+// from userID, and its reply: the runtime keeps them in the session's state
+// as last_utterance and last_response. A session's ID is its user ID
+// (session.go), and the version is named when it isn't the draft, which a
+// session vf didn't start talks to otherwise.
 func lastTurnCommand(userID, projectID, alias, version string) string {
-	return "vf conversation state get --user-id " + shellWord(userID) + " --project-id " + shellWord(projectID) +
-		" --environment-alias " + shellWord(alias) + " --version-param " + shellWord(version) +
-		` --jq ".state.variables | {last_utterance, last_response}"`
+	line := "vf session get --session " + shellWord(userID) + " --project-id " + shellWord(projectID) +
+		" --environment-alias " + shellWord(alias)
+	if version != "draft" {
+		line += " --version-param " + shellWord(version)
+	}
+	return line + ` --jq ".state.variables | {last_utterance, last_response}"`
 }
 
 // shellWord is s as one shell word: as it is when nothing in it needs

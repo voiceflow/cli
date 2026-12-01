@@ -68,6 +68,7 @@ func TestEverySuggestedCommandRuns(t *testing.T) {
 	// no command keeps the flags of an earlier run.
 	trees := map[string]*cobra.Command{}
 	suggested, lines := 0, map[string]bool{}
+	withPlaceholder := map[string][]string{} // a line for each command and set of flags given a <placeholder>
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {
@@ -94,6 +95,9 @@ func TestEverySuggestedCommandRuns(t *testing.T) {
 			for _, line := range found {
 				suggested++
 				lines[line] = true
+				if key, args := placeholderLine(tree, line); key != "" && withPlaceholder[key] == nil {
+					withPlaceholder[key] = args
+				}
 				for _, problem := range checkSuggestion(tree, c, m, derived, line) {
 					t.Errorf("%s: `vf %s` suggests `%s`, which %s", m.kind, strings.Join(m.args, " "), line, problem)
 				}
@@ -111,6 +115,59 @@ func TestEverySuggestedCommandRuns(t *testing.T) {
 	if suggested < 1000 {
 		t.Errorf("checked only %d suggestions", suggested)
 	}
+
+	// R7 #49: a <placeholder> passes cmdcheck as a value of any type, and
+	// `vf environment publish -e main --name <name>`, run as written,
+	// published a release named "<name>". A line of each kind with one is
+	// run as written, and must be refused before anything is sent: as a
+	// placeholder (placeholder.go), or as a value its flag can't take, such
+	// as a date.
+	for _, args := range withPlaceholder {
+		out, err := runLineIn(t, "", append(slices.Clone(args), "--dry-run", "--no-interactive", "--agent-mode=true")...)
+		if output.ExitCode(err) != output.ExitUsage || strings.Contains(out, "DRY-RUN") {
+			t.Errorf("`vf %s` runs as written, placeholder and all: exit %d\n%s", strings.Join(args, " "), output.ExitCode(err), out)
+		}
+	}
+	t.Logf("ran %d kinds of line with a placeholder", len(withPlaceholder))
+	if len(withPlaceholder) < 50 {
+		t.Errorf("ran only %d kinds of line with a placeholder", len(withPlaceholder))
+	}
+}
+
+// placeholderLine is line's words after vf, and a key for its command and
+// the flags it gives a <placeholder>, or "" when it gives none one.
+func placeholderLine(tree *cobra.Command, line string) (string, []string) {
+	words, err := cmdcheck.Words(line)
+	if err != nil || len(words) < 2 {
+		return "", nil
+	}
+	target, rest, err := tree.Find(words[1:])
+	if err != nil {
+		return "", nil
+	}
+	var flags []string
+	for i, w := range rest {
+		name, value, inline := strings.Cut(strings.TrimLeft(w, "-"), "=")
+		if !strings.HasPrefix(w, "-") || name == "" {
+			continue
+		}
+		if !inline && i+1 < len(rest) {
+			value = rest[i+1]
+		}
+		if len(name) == 1 {
+			if f := target.Flags().ShorthandLookup(name); f != nil {
+				name = f.Name
+			}
+		}
+		if strings.HasPrefix(value, "<") && strings.HasSuffix(value, ">") && !where(name) && !slices.Contains(flags, name) { // an ID's is the API's to refuse
+			flags = append(flags, name)
+		}
+	}
+	if len(flags) == 0 {
+		return "", nil
+	}
+	slices.Sort(flags)
+	return target.CommandPath() + " " + strings.Join(flags, ","), words[1:]
 }
 
 // fixable are the mistakes vf can say the whole line for: words that aren't
@@ -239,7 +296,8 @@ func mistakesFor(c *cobra.Command, csv, server string) []mistake {
 		ms = append(ms, mistake{"an unquoted message", line(path, args(rest), []string{"--text", "Hello", "there"}, global), append(names(rest), "text"), true})
 	}
 	ms = append(ms, mistake{"a misspelt command", line(path[:len(path)-1], []string{misspell(c.Parent(), path[len(path)-1])}, args(all), global), names(all), true})
-	if len(path) > 1 {
+	// A hidden group, such as conversation, isn't one vf offers for a typo.
+	if group, _, err := c.Root().Find(path[:1]); len(path) > 1 && err == nil && !group.Hidden {
 		ms = append(ms, mistake{"a misspelt group", line([]string{misspell(c.Root(), path[0])}, path[1:], args(all), global), names(all), true})
 	}
 	if len(all) > 0 && len(all[0].name) > 3 {

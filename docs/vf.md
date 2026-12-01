@@ -36,7 +36,6 @@ vf [flags]
 * [vf api-tool](vf_api-tool.md)	 - Manage API tools: HTTP requests the agent can make
 * [vf auth](vf_auth.md)	 - Manage authentication credentials
 * [vf configure](vf_configure.md)	 - Configure authentication credentials and preferences
-* [vf conversation](vf_conversation.md)	 - Talk to an agent: send messages, run scripts
 * [vf document](vf_document.md)	 - Manage knowledge base documents and sitemaps
 * [vf environment](vf_environment.md)	 - Publish, clone, merge and compare environments
 * [vf evaluation](vf_evaluation.md)	 - Create and run evaluations that score transcripts
@@ -47,6 +46,7 @@ vf [flags]
 * [vf mcp-tool](vf_mcp-tool.md)	 - List, inspect and run MCP server tools
 * [vf playbook](vf_playbook.md)	 - Build playbooks: instructions, tools and exit paths
 * [vf project](vf_project.md)	 - Create, list and manage projects
+* [vf session](vf_session.md)	 - Start a session with the agent, send turns, end it
 * [vf tool](vf_tool.md)	 - Manage the tools an agent and its playbooks use
 * [vf transcript](vf_transcript.md)	 - Search and read conversation transcripts
 * [vf variable](vf_variable.md)	 - Manage the variables an agent reads and sets

@@ -33,6 +33,13 @@ type Options struct {
 	// Context is set into the box's top border: what the next command uses
 	// when it needs one and none is given (internal/session).
 	Context string
+	// Text is set for a line of plain text, as a chat takes it rather than
+	// a command (cli/conversation/sessionchat.go): / and ? are typed as
+	// any key, the line under an empty box is Footer, and the line, and its
+	// echo once entered, start with Label.
+	Text   bool
+	Footer string
+	Label  string
 }
 
 // maxRows is how many suggestions the menu shows at once; it scrolls with
@@ -72,6 +79,10 @@ type model struct {
 	keys     map[string]string
 	context  string // set into the top border
 
+	text       bool   // Options.Text: a line of plain text
+	footerText string // Options.Footer
+	label      string // Options.Label
+
 	history []string
 	histAt  int    // len(history) while editing a new line
 	draft   string // the new line, kept while ↑ shows older ones
@@ -105,9 +116,19 @@ func newModel(o Options) *model {
 	}
 	in.Cursor.SetMode(cursor.CursorStatic)
 	in.Focus()
-	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, context: o.Context, history: o.History, histAt: len(o.History)}
+	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, context: o.Context, history: o.History, histAt: len(o.History),
+		text: o.Text, footerText: o.Footer, label: o.Label}
 	m.resize()
 	return m
+}
+
+// lead is what starts the line, and its echo: the label, if any, and
+// pointer.
+func (m *model) lead(pointer string) string {
+	if m.label == "" {
+		return pointer
+	}
+	return m.ui.Bold(m.label) + " " + pointer
 }
 
 func (m *model) Init() tea.Cmd { return nil }
@@ -122,9 +143,12 @@ func (m *model) boxWidth() int {
 	return w
 }
 
-// resize fits the input to the box: "│ ❯ " and " │" take 6 columns, and the
-// input draws its cursor one column past its width.
-func (m *model) resize() { m.input.Width = max(m.boxWidth()-7, 1) }
+// resize fits the input to the box: "│ ❯ " and " │" take 6 columns, a
+// label and its space more, and the input draws its cursor one column past
+// its width.
+func (m *model) resize() {
+	m.input.Width = max(m.boxWidth()-7-lipgloss.Width(m.lead("")), 1)
+}
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -164,14 +188,14 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	switch key {
 	case "?":
-		if empty {
+		if empty && !m.text {
 			m.help = !m.help
 			return m, nil
 		}
 	case "/":
 		// As in Claude Code, / opens every command. vf's commands have no
-		// slash, so it is not typed into the line.
-		if empty {
+		// slash, so it is not typed into the line. In a chat it is text.
+		if empty && !m.text {
 			m.browse()
 			return m, nil
 		}
@@ -457,12 +481,12 @@ func (m *model) View() string {
 			return " "
 		}
 		// The trailing newline is the line the renderer clears on exit.
-		return u.Muted(pointer) + " " + strings.TrimSpace(m.line) + "\n"
+		return m.lead(u.Muted(pointer)) + " " + strings.TrimSpace(m.line) + "\n"
 	}
 
 	w := m.boxWidth()
 	inner := w - 4
-	row := u.Accent(pointer) + " " + m.input.View()
+	row := m.lead(u.Accent(pointer)) + " " + m.input.View()
 	if m.searching {
 		row = u.Accent(pointer) + " " + m.searchRow()
 	}
@@ -507,6 +531,10 @@ func (m *model) footer() string {
 	switch {
 	case m.armed:
 		return "Press Ctrl-C again to exit"
+	case m.text && m.input.Value() == "":
+		return m.footerText
+	case m.text:
+		return "enter to send" + sep + "ctrl-c to clear"
 	case m.input.Value() == "":
 		return "/ for commands" + sep + "? for shortcuts"
 	case m.quiet && !m.menuVisible():

@@ -22,9 +22,9 @@ func TestFlagsTheSpecLeftUndescribedSayWhatTheyAre(t *testing.T) {
 		path       []string
 		flag, want string
 	}{
-		{[]string{"agent", "update"}, "prompt", "The global prompt, in full. 'vf agent patch-prompt' changes part of it. " + flagutil.TextHelp},
-		{[]string{"agent", "update"}, "instructions", "The main agent's routing instructions, in full. 'vf agent patch-instructions' changes part of them. " + flagutil.TextHelp},
-		{[]string{"playbook", "create"}, "instructions", "The playbook's instructions. " + flagutil.TextHelp},
+		{[]string{"agent", "update"}, "prompt", "The global prompt, in full. 'vf agent patch-prompt' changes part of it. " + flagutil.TextHelp + " " + mentionFlagHelp},
+		{[]string{"agent", "update"}, "instructions", "The main agent's routing instructions, in full. 'vf agent patch-instructions' changes part of them. " + flagutil.TextHelp + " " + mentionFlagHelp},
+		{[]string{"playbook", "create"}, "instructions", "The playbook's instructions. " + flagutil.TextHelp + " " + mentionFlagHelp},
 		{[]string{"workflow", "create"}, "name", "The workflow's name. [required]"},
 		{[]string{"workflow", "update-block"}, "name", "The block's name."},
 		{[]string{"api-tool", "create"}, "name", "The API tool's name. [required]"},

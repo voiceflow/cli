@@ -71,7 +71,8 @@ func changed(cmd *cobra.Command, answer map[string]interface{}) (line string, ti
 			[]ui.Tip{{Command: withScope(cmd, "vf widget get-snippet"), Does: "the web chat snippet, which serves it"}} // hintfit.go: with -p and -e
 	case "update":
 		if get := sibling(cmd, "get"); get != nil && firstString(answer, "message") != "" {
-			return "", []ui.Tip{{Command: withScope(cmd, get.CommandPath()+alsoNeeded(cmd, get, "", sentType(cmd))), Does: "see it now"}} // nextneeds.go: the ID and the rest get requires, as the update was given them
+			see := ui.Tip{Command: withScope(cmd, get.CommandPath()+alsoNeeded(cmd, get, "", sentType(cmd))), Does: "see it now"} // nextneeds.go: the ID and the rest get requires, as the update was given them
+			return "", readsOfText(cmd, see)                                                                                      // readback.go: a prompt or instructions written, by the read that shows them
 		}
 	}
 	return "", nil

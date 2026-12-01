@@ -18,8 +18,9 @@ import (
 
 // ownArgs are the commands that declare their arguments themselves.
 var ownArgs = map[string]bool{
-	"vf docs search": true, // <words>
-	"vf docs get":    true, // <page>
+	"vf docs search":  true, // <words>
+	"vf docs get":     true, // <page>
+	"vf session send": true, // <message>
 }
 
 // Every command that takes no arguments rejects a stray word, rather than

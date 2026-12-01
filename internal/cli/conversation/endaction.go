@@ -40,6 +40,12 @@ const endReason = "Ended with vf conversation send"
 // when it has no reason, and is sent as an end action, without the label
 // the SDK's path-request reading of it adds. Other actions are left alone.
 func giveEndAReason(req *operations.StableConversationControllerSendRequest) {
+	giveEndReason(req, endReason)
+}
+
+// giveEndReason is giveEndAReason, with reason for an end action that
+// gives none: `vf session send` says it ended the conversation.
+func giveEndReason(req *operations.StableConversationControllerSendRequest, reason string) {
 	action := req.Body.Action
 	raw, err := json.Marshal(action)
 	if err != nil {
@@ -57,7 +63,7 @@ func giveEndAReason(req *operations.StableConversationControllerSendRequest) {
 		delete(payload, "label")
 	}
 	if payload["reason"] == nil || payload["reason"] == "" { // "": the SDK's zero value for one left out
-		payload["reason"] = endReason
+		payload["reason"] = reason
 	}
 	fields["payload"] = payload
 	if raw, err = json.Marshal(fields); err != nil {

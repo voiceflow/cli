@@ -123,7 +123,7 @@ func TestUpdatesAPublishAndASecretEndAsACreateDoes(t *testing.T) {
 				Message: "Agent updated.",
 			}},
 			stdout: "✓ Agent updated.\n",
-			next:   "vf agent get --project-id p1 --environment-alias main",
+			next:   "vf agent read-instructions --project-id p1 --environment-alias main", // readback.go
 		},
 		{
 			line: `vf secret create -p p1 --name STRIPE_KEY --default-value sk_test_1`,
@@ -152,6 +152,57 @@ func TestUpdatesAPublishAndASecretEndAsACreateDoes(t *testing.T) {
 		for _, problem := range cmdcheck.Check(root, next[0], cmdcheck.Options{Complete: true}) {
 			t.Errorf("%s offers `%s`, which %s", c.line, next[0], problem)
 		}
+	}
+}
+
+// round-7 human-newcomer:F1: after `agent update` with a prompt and
+// instructions, Next was `vf agent get  see it now`, some 120 lines of
+// settings and only "promptLineCount: 1" of the text. An update that wrote
+// a prompt or instructions now offers the read that shows each, and the
+// get as well when it wrote something else.
+func TestAnUpdateThatWroteTextOffersTheReadThatShowsIt(t *testing.T) {
+	root := newRoot(t)
+	agentUpdated := &operations.StableAgentControllerUpdateV2Response{StableMarkdownUpdateResponse: &components.StableMarkdownUpdateResponse{Message: "Agent updated."}}
+	playbookUpdated := &operations.StablePlaybookControllerUpdateV2Response{StableMarkdownUpdateResponse: &components.StableMarkdownUpdateResponse{Message: "Playbook updated."}}
+	for _, c := range []struct {
+		line string
+		res  interface{}
+		next []string
+	}{
+		{`vf agent update -p p1 -e main --prompt "You are Northwind Coffee's assistant." --instructions "Answer questions about hours and the menu."`, agentUpdated, []string{
+			"vf agent read-instructions --project-id p1 --environment-alias main",
+			"vf agent read-prompt --project-id p1 --environment-alias main",
+		}},
+		{`vf agent update -p p1 -e main --prompt "Be brief." --strict`, agentUpdated, []string{
+			"vf agent read-prompt --project-id p1 --environment-alias main",
+		}},
+		{`vf agent update -p p1 -e main --body '{"prompt":"Be brief."}'`, agentUpdated, []string{
+			"vf agent read-prompt --project-id p1 --environment-alias main",
+		}},
+		{`vf agent update -p p1 -e main --prompt "Be brief." --voice '{"tts":{"voice":"alloy"}}'`, agentUpdated, []string{
+			"vf agent read-prompt --project-id p1 --environment-alias main",
+			"vf agent get --project-id p1 --environment-alias main",
+		}},
+		{`vf agent update -p p1 -e main --voice '{"tts":{"voice":"alloy"}}'`, agentUpdated, []string{
+			"vf agent get --project-id p1 --environment-alias main",
+		}},
+		{`vf playbook update -p p1 -e main --playbook-id pb1 --instructions "Ask for the order number."`, playbookUpdated, []string{
+			"vf playbook read-instructions --playbook-id pb1 --project-id p1 --environment-alias main",
+		}},
+		{`vf playbook update -p p1 -e main --playbook-id pb1 --name Returns`, playbookUpdated, []string{
+			"vf playbook get --playbook-id pb1 --project-id p1 --environment-alias main",
+		}},
+	} {
+		_, stderr := atATerminal(t, root, c.line, c.res)
+		if next := nextLines(stderr); strings.Join(next, "\n") != strings.Join(c.next, "\n") {
+			t.Errorf("%s: Next should be %q, got %q:\n%s", c.line, c.next, next, stderr)
+		}
+		for _, line := range c.next {
+			for _, problem := range cmdcheck.Check(root, line, cmdcheck.Options{Complete: true}) {
+				t.Errorf("%s offers `%s`, which %s", c.line, line, problem)
+			}
+		}
+		root = newRoot(t) // the flags set stay set
 	}
 }
 

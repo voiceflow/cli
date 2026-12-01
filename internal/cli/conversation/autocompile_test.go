@@ -85,7 +85,7 @@ func sendAtATerminal(t *testing.T, compileTime time.Duration, args ...string) (d
 	cmd.SetErr(&out)
 	s := sdk.New(sdk.WithServerURL(srv.URL), sdk.WithSecurity(components.Security{Token: "vfp_fake"}))
 	req := &operations.StableConversationControllerSendRequest{UserID: "u1", ProjectID: "p1", EnvironmentAlias: "main",
-		Body: components.StableConversationSendRequest{Version: "draft", Action: components.CreateAnyRequestTextRequest(components.TextRequest{Type: "text", Payload: "hi"})}}
+		Body: components.StableConversationSendRequest{Version: "draft", Action: components.CreateAnyRequestLaunchRequest(components.LaunchRequest{Type: "launch"})}} // rule B compiles before a launch
 
 	wait, err := compileBeforeSend(cmd, s, req)
 	if err != nil {

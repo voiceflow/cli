@@ -19,6 +19,10 @@
 // sweep, human-kb:F8). "knowledge" finds the commands that add documents
 // too, and a group that names the commands adding to it from elsewhere
 // (usage.AddedWith) lists them after its own.
+//
+// Round 8 hid `vf conversation` behind `vf session`, so "conversation", and
+// the words people use for talking to the agent ("chat", "talk"), find the
+// session commands.
 
 package prompt
 
@@ -34,6 +38,9 @@ import (
 // addingDocuments are the commands that add to the knowledge base.
 var addingDocuments = []string{"document create-text", "document create-url", "document create-table"}
 
+// talking are the commands that talk to the agent.
+var talking = []string{"session start", "session send", "session end", "session run-script"}
+
 // intents are words people type for a task, and the commands that do it.
 var intents = map[string][]string{
 	"upload":    addingDocuments,
@@ -44,6 +51,11 @@ var intents = map[string][]string{
 
 	"website":     {"document create-url"},
 	"spreadsheet": {"document create-table"},
+
+	"chat":         talking,
+	"talk":         talking,
+	"session":      talking,
+	"conversation": talking, // hidden behind session (round 8)
 }
 
 // intentMin is how many characters a word needs before it is read as the

@@ -50,6 +50,7 @@ func runRunScriptCmd(cmd *cobra.Command, args []string) error {
 	if usage.UsageRequested(cmd) {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
 	}
+	sessionAsUserID(cmd) // sessionscript.go: -s names the session, as --user-id does
 	if interactive.ShouldPrompt(cmd, runScriptCmdMeta) {
 		if err := interactive.PromptAndSetFlags(cmd, runScriptCmdMeta); err != nil {
 			return err
@@ -88,8 +89,5 @@ func runRunScriptCmd(cmd *cobra.Command, args []string) error {
 		return scriptFailed(cmd, wait, req, err) // canceled.go: a Ctrl-C says whether the script went out
 	}
 
-	if err := output.Result(cmd, res); err != nil {
-		return err
-	}
-	return nil
+	return scriptDone(cmd, s, wait, req, res) // sessionscript.go: in vf session, the script becomes the current session, and --end ends it
 }

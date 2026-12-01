@@ -62,8 +62,8 @@ func TestEvaluationRunOnAnOpenTranscriptSaysHowToEndIt(t *testing.T) {
 	for _, c := range []struct {
 		name, version, want string
 	}{
-		{"draft", "draft", `vf conversation send --project-id p1 --environment-alias main --user-id ci-runA --action '{"type":"end"}'`},
-		{"published", "published", `vf conversation send --project-id p1 --environment-alias main --user-id ci-runA --version-param published --action '{"type":"end"}'`},
+		{"draft", "draft", `vf session end -s ci-runA -p p1 -e main`},
+		{"published", "published", `vf session end -s ci-runA -p p1 -e main -v published`},
 	} {
 		url := evalServer(t, http.StatusBadRequest, notEndedAnswer, openTranscript(c.version))
 
@@ -105,8 +105,8 @@ func TestEvaluationRunOnAnOpenTranscriptSaysHowToEndIt(t *testing.T) {
 	}
 }
 
-// When vf can't look the transcript up, the step still names the end action
-// and where to find the user ID it needs.
+// When vf can't look the transcript up, the step still names the session end
+// and where to find the session ID it needs.
 func TestEvaluationRunOnAnOpenTranscriptItCantLookUp(t *testing.T) {
 	url := evalServer(t, http.StatusBadRequest, notEndedAnswer, "")
 	_, stderr, err := runArgs(t, url, false, evalRun...)
@@ -115,7 +115,7 @@ func TestEvaluationRunOnAnOpenTranscriptItCantLookUp(t *testing.T) {
 	}
 	for _, want := range []string{
 		`vf transcript get --project-id p1 --transcript-id tr1`,
-		`--action '{"type":"end"}'`,
+		`vf session end -s <session-id> -p p1 -e <environment-alias>`,
 	} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("want %q in:\n%s", want, stderr)
@@ -136,14 +136,14 @@ func TestEvaluationRunOtherFailuresAreUnchanged(t *testing.T) {
 	if err == nil {
 		t.Fatal("the run should fail")
 	}
-	if strings.Contains(stderr, "transcript_not_ended") || strings.Contains(stderr, "conversation send") {
+	if strings.Contains(stderr, "transcript_not_ended") || strings.Contains(stderr, "session end") {
 		t.Errorf("another 400 shouldn't be read as an open transcript:\n%s", stderr)
 	}
 }
 
 func TestEvaluationRunHelpSaysTheTranscriptMustHaveEnded(t *testing.T) {
 	run := find(t, testRoot(t), "evaluation", "run")
-	for _, want := range []string{"must have ended", `--action '{"type":"end"}'`} {
+	for _, want := range []string{"must have ended", "vf session end -s <session-id>", "--session <session-id>"} {
 		if !strings.Contains(run.Long, want) {
 			t.Errorf("evaluation run's help should say %q:\n%s", want, run.Long)
 		}

@@ -38,6 +38,7 @@ func initUpdateCmd(parent *cobra.Command) error {
 	flagutil.RegisterFlags(cmd, updateCmdMeta)
 	flagutil.ReadsText(cmd, "code") // flagutil/textfile.go: @file and - read the text
 	describeCode(cmd)               // codehelp.go: help shows what the code looks like
+	offerStrict(cmd)                // declared.go: --strict fails on a name the code uses undeclared
 	if err := flagutil.ValidateMeta[operations.StableFunctionControllerUpdateRequest](updateCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for update: %w", err)
 	}
@@ -87,5 +88,5 @@ func runUpdateCmd(cmd *cobra.Command, args []string) error {
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return checkUpdatedCode(cmd, s, req) // declared.go: names what the code uses that the function doesn't declare
 }
