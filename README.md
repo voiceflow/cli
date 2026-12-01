@@ -896,7 +896,7 @@ Each kind of failure has its own exit code, so a script can tell them apart with
 | `3` | Authentication: not signed in, no token, HTTP 401, an expired session |
 | `4` | Not found: HTTP 404 |
 | `5` | Timed out: `--timeout`, or a wait's `--max-wait` ran out with runs still going |
-| `6` | A test run didn't pass: `test run wait`, `test run wait-suite`, `test run create-suite --wait` |
+| `6` | A test run didn't pass: `test run wait`, `test run wait-suite`, `test run create-suite --wait`; or a case of `function check` didn't |
 
 `vf --help` lists them too.
 

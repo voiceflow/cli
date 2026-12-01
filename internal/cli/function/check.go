@@ -79,8 +79,9 @@ func runCheckCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
+	verdict := checkVerdict(cmd, res) // checkexit.go: exit 6 unless every case ran and passed
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return verdict()
 }
