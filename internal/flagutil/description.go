@@ -170,9 +170,13 @@ func describe(name string, kind FlagKind, description string) string {
 // description for: what kind of JSON, which says less than its shape.
 var shapeOnly = map[string]bool{"": true, "JSON object": true, "list of values": true}
 
-// describeShape gives JSON flag name on cmd, of type t, the JSON it takes
-// when the spec said only "JSON object", or nothing: --settings showed
-// "JSON object", and now `JSON: { model?: …, maxTokens?: number, … }`.
+// describeShape gives JSON flag name on cmd, of type t, the JSON it takes.
+// Where the spec said only "JSON object", or nothing, the shape is the
+// help: --settings showed "JSON object", and now `JSON: { model?: …,
+// maxTokens?: number, … }`. Where the spec said what the flag is for, the
+// shape follows it: --playbooks said what playbooks are for and that the
+// list replaces the stored one, but not what an item holds, which only the
+// error on a wrong value gave.
 func describeShape(cmd *cobra.Command, name string, t reflect.Type) {
 	f := cmd.Flags().Lookup(name)
 	if f == nil {
@@ -180,14 +184,19 @@ func describeShape(cmd *cobra.Command, name string, t reflect.Type) {
 	}
 	text, required := strings.CutSuffix(strings.TrimSpace(f.Usage), "[required]")
 	shape := jsonShape(t)
-	if !shapeOnly[strings.TrimSpace(text)] || shape == "" {
+	if shape == "" {
 		return
 	}
-	f.Usage = "JSON: " + shape
+	text = strings.TrimSpace(text)
+	if shapeOnly[text] {
+		f.Usage = "JSON: " + shape
+		_ = cmd.Flags().SetAnnotation(name, usage.OwnHelp, []string{"true"}) // its keys are keys, not flags (namehelp.go)
+	} else {
+		f.Usage = text + " JSON: " + shape // the spec's words still name vf's commands (namehelp.go); a shape's keys never matched one
+	}
 	if required {
 		f.Usage += " [required]"
 	}
-	_ = cmd.Flags().SetAnnotation(name, usage.OwnHelp, []string{"true"}) // its keys are keys, not flags (namehelp.go)
 }
 
 // booleanOrEnum is a union of a boolean and its string form, which the
