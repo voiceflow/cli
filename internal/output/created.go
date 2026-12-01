@@ -175,7 +175,7 @@ func nextSteps(cmd *cobra.Command, group, id string, obj map[string]interface{})
 	switch group {
 	case "workspace":
 		return []ui.Tip{
-			{Command: with("vf project create", "--workspace-id "+id+" --name <name>"), Does: "add a project to it"},
+			{Command: with("vf project create", "--workspace-id "+id+" --name <name> --type <webchat|phone-call>"), Does: "add a project to it"},
 			{Command: with("vf workspace get", "--workspace-id "+id), Does: "see it"},
 		}
 	case "project":
@@ -190,9 +190,9 @@ func nextSteps(cmd *cobra.Command, group, id string, obj map[string]interface{})
 	for _, sibling := range cmd.Parent().Commands() {
 		switch {
 		case sibling.Name() == "get" && sibling.Flags().Lookup(idFlag) != nil:
-			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+" --"+idFlag+" "+id+alsoNeeded(sibling, idFlag, obj)), Does: "see it"}) // hintfit.go: with -p and -e; nextneeds.go: and --type
+			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+" --"+idFlag+" "+id+alsoNeeded(cmd, sibling, idFlag, obj)), Does: "see it"}) // hintfit.go: with -p and -e; nextneeds.go: and --type
 		case sibling.Name() == "list":
-			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+alsoNeeded(sibling, "", obj)), Does: "list them"})
+			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+alsoNeeded(cmd, sibling, "", obj)), Does: "list them"})
 		}
 	}
 	return tips

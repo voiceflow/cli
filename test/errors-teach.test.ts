@@ -243,7 +243,7 @@ describe('human-mode errors print once', () => {
     expect(result.exitCode).toBe(4); // not found
     expect(result.stderr).toContain("Error: Couldn't get project | HTTP 404 Not Found");
     expect(result.stderr.split('Project not found').length - 1, result.stderr).toBe(1);
-    expect(result.stderr).toContain("'vf project list' lists the IDs you can use");
+    expect(result.stderr).toContain("'vf project list --workspace-id <value>' lists the IDs you can use");
     expect(result.stderr).not.toContain('{'); // no raw JSON body for a person
   });
 
