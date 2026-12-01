@@ -173,6 +173,10 @@ func runLine(ctx context.Context, u *ui.UI, args []string) {
 		_ = renderError(cmd, err)
 		return
 	}
+	if cmd, err := repeatedFlag(root, args); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
+		_ = renderError(cmd, err)
+		return
+	}
 	cmd, err := root.ExecuteContextC(ctx)
 	switch {
 	case err == nil:

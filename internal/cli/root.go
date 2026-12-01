@@ -273,6 +273,9 @@ func Execute() error {
 	if cmd, err := unknownSubcommand(rootCmd, commandLine()); err != nil { // errors.go: 'vf workspace lsit' fails rather than printing help
 		return renderError(cmd, err)
 	}
+	if cmd, err := repeatedFlag(rootCmd, commandLine()); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
+		return renderError(cmd, err)
+	}
 	return renderError(rootCmd.ExecuteC()) // errors.go: what went wrong, why, and what to do next
 }
 
