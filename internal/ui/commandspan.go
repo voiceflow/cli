@@ -11,6 +11,12 @@
 // own, with no --user-id and no --text. Now a command is one unbreakable word
 // to the wrapper, however long: it moves to a line of its own and runs past
 // the edge, where the terminal's soft wrap shows it and a copy takes it whole.
+//
+// And a line that was a command followed by prose ("vf document list
+// --project-id 6b0e… shows what's there") counted as a command, so it was
+// left unwrapped and the terminal broke it mid-word: `--environment` /
+// `-alias`. Here a command ends where the prose starts, so the prose wraps
+// at its words and only the command stays whole.
 
 package ui
 
@@ -109,4 +115,11 @@ func quotedEnd(words []string, j int) int {
 		}
 	}
 	return j
+}
+
+// isWholeCommand reports whether text, a line's words after its indent and
+// any list marker, is one command and nothing more.
+func isWholeCommand(text string) bool {
+	words := strings.Fields(text)
+	return len(words) > 0 && commandEnd(words, 0) == len(words)-1
 }

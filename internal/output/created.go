@@ -84,7 +84,7 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 			if call == "" {
 				call = id
 			}
-			fmt.Fprintln(os.Stderr, u.Muted(call+" is now your current "+group+": later commands use it. ")+u.Accent("use")+u.Muted(" changes it."))
+			fmt.Fprintln(os.Stderr, u.Fit(u.Muted(call+" is now your current "+group+": later commands use it. ")+u.Accent("use")+u.Muted(" changes it."), 0)) // ui/wrap.go: breaks between words
 		}
 	}
 }

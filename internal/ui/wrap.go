@@ -114,8 +114,10 @@ func Hang(line string) int {
 
 // IsCommand reports whether line is a command to copy and run, after its
 // indent and any list marker: "vf …" or "$ …" with a flag or a <placeholder>
-// in it, or just a few words long. A sentence that starts with vf ("vf
-// document create-text takes no arguments (got …); pass …") is not one.
+// in it, or just a few words long, and nothing after it. A sentence that
+// starts with vf ("vf document create-text takes no arguments (got …); pass
+// …"), or a command and then prose ("vf secret list --project-id <id> shows
+// what's there"), is not one (commandspan.go).
 func IsCommand(line string) bool {
 	text := strings.TrimSpace(ansi.Strip(line))
 	text = text[len(marker.FindString(text)):]
@@ -127,7 +129,7 @@ func IsCommand(line string) bool {
 			return false
 		}
 	}
-	return !strings.HasSuffix(text, ".") &&
+	return !strings.HasSuffix(text, ".") && isWholeCommand(text) &&
 		(strings.Contains(text, " -") || strings.Contains(text, "<") || len(strings.Fields(text)) <= 4)
 }
 

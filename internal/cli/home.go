@@ -253,14 +253,14 @@ func showCurrent(u *ui.UI) {
 		}
 	}
 	if len(rows) == 0 {
-		fmt.Fprintln(os.Stderr, u.Muted("Nothing is current yet. Create or pick a workspace or project, and later commands use it; or ")+u.Accent("use project")+u.Muted(" to pick one now."))
+		fmt.Fprintln(os.Stderr, u.Fit(u.Muted("Nothing is current yet. Create or pick a workspace or project, and later commands use it; or ")+u.Accent("use project")+u.Muted(" to pick one now."), 0)) // ui/wrap.go: breaks between words
 		return
 	}
 	fmt.Fprintln(os.Stderr, u.Bold("Current:"))
 	for _, r := range rows {
 		fmt.Fprintln(os.Stderr, r)
 	}
-	fmt.Fprintln(os.Stderr, u.Muted("Commands that need one use these. ")+u.Accent("use project")+u.Muted(" changes the project, ")+u.Accent("use clear")+u.Muted(" drops them."))
+	fmt.Fprintln(os.Stderr, u.Fit(u.Muted("Commands that need one use these. ")+u.Accent("use project")+u.Muted(" changes the project, ")+u.Accent("use clear")+u.Muted(" drops them."), 0))
 }
 
 // foldLines is how many lines of a result show before the rest folds away:

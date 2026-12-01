@@ -105,6 +105,28 @@ func TestALongCommandHasALineOfItsOwn(t *testing.T) {
 	}
 }
 
+// A command and then prose counted as a command, so vf left the line whole
+// and the terminal broke it mid-flag: "--environment" / "-alias main shows
+// what's there". Now the prose wraps at its words, and the command stays
+// whole.
+func TestACommandThenProseWrapsAtTheProse(t *testing.T) {
+	command := "vf document list --project-id 6b0e16efd0b0ddfb3be6e16b --environment-alias main"
+	hint := command + " shows what's there, and which of them is the one with this name"
+	for _, color := range []bool{true, false} {
+		u := New(io.Discard, Options{Color: color, Decorate: true, Width: 100})
+		got := ansi.Strip("    " + u.Fit(u.Accent(command)+" shows what's there, and which of them is the one with this name", 4))
+		lines := strings.Split(got, "\n")
+		if len(lines) < 2 || !strings.HasPrefix(lines[0], "    "+command+" ") {
+			t.Fatalf("color %v: the command should lead the first line, whole:\n%s", color, got)
+		}
+		fitsAndKeepsWords(t, "    "+hint, got, 100)
+	}
+	got := Wrap("    "+hint, 72)
+	if lines := strings.Split(got, "\n"); len(lines) != 2 || lines[0] != "    "+command || lines[1] != "    shows what's there, and which of them is the one with this name" {
+		t.Errorf("at 72 the command should have its own line, and the prose the next:\n%s", got)
+	}
+}
+
 // A status line, the stale-build warning among them, continues under its
 // message, not under the glyph.
 func TestAStatusWrapsUnderItsMessage(t *testing.T) {
@@ -171,6 +193,10 @@ func TestIsCommand(t *testing.T) {
 		"vf is the Voiceflow CLI. Build, test, and operate AI agents":                      false,
 		`vf document create-text takes no arguments (got "hello"); pass values with flags`: false,
 		"Run vf project list to see them":                                                  false,
+		"    vf document list --project-id 6b0e16efd0b0ddfb3be6e16b --environment-alias main shows what's there": false,
+		"vf document create-text --file <as before> --project-id 6b0e --environment-alias <value>":               true,
+		`vf conversation send --text "Hi there" -p 6b0e`:                                                         true,
+		"vf project list -o json | jq '.[] | .id'":                                                               true,
 	} {
 		if got := IsCommand(line); got != want {
 			t.Errorf("IsCommand(%q) = %v, want %v", line, got, want)
