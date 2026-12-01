@@ -6,7 +6,7 @@ package workspace
 import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/cli/workspace/invite"
-	"github.com/voiceflow/cli/internal/cli/workspace/member"
+	"github.com/voiceflow/cli/internal/cli/workspace/workspacemember"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -23,7 +23,7 @@ func InitWorkspaceRoot(parent *cobra.Command) error {
 		},
 	}
 
-	if err := member.InitMemberRoot(WorkspaceCmd); err != nil {
+	if err := workspacemember.InitWorkspaceMemberRoot(WorkspaceCmd); err != nil {
 		return err
 	}
 	if err := invite.InitInviteRoot(WorkspaceCmd); err != nil {
