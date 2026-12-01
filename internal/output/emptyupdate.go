@@ -37,6 +37,9 @@ func explainNothingToUpdate(cmd *cobra.Command, err error) (Explanation, bool) {
 	}
 	path := cmd.CommandPath()
 	x := Explanation{Type: "nothing_to_update", Title: action(cmd) + " · nothing to change", Docs: docsFor(cmd)}
+	if explainDroppedUpdate(cmd, &x) { // droppedupdate.go: a JSON flag whose keys were all dropped
+		return x, true
+	}
 	if flagutil.FlagChanged(cmd, "body") {
 		x.Why = append(x.Why, "--body had none of the fields "+path+" sets.")
 	} else {
