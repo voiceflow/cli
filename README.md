@@ -420,6 +420,19 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`update`](docs/vf_workspace_update.md) - Update workspace
 * [`delete`](docs/vf_workspace_delete.md) - Delete workspace
 
+#### [member](docs/vf_workspace_member.md)
+
+* [`list`](docs/vf_workspace_member_list.md) - List workspace members
+* [`get`](docs/vf_workspace_member_get.md) - Get workspace member
+* [`update`](docs/vf_workspace_member_update.md) - Update workspace member
+* [`delete`](docs/vf_workspace_member_delete.md) - Remove workspace member
+
+#### [invite](docs/vf_workspace_invite.md)
+
+* [`list`](docs/vf_workspace_invite_list.md) - List workspace invitations
+* [`create`](docs/vf_workspace_invite_create.md) - Create workspace invitation
+* [`delete`](docs/vf_workspace_invite_delete.md) - Cancel workspace invitation
+
 ### [project](docs/vf_project.md)
 
 * [`list`](docs/vf_project_list.md) - List projects
