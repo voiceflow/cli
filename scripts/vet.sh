@@ -38,6 +38,12 @@ header=""
 
 while IFS= read -r line; do
   case "$line" in
+    "go: downloading "*)
+      # go fetching a module, not a finding. CI starts with an empty module
+      # cache, so vet's output there has these lines too, and they failed
+      # every run with exit 1 while the same code passed with a warm cache.
+      continue
+      ;;
     "# "*)
       # A package header. Print it only if a finding under it is kept.
       header="$line"
