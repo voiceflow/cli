@@ -255,6 +255,8 @@ func NewRootCommand() (*cobra.Command, error) {
 	documentExitCodes(rootCmd) // exitcode.go: 'vf --help' lists the exit codes
 	wrapHelp(rootCmd)          // helpwrap.go: help breaks between words at the terminal's edge
 
+	answerUsageAnywhere(rootCmd) // usageanywhere.go: --usage prints the schema on any command, never runs it
+
 	return rootCmd, nil
 }
 

@@ -18,6 +18,11 @@ var (
 	kdlCmd   = regexp.MustCompile(`^(\s*)cmd "([^"]+)" help=("(?:[^"\\]|\\.)*")`)
 	kdlFlag  = regexp.MustCompile(`^\s*flag "(?:-(\S) )?--([^\s"]+)[^"]*" help=("(?:[^"\\]|\\.)*")`)
 	kdlClose = regexp.MustCompile(`^(\s*)\}$`)
+	// kdlDefault is a flag line's default= attribute, after its help.
+	kdlDefault = regexp.MustCompile(`" default=("(?:[^"\\]|\\.)*"|\S+)`)
+	// kdlRequired is help that says a flag must be given, alone or as one
+	// of two: "[required]", "[required, or --text]".
+	kdlRequired = regexp.MustCompile(`\[required[\],]`)
 )
 
 // usageOf runs `vf <args> --usage` and returns what it printed.
@@ -40,6 +45,7 @@ func usageOf(t *testing.T, args ...string) string {
 // and the shorthand its flag has.
 func TestUsageDescribesEachFlagAsHelpDoes(t *testing.T) {
 	root := testRoot(t)
+	root.InitDefaultCompletionCmd() // cobra adds completion as vf starts, and --usage lists it
 	schema := usageOf(t)
 	type open struct {
 		cmd    *cobra.Command
@@ -90,6 +96,22 @@ func TestUsageDescribesEachFlagAsHelpDoes(t *testing.T) {
 		if f.Shorthand != "" {
 			shorthands++
 		}
+		def := kdlDefault.FindStringSubmatch(line)
+		var want string
+		switch kind := f.Value.Type(); {
+		case kind == "bool":
+			want = "#" + f.DefValue
+		case kind == "string" && f.DefValue != "":
+			want = strconv.Quote(f.DefValue)
+		case kind != "string":
+			continue
+		}
+		if got := append(def, "", "")[1]; got != want {
+			t.Errorf("%s: --usage gives default %q, help gives %q", where, got, want)
+		}
+		if want != "" && want != "#false" && kdlRequired.MatchString(m[3]) {
+			t.Errorf("%s: --usage calls it required, but it defaults to %s", where, want)
+		}
 	}
 	if checked < 1500 || shorthands < 500 {
 		t.Errorf("checked %d flags, %d with a shorthand: too few to mean anything", checked, shorthands)
@@ -97,6 +119,24 @@ func TestUsageDescribesEachFlagAsHelpDoes(t *testing.T) {
 	for _, stale := range []string{`help="string value"`, `help="boolean flag"`, "voiceflow_workflow.list", "_enum"} {
 		if strings.Contains(schema, stale) {
 			t.Errorf("--usage still says %s", stale)
+		}
+	}
+}
+
+// --version-param defaults to draft on `conversation send` and
+// `knowledge-base query`, and --usage gave it no default: its line looked
+// like a flag that must be given, as the spec has it. It now says what it
+// defaults to, and doesn't call it required.
+func TestUsageGivesAFlagTheDefaultVfGaveIt(t *testing.T) {
+	for _, path := range [][]string{{"conversation", "send"}, {"knowledge-base", "query"}} {
+		var line string
+		for _, l := range strings.Split(usageOf(t, path...), "\n") {
+			if strings.Contains(l, `--version-param <`) {
+				line = l
+			}
+		}
+		if !strings.HasSuffix(line, `" default="draft"`) || kdlRequired.MatchString(line) {
+			t.Errorf("vf %s --usage: --version-param should default to draft, not be required:\n%s", strings.Join(path, " "), line)
 		}
 	}
 }
