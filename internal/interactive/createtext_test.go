@@ -79,3 +79,32 @@ func refusedFor(asked []interactive.Asked, flag string) string {
 	}
 	return ""
 }
+
+// The round-9 fix-verifier typed the text, said Yes to the optional fields
+// and pressed Enter on Max Chunk Size, whose line said "enter skips". vf
+// set --max-chunk-size to the empty answer, failed with "the JSON ends too
+// soon", and the typed text was lost (fix-verifier:N1). A field whose value
+// is one of several types counted as one to send even when empty. Now an
+// empty answer to any field that isn't required leaves it out.
+func TestEnterOnAnOptionalFieldOfSeveralTypesSkipsIt(t *testing.T) {
+	inAFolder(t)
+	asked := interactive.AnswerForm(t, map[string]string{"text": "We are closed on December 25."}, true)
+	sent, _, err := inTheHomePrompt(t, added, "document", "create-text")
+	var flags []string
+	for _, a := range *asked {
+		flags = append(flags, a.Flag)
+	}
+	if !strings.Contains(strings.Join(flags, " "), "max-chunk-size") {
+		t.Fatalf("the form should offer Max Chunk Size among the optional fields: asked %q", flags)
+	}
+	if err != nil && strings.Contains(err.Error(), "max-chunk-size") {
+		t.Fatalf("Enter on Max Chunk Size should skip it: %v", err)
+	}
+	body := strings.Join(sent.all(), "\n")
+	if !strings.Contains(body, "We are closed on December 25.") {
+		t.Errorf("the typed text should be sent:\n%s", body)
+	}
+	if strings.Contains(body, "maxChunkSize") {
+		t.Errorf("a skipped Max Chunk Size should not be sent:\n%s", body)
+	}
+}

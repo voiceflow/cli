@@ -165,6 +165,12 @@ func fieldsToAsk(cmd *cobra.Command, meta []flagutil.FlagMeta) (required, option
 		}
 		field, binding := buildFormField(formMeta(cmd, m)) // optionalfields.go: help's words, and what the field takes
 		field = checksFile(cmd, field, m)                  // filefield.go: a path that names no file is refused as it's typed
+		// Enter leaves out any field that isn't required, as its line says
+		// ("enter skips"). m.Optional is whether the API's field is a
+		// pointer, false for a union such as create-text's --max-chunk-size,
+		// so an empty answer was set and failed as JSON, losing the text
+		// typed above it (round-9 sweep, fix-verifier:N1).
+		binding.optional = binding.optional || !m.Required
 		info := fieldInfo{field: field, binding: binding, name: flagDisplayName(m)}
 		if m.Required {
 			required = append(required, info)
