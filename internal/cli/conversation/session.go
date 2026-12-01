@@ -225,6 +225,9 @@ type sessionTurn struct {
 	answer map[string]any // nil in a dry run
 	traces []map[string]any
 	stale  bool
+	// ranEdit: the turn compiled the draft first, after an edit, and was no
+	// launch: it runs the edit in a conversation already going.
+	ranEdit bool
 }
 
 // takeTurn sends req with wait's context, ends the wait, and reads the

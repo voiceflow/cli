@@ -105,11 +105,12 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 		fmt.Fprintln(out, output.UI(cmd, out).Bold("You    ")+said)
 	}
-	t, compiled, err := talk(cmd, s, opts, scope, rec, action)
+	t, compiled, err := talk(cmd, s, opts, scope, rec, action, "'"+sessionCommand("start", scope, "")+"'")
 	if err != nil {
 		return err
 	}
 	if forAPerson(cmd) {
+		sayRanEdit(cmd, t, "'"+sessionCommand("start", scope, "")+"'")
 		writeTurn(cmd, t)
 		if err := compiled(); err != nil {
 			return err
@@ -152,20 +153,34 @@ func sendNext(cmd *cobra.Command, scope sessionScope, id string, ended bool) {
 
 // talk sends action in session rec, compiling the draft first when rule B
 // says to, and remembers the buttons the reply offers. compiled compiles
-// after a turn that missed an edit, and warns.
-func talk(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, rec sessions.Session, action components.AnyRequest) (t *sessionTurn, compiled func() error, err error) {
+// after a turn that missed an edit, and warns. fresh is how to start a
+// session afresh, for what talk says after an edit (steerNote).
+func talk(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, rec sessions.Session, action components.AnyRequest, fresh string) (t *sessionTurn, compiled func() error, err error) {
 	req := sendRequest(scope, rec.ID, rec.Version, action)
 	giveEndReason(req, "Ended with vf session send") // endaction.go
 	starts := actionType(req.Body.Action) == string(components.LaunchRequestTypeLaunch)
-	wait, err := startTurn(cmd, s, compilesFirst(cmd, rec.Version, starts, scope.ProjectID, scope.EnvironmentAlias), scope.ProjectID, scope.EnvironmentAlias) // autocompile.go: rule B
+	compiles := compilesFirst(cmd, rec.Version, starts, scope.ProjectID, scope.EnvironmentAlias) // autocompile.go: rule B
+	wait, err := startTurn(cmd, s, compiles, scope.ProjectID, scope.EnvironmentAlias)
 	if err != nil {
 		return nil, nil, err
 	}
 	if t, err = takeTurn(cmd, s, opts, wait, req); err != nil {
 		return nil, nil, err
 	}
+	t.ranEdit = compiles && !starts
 	rememberButtons(cmd, scope, rec.ID, t)
-	return t, compileAfterStaleTurn(cmd, s, rec.Version, t.stale, scope.ProjectID, scope.EnvironmentAlias), nil // autocompile.go: an edit the turn missed
+	return t, compileAfterStaleSessionTurn(cmd, s, rec.Version, t.stale, scope.ProjectID, scope.EnvironmentAlias, steerNote(fresh)), nil // autocompile.go: an edit the turn missed
+}
+
+// sayRanEdit says, for a person and before the reply, that turn t compiled
+// an edit first and runs it, and what the session's earlier replies can
+// still do: an edit made from another window reached the chat's next turn,
+// but the reply kept the old ending, and nothing said why (round 8:
+// human-newcomer F3). Rule B compiles once per edit, so it says this once.
+func sayRanEdit(cmd *cobra.Command, t *sessionTurn, fresh string) {
+	if t.ranEdit {
+		note(cmd, "This turn runs your edit. "+steerNote(fresh))
+	}
 }
 
 // oneThingToSay checks that send was given one thing to say: a message,

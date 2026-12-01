@@ -12,7 +12,10 @@
 // agents aren't at a terminal, and get the commands' usual output.
 //
 // The line is the home prompt's (internal/prompt), with / and ? typed as
-// text. Each turn compiles as send's does (autocompile.go: rule B).
+// text. Each turn compiles as send's does (autocompile.go: rule B), and one
+// that compiles an edit made since, from this window or another, says so
+// before its reply: the earlier replies can still steer the agent, and /new
+// starts fresh.
 // internal/cli/sessionchat_test.go covers it.
 
 package conversation
@@ -98,8 +101,9 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		} else if pressed != said {
 			note(cmd, "Pressed "+quoted(pressed))
 		}
-		t, compiled, err := talk(cmd, s, opts, scope, rec, action)
+		t, compiled, err := talk(cmd, s, opts, scope, rec, action, newCommand)
 		if err == nil {
+			sayRanEdit(cmd, t, newCommand)
 			writeTurn(cmd, t)
 			rec.Buttons = t.buttons()
 			err = compiled()

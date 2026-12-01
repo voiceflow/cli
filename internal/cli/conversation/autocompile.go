@@ -199,8 +199,18 @@ const staleTurn = "This turn ran the build from before an edit made elsewhere or
 // compileAfterStaleTurn is compileAfterStaleSend for an answer already
 // read, whose needsRecompile is stale.
 func compileAfterStaleTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, version string, stale bool, projectID, alias string) func() error {
+	return compileAfterStaleSessionTurn(cmd, s, version, stale, projectID, alias, "")
+}
+
+// compileAfterStaleSessionTurn is compileAfterStaleTurn for a turn in a
+// session going, whose warning ends with steer: what its earlier replies
+// can still do, and how to start fresh (steerNote).
+func compileAfterStaleSessionTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, version string, stale bool, projectID, alias, steer string) func() error {
 	if !stale || client.IsDryRun(cmd) || version != "draft" || skipCompile(cmd) {
 		return func() error { return nil }
+	}
+	if steer != "" {
+		steer = " " + steer
 	}
 	return func() error {
 		ctx := client.WithSpinnerMessage(cmd.Context(), compilingMessage)
@@ -212,9 +222,17 @@ func compileAfterStaleTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, version stri
 			warn(cmd, staleTurn+" vf couldn't compile the draft after it ("+compileError(cmd, err)+"), so your next turn compiles it first.")
 			return nil
 		}
-		warn(cmd, staleTurn+" vf compiled it, so your next turn runs it.")
+		warn(cmd, staleTurn+" vf compiled it, so your next turn runs it."+steer)
 		return nil
 	}
+}
+
+// steerNote says that a session's earlier replies can still steer the
+// agent after an edit, and that fresh starts a session without them: "/new"
+// in the chat, a start command elsewhere. A turn that runs an edit prints it
+// once, and so does the warning after a turn that missed one.
+func steerNote(fresh string) string {
+	return "Earlier replies in this session can still steer the agent: " + fresh + " starts fresh."
 }
 
 func compile(ctx context.Context, s *sdk.VoiceflowSDK, projectID, alias string) error {

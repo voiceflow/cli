@@ -6,6 +6,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -49,6 +50,8 @@ type sessionAPI struct {
 	evaluations string
 	evalLists   int
 	evalStatus  int
+	// stale has a text turn answer needsRecompile: an edit vf didn't make.
+	stale bool
 }
 
 func newSessionAPI(t *testing.T) *sessionAPI {
@@ -131,7 +134,10 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 			var text string
 			_ = json.Unmarshal(req.Action.Payload, &text)
 			say("text " + text)
-			io.WriteString(w, `{"needsRecompile":false,"traces":[{"type":"text","payload":{"message":"We're open 9 to 5."}}]}`)
+			api.mu.Lock()
+			stale := api.stale
+			api.mu.Unlock()
+			fmt.Fprintf(w, `{"needsRecompile":%v,"traces":[{"type":"text","payload":{"message":"We're open 9 to 5."}}]}`, stale)
 		case typ == "end":
 			say("end")
 			io.WriteString(w, `{"needsRecompile":false,"traces":[{"type":"end"}]}`)

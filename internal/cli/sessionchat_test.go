@@ -6,6 +6,8 @@
 package cli
 
 import (
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -103,5 +105,115 @@ func TestCtrlDLeavesTheSessionGoing(t *testing.T) {
 	}
 	if current, _ := sessions.Current("p1", "main"); current.ID != fresh {
 		t.Errorf("the current session is %q, want the fresh one, %s", current.ID, fresh)
+	}
+}
+
+// secondWindow is set in the child process that makes the edit, as a second
+// vf window would.
+const secondWindow = "VF_TEST_SECOND_WINDOW"
+
+// human-newcomer:F3 (R8 #12): an edit made from a second vf window, while
+// the chat was open in the first; the chat's next reply kept the old ending,
+// and nothing on screen said what had run. Rule B reads the edit mark at
+// each turn, so the next turn compiles first: this checks it, with the edit
+// made by another process, through the API. That turn now says, once and
+// before its reply, that it runs the edit and that the earlier replies can
+// still steer the agent, with /new to start fresh.
+func TestAnEditFromAnotherWindowReachesTheChatsNextTurn(t *testing.T) {
+	if os.Getenv(secondWindow) != "" {
+		// The second window: `vf agent patch-instructions …`, as the
+		// newcomer typed it.
+		_, errOut, err := runInHome(t, os.Getenv("HOME"), os.Getenv("VF_SERVER_URL"), false,
+			"agent", "patch-instructions", "-p", "p1", "-e", "main",
+			"--old-string", "Anything else I can help with?", "--new-string", "Have a great coffee day!")
+		if err != nil {
+			t.Fatalf("the edit: %v\n%s", err, errOut)
+		}
+		return
+	}
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	savedChats, savedRead := conversation.Chats, conversation.ReadLine
+	t.Cleanup(func() { conversation.Chats, conversation.ReadLine = savedChats, savedRead })
+	conversation.Chats = func(*cobra.Command) bool { return true }
+	lines := []string{"How much is a latte?", "How much is a flat white?", "And a mocha?"}
+	conversation.ReadLine = func(o prompt.Options) (string, bool, error) {
+		if len(lines) == 0 {
+			return "", false, nil
+		}
+		if len(lines) == 2 {
+			edit := exec.Command(os.Args[0], "-test.run=^TestAnEditFromAnotherWindowReachesTheChatsNextTurn$", "-test.count=1")
+			edit.Env = append(os.Environ(), secondWindow+"=1", "HOME="+home, "VF_SERVER_URL="+api.url, "VF_TOKEN=vfp_fake")
+			if out, err := edit.CombinedOutput(); err != nil {
+				t.Fatalf("the second window's edit: %v\n%s", err, out)
+			}
+		}
+		line := lines[0]
+		lines = lines[1:]
+		return line, true, nil
+	}
+
+	out, errOut, err := api.session(home, false, "start")
+	if err != nil {
+		t.Fatalf("%v\n%s%s", err, out, errOut)
+	}
+	seen, _ := api.requests()
+	var turns []string
+	for _, s := range seen {
+		if s == "compile" || s == "launch" || strings.HasPrefix(s, "text ") || strings.Contains(s, "instructions") {
+			turns = append(turns, s)
+		}
+	}
+	want := "compile, launch, text How much is a latte?, PATCH /v2/stable/agent/instructions, compile, text How much is a flat white?, text And a mocha?"
+	if got := strings.Join(turns, ", "); got != want {
+		t.Fatalf("the chat sent\n  %s\nwant the turn after the other window's edit to compile first:\n  %s", got, want)
+	}
+	note := "This turn runs your edit. Earlier replies in this session can still steer the agent: /new starts fresh."
+	if strings.Count(out, note) != 1 {
+		t.Fatalf("the turn after the edit should say once that it runs it:\n%s", out)
+	}
+	before, after, _ := strings.Cut(out, note)
+	if strings.Count(before, "We're open 9 to 5.") != 1 || strings.Count(after, "We're open 9 to 5.") != 2 {
+		t.Errorf("the note should come before the second reply, and only there:\n%s", out)
+	}
+}
+
+// A one-shot send that compiles an edit first says the same, with the
+// command that starts fresh; one that doesn't compile says nothing of it.
+func TestASendAfterAnEditSaysItRunsIt(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	if _, errOut, err := api.session(home, false, "start"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if _, errOut, err := api.session(home, false, "send", "hi"); err != nil || strings.Contains(errOut, "runs your edit") {
+		t.Fatalf("a plain turn: %v\n%s", err, errOut)
+	}
+	if _, errOut, err := runInHome(t, home, api.url, false, "agent", "update", "--instructions", "Be brief.", "-p", "p1", "-e", "main"); err != nil {
+		t.Fatalf("the edit: %v\n%s", err, errOut)
+	}
+	api.requests()
+	out, errOut, err := api.session(home, false, "send", "hi")
+	if seen, _ := api.requests(); err != nil || strings.Join(seen, ", ") != "compile, text hi" {
+		t.Fatalf("sent %q: %v\n%s", seen, err, errOut)
+	}
+	want := "This turn runs your edit. Earlier replies in this session can still steer the agent: 'vf session start -p p1 -e main' starts fresh.\nAgent  We're open 9 to 5."
+	if !strings.Contains(out, want) {
+		t.Errorf("printed:\n%s", out)
+	}
+	if out, _, _ := api.session(home, true, "send", "hi"); strings.Contains(out, "runs your edit") {
+		t.Errorf("agent mode:\n%s", out)
+	}
+
+	// An edit vf didn't make: the turn ran the old build, so vf compiles
+	// after it, and its warning says the same about the earlier replies.
+	api.stale = true
+	api.requests()
+	_, errOut, err = api.session(home, false, "send", "hi")
+	if seen, _ := api.requests(); err != nil || strings.Join(seen, ", ") != "text hi, compile" {
+		t.Fatalf("sent %q: %v\n%s", seen, err, errOut)
+	}
+	if !strings.Contains(errOut, "vf compiled it, so your next turn runs it. Earlier replies in this session can still steer the agent: 'vf session start -p p1 -e main' starts fresh.") {
+		t.Errorf("the stale turn's warning:\n%s", errOut)
 	}
 }
