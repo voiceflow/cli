@@ -38,6 +38,7 @@ func initSearchCmd(parent *cobra.Command) error {
 		RunE:    runSearchCmd,
 	}
 	flagutil.RegisterFlags(cmd, searchCmdMeta)
+	takesSession(cmd) // session.go: --session is another name for --session-id
 	if err := flagutil.ValidateMeta[operations.StableTranscriptControllerSearchV2Request](searchCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for search: %w", err)
 	}

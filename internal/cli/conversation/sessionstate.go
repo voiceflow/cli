@@ -105,13 +105,13 @@ func addSessionGet(parent *cobra.Command) {
 		Example: "  vf session get -p <id> -e <alias>",
 		RunE:    runSessionGet,
 	}
-	addSessionFlags(cmd, getMeta, sessionHelp)
+	addSessionFlags(cmd, versionMeta, sessionHelp)
 	parent.AddCommand(cmd)
 }
 
-// getMeta are get's scope flags, and the version, for a session vf didn't
-// start: it knows the version of one it did.
-var getMeta = append(slices.Clip(sessionScopeMeta), flagutil.FlagMeta{
+// versionMeta are get's and end's scope flags, and the version, for a
+// session vf didn't start: it knows the version of one it did.
+var versionMeta = append(slices.Clip(sessionScopeMeta), flagutil.FlagMeta{
 	FlagName: "version-param", Shorthand: "v", FieldPath: "Version", Kind: flagutil.FlagKindEnum,
 	EnumValues:  []string{"draft", "published"},
 	Description: "The version the session talks to. vf knows it for a session it started; for another, it is the draft unless you say published. (options: draft, published)",
@@ -121,7 +121,7 @@ func runSessionGet(cmd *cobra.Command, args []string) error {
 	if usage.UsageRequested(cmd) {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
 	}
-	scope, err := scopeOf(cmd, getMeta)
+	scope, err := scopeOf(cmd, versionMeta)
 	if err != nil {
 		return err
 	}

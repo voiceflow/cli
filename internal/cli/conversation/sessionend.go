@@ -31,9 +31,9 @@ import (
 	"github.com/voiceflow/cli/internal/usage"
 )
 
-// transcriptWait is how long vf looks for a session's transcript, and
-// transcriptPoll how long it waits between looks.
-var transcriptWait, transcriptPoll = 5 * time.Second, 500 * time.Millisecond
+// TranscriptWait is how long vf looks for a session's transcript, and
+// TranscriptPoll how long it waits between looks. Tests shorten them.
+var TranscriptWait, TranscriptPoll = 5 * time.Second, 500 * time.Millisecond
 
 // clockSlack is how much earlier than the session's recorded start its
 // transcript may say it began: this computer's clock and the API's differ.
@@ -47,7 +47,7 @@ func addSessionEnd(parent *cobra.Command) {
 		Example: "  vf session end -p <id> -e <alias>",
 		RunE:    runSessionEnd,
 	}
-	addSessionFlags(cmd, sessionScopeMeta, sessionHelp)
+	addSessionFlags(cmd, versionMeta, sessionHelp)
 	parent.AddCommand(cmd)
 }
 
@@ -55,13 +55,16 @@ func runSessionEnd(cmd *cobra.Command, args []string) error {
 	if usage.UsageRequested(cmd) {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
 	}
-	scope, err := scopeOf(cmd, sessionScopeMeta)
+	scope, err := scopeOf(cmd, versionMeta)
 	if err != nil {
 		return err
 	}
 	rec, ok := sessionOf(cmd, scope)
 	if !ok {
 		return noSession(cmd, scope)
+	}
+	if scope.Version != "" {
+		rec.Version = scope.Version
 	}
 	s, opts, err := sdkFor(cmd)
 	if err != nil {
@@ -144,7 +147,7 @@ const notFoundYet = "The API had no transcript for the session yet."
 
 // transcriptSearch is the command that lists session id's transcripts.
 func transcriptSearch(scope sessionScope, id string) string {
-	return "vf transcript search --session-id " + shellWord(id) + session.Scope(scope.ProjectID, "") + " --environment-alias " + shellWord(scope.EnvironmentAlias)
+	return "vf transcript search --session " + shellWord(id) + session.Scope(scope.ProjectID, "") + " --environment-alias " + shellWord(scope.EnvironmentAlias)
 }
 
 // FindTranscript is session id's transcript: of the project's transcripts
@@ -157,7 +160,7 @@ func FindTranscript(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.
 		body.EnvironmentAlias = &alias
 	}
 	req := operations.StableTranscriptControllerSearchV2Request{ProjectID: projectID, Body: body}
-	deadline := time.Now().Add(transcriptWait)
+	deadline := time.Now().Add(TranscriptWait)
 	for {
 		res, err := s.Transcript.Search(ctx, req, opts...)
 		if err != nil {
@@ -172,7 +175,7 @@ func FindTranscript(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(transcriptPoll):
+		case <-time.After(TranscriptPoll):
 		}
 	}
 }

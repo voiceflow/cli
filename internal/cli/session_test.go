@@ -37,6 +37,12 @@ type sessionAPI struct {
 	// scriptTranscript is the transcript ID a script's answer gives: nil
 	// when the runtime reported none.
 	scriptTranscript any
+	// transcript is the answer to a transcript get; openRuns says an
+	// evaluation run finds the transcript's conversation still open.
+	transcript string
+	openRuns   bool
+	// version is the version the last turn asked for.
+	version string
 }
 
 func newSessionAPI(t *testing.T) *sessionAPI {
@@ -108,6 +114,9 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 			Version string `json:"version"`
 		}
 		_ = json.Unmarshal(body, &req)
+		api.mu.Lock()
+		api.version = req.Version
+		api.mu.Unlock()
 		switch typ := req.Action.Type; {
 		case typ == "launch":
 			say("launch" + strings.TrimPrefix(string(req.Action.Payload), "null"))
@@ -133,6 +142,22 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		api.mu.Unlock()
 		io.WriteString(w, answer)
+	case strings.HasPrefix(r.URL.Path, "/v1/stable/evaluation/") && strings.HasSuffix(r.URL.Path, "/run"):
+		var req struct {
+			TranscriptID string `json:"transcriptID"`
+		}
+		_ = json.Unmarshal(body, &req)
+		say("evaluate " + req.TranscriptID)
+		if api.openRuns {
+			w.WriteHeader(http.StatusBadRequest)
+			io.WriteString(w, notEndedAnswer)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		io.WriteString(w, `{"result":{"cost":0.001,"value":true,"reason":"Polite.","transcriptID":"`+req.TranscriptID+`"}}`)
+	case strings.HasPrefix(r.URL.Path, "/v2/stable/transcript/") && r.Method == http.MethodGet:
+		say("transcript get")
+		io.WriteString(w, api.transcript)
 	default:
 		say(r.Method + " " + r.URL.Path)
 		io.WriteString(w, `{"message":"Agent updated."}`)
@@ -454,6 +479,22 @@ func TestEndFindsTheSessionsTranscript(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(out), &result); err != nil || result.Session != "s-reused" || !result.Ended || result.TranscriptID == nil || *result.TranscriptID != "t-new" {
 		t.Errorf("%v\n%s", err, out)
+	}
+
+	// A session vf didn't start talks to the draft, unless -v says
+	// published, as evaluation run's step for a published transcript does.
+	api.searches = []string{searchAnswer(searchRow{"t-ci", "ci-runA", 0})}
+	for _, version := range []string{"draft", "published"} {
+		args := []string{"end", "-s", "ci-runA", "-o", "json"}
+		if version == "published" {
+			args = append(args, "-v", "published")
+		}
+		if _, errOut, err := api.session(home, true, args...); err != nil {
+			t.Fatalf("%v\n%s", err, errOut)
+		}
+		if api.requests(); api.version != version {
+			t.Errorf("end %v ended the %s conversation, want %s", args, api.version, version)
+		}
 	}
 }
 

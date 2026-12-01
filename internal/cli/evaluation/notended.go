@@ -9,13 +9,14 @@
 // error_type validation_error. Nothing named the end action (round-6 sweep
 // R6 #5, agent-ci:F2, human-poweruser:F11).
 //
-// Now that 400 has error_type transcript_not_ended, and its step is the end
-// action for the conversation the transcript records: vf looks the
-// transcript up for its user ID (sessionID), environment and version, and
-// gives `vf conversation send … --action '{"type":"end"}'` with those
-// filled in (conversation/endaction.go gives the end its reason). When the
-// lookup fails, the step says where those values are. evaluation run's help
-// says the transcript must have ended.
+// Now that 400 has error_type transcript_not_ended, and its step ends the
+// session the transcript records: vf looks the transcript up for its
+// session ID (sessionID, the conversation's user ID), environment and
+// version, and gives `vf session end -s <id>` with those filled in. It
+// gave `vf conversation send … --action '{"type":"end"}'` until round 8
+// made the session commands the way to talk to an agent. When the lookup
+// fails, the step says where those values are. evaluation run's help says
+// the transcript must have ended.
 //
 // Hooked in by two lines in run.go; internal/cli/evalnotended_test.go
 // covers both.
@@ -40,18 +41,16 @@ import (
 
 const transcriptNotEnded = "transcript_not_ended"
 
-// endAction is the action that ends a conversation, as --action takes it.
-const endAction = `'{"type":"end"}'`
-
 const runLong = `Run an evaluation on one transcript, and print its result.
 
-The transcript's conversation must have ended. To end a conversation you had
-with 'vf conversation send', send the end action with the same --user-id and
---environment-alias:
-  vf conversation send --project-id <id> --environment-alias <value> --user-id <id> --action '{"type":"end"}'
+The transcript's conversation must have ended. 'vf session end' ends a
+session and gives its transcript's ID for -t; or name the session with
+--session, and vf finds its transcript:
+  vf session end -s <session-id> -p <id> -e <alias>
+  vf evaluation run -e <evaluation-id> -p <id> --session <session-id>
 Until it has ended, the run fails with error type transcript_not_ended.`
 
-const transcriptHelp = "The transcript to evaluate; 'vf transcript search' lists them. Its conversation must have ended. [required]"
+const transcriptHelp = "The transcript to evaluate; 'vf session end' gives a session's, and 'vf transcript search' lists them. Its conversation must have ended. Or name its session with --session. [required]"
 
 // sayTheTranscriptMustHaveEnded puts the rule in evaluation run's help.
 func sayTheTranscriptMustHaveEnded(cmd *cobra.Command) {
@@ -74,24 +73,23 @@ func runFailed(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableEv
 	return output.Report(cmd, x, err)
 }
 
-// endTheConversation is the step that ends the transcript's conversation,
-// with the user ID, environment and version the transcript records.
+// endTheConversation is the step that ends the transcript's conversation:
+// its session, in the environment and version the transcript records.
 func endTheConversation(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableEvaluationControllerRunRequest) []string {
 	transcript, ok := lookUp(cmd, s, req.ProjectID, req.Body.TranscriptID)
 	if !ok || transcript.SessionID == "" || transcript.EnvironmentAlias == nil || *transcript.EnvironmentAlias == "" {
 		return []string{
-			fmt.Sprintf("`vf transcript get --project-id %s --transcript-id %s` shows the conversation's user ID (sessionID) and environment (environmentAlias)",
+			fmt.Sprintf("`vf transcript get --project-id %s --transcript-id %s` shows the conversation's session ID (sessionID) and environment (environmentAlias)",
 				quote(req.ProjectID), quote(req.Body.TranscriptID)),
-			fmt.Sprintf("End it, then run this again: `vf conversation send --project-id %s --environment-alias <value> --user-id <id> --action %s`",
-				quote(req.ProjectID), endAction),
+			fmt.Sprintf("End it, then run this again: `vf session end -s <session-id> -p %s -e <environment-alias>`", quote(req.ProjectID)),
 		}
 	}
 	version := ""
 	if transcript.Version != nil && *transcript.Version == components.StableTranscriptSummaryVersionPublished {
-		version = " --version-param published"
+		version = " -v published"
 	}
-	return []string{fmt.Sprintf("End the conversation, then run this again: `vf conversation send --project-id %s --environment-alias %s --user-id %s%s --action %s`",
-		quote(req.ProjectID), quote(*transcript.EnvironmentAlias), quote(transcript.SessionID), version, endAction)}
+	return []string{fmt.Sprintf("End the session, then run this again: `vf session end -s %s -p %s -e %s%s`",
+		quote(transcript.SessionID), quote(req.ProjectID), quote(*transcript.EnvironmentAlias), version)}
 }
 
 // lookUp reads the transcript's summary. ok is false when it can't.

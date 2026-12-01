@@ -36,6 +36,7 @@ func initRunCmd(parent *cobra.Command) error {
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
 	sayTheTranscriptMustHaveEnded(cmd) // notended.go: the transcript's conversation must have ended
+	takesASession(cmd)                 // session.go: --session finds the session's transcript for -t
 	parent.AddCommand(cmd)
 	return nil
 }

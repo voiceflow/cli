@@ -47,9 +47,9 @@ func summary(id, session string, created time.Time) string {
 }
 
 func quickLooks(t *testing.T, wait time.Duration) {
-	savedWait, savedPoll := transcriptWait, transcriptPoll
-	transcriptWait, transcriptPoll = wait, 10*time.Millisecond
-	t.Cleanup(func() { transcriptWait, transcriptPoll = savedWait, savedPoll })
+	savedWait, savedPoll := TranscriptWait, TranscriptPoll
+	TranscriptWait, TranscriptPoll = wait, 10*time.Millisecond
+	t.Cleanup(func() { TranscriptWait, TranscriptPoll = savedWait, savedPoll })
 }
 
 func TestFindTranscriptLooksAgainUntilItIsThere(t *testing.T) {
