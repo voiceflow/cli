@@ -164,6 +164,7 @@ func fieldsToAsk(cmd *cobra.Command, meta []flagutil.FlagMeta) (required, option
 			continue
 		}
 		field, binding := buildFormField(formMeta(cmd, m)) // optionalfields.go: help's words, and what the field takes
+		field = checksFile(cmd, field, m)                  // filefield.go: a path that names no file is refused as it's typed
 		info := fieldInfo{field: field, binding: binding, name: flagDisplayName(m)}
 		if m.Required {
 			required = append(required, info)
@@ -274,14 +275,8 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 	// Prompt required fields, one form per field
 	if len(required) > 0 {
 		for _, f := range required {
-			form := huh.NewForm(huh.NewGroup(f.field)).
-				WithWidth(width).
-				WithTheme(theme).
-				WithShowHelp(false)
-			form = escCancels(form) // esccancel.go: Esc cancels it, as Ctrl-C does
-
-			if err := form.Run(); err != nil {
-				return fmt.Errorf("interactive prompt: %w", err)
+			if err := askField(f, theme, width); err != nil { // optionalfields.go: its own form, Esc cancels it; a test answers it
+				return err
 			}
 		}
 

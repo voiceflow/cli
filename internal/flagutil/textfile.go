@@ -29,7 +29,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -206,33 +205,19 @@ func readSecret(cmd *cobra.Command, name, value string) (string, error) {
 
 // ReadTextFile reads the file at path, ~/ for the home directory, for the
 // flag named by what. Its error says which file and why.
+// A path that names nothing gives the full path vf looked at
+// (filepaths.go), so a relative one says which folder it was read from.
 func ReadTextFile(path, what string) (string, error) {
-	if rest, ok := strings.CutPrefix(path, "~/"); ok {
-		if home, err := os.UserHomeDir(); err == nil {
-			path = filepath.Join(home, rest)
-		}
+	if err := CheckFile(path, what); err != nil {
+		return "", err
 	}
-	info, err := os.Stat(path)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return "", noFile(fmt.Sprintf("there is no file %s to read for %s", path, what))
-	case err != nil:
-		return "", fmt.Errorf("can't read %s for %s: %w", path, what, err)
-	case info.IsDir():
-		return "", fmt.Errorf("%s is a folder; %s reads a file", path, what)
-	}
-	data, err := os.ReadFile(path)
+	full, _ := FullPath(path)
+	data, err := os.ReadFile(full)
 	if err != nil {
-		return "", fmt.Errorf("can't read %s for %s: %w", path, what, err)
+		return "", &FileError{What: what, Path: path, Full: full, Err: err}
 	}
 	return string(data), nil
 }
-
-// noFile says there is no file to read; it is an os.ErrNotExist.
-type noFile string
-
-func (e noFile) Error() string        { return string(e) }
-func (e noFile) Is(target error) bool { return target == os.ErrNotExist }
 
 // exampleFiles name a file each flag might read, for its errors. Any other
 // flag reads prompt.md.

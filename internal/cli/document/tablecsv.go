@@ -44,6 +44,7 @@ const csvHint = "--csv reads a header row of column names, then one row per item
 func addTableCSV(cmd *cobra.Command) {
 	cmd.Flags().String(csvFlag, "", "A CSV file of the table's rows, in place of --items: its header row gives the keys, and each row after it becomes an item. A .tsv file is read as tab-separated. Without --schema, every column is searchable.")
 	flagutil.StandIn(cmd, csvFlag, "items")
+	flagutil.ReadsFile(cmd, csvFlag) // filepaths.go: a path that names no file fails before any form
 	usage.AddFlags("document create-table", usage.UsageFlag{Spec: "--" + csvFlag + " <path>", Help: cmd.Flags().Lookup(csvFlag).Usage})
 	cmd.Example += "\n  vf document create-table --project-id <id> --environment-alias <value> --name Plans --csv plans.csv"
 }

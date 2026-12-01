@@ -5,6 +5,7 @@
 package interactive
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -13,9 +14,11 @@ import (
 
 // Asked is one thing the form asked: a field, by its flag, with the title
 // and description it showed; or a question whether to fill in more, with
-// Flag empty.
+// Flag empty. Refused is what the field said under the answer it wouldn't
+// take; the person then pressed Esc.
 type Asked struct {
 	Flag, Title, Description string
+	Refused                  string
 }
 
 // AnswerForm runs the form as at a terminal, answering each field with
@@ -38,6 +41,14 @@ func AnswerForm(t *testing.T, answers map[string]string, more bool) *[]Asked {
 			*f.binding.selectVal = answer
 		case f.binding.strVal != nil:
 			*f.binding.strVal = answer
+		}
+		if input, ok := f.field.(*huh.Input); ok && f.binding.strVal != nil {
+			input.Value(f.binding.strVal)
+			input.Blur() // runs its check, as Enter does
+			if err := input.Error(); err != nil {
+				(*asked)[len(*asked)-1].Refused = err.Error()
+				return fmt.Errorf("interactive prompt: %w", huh.ErrUserAborted)
+			}
 		}
 		return nil
 	}

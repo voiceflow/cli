@@ -53,6 +53,7 @@ func addContentFile(cmd *cobra.Command) {
 	flagutil.ReadsText(cmd, "content")
 	cmd.Flags().String(contentFileFlag, "", "A text or Markdown file whose text replaces the document's, as --content does. To replace a PDF or Word document, upload it again: vf document create-text --file <path> --overwrite true.")
 	flagutil.StandIn(cmd, contentFileFlag, "content") // standin.go: a form doesn't ask for the text --file gives
+	flagutil.ReadsFile(cmd, contentFileFlag)          // filepaths.go: a path that names no file fails before any form
 	usage.AddFlags("document update", usage.UsageFlag{Spec: "--" + contentFileFlag + " <path>", Help: cmd.Flags().Lookup(contentFileFlag).Usage})
 	cmd.Example += "\n  vf document update --document-id <id> --project-id <id> --environment-alias <value> --file faq/refunds.md"
 }
