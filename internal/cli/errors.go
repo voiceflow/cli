@@ -13,6 +13,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -234,7 +235,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 			target.SuggestionsMinimumDistance = 2 // cobra sets this only on its own error path
 		}
 		for _, s := range target.SuggestionsFor(m[1]) {
-			x.Next = append(x.Next, "Did you mean `"+target.CommandPath()+" "+s+"`?")
+			x.Next = append(x.Next, "Did you mean `"+cmp.Or(fixedLine(cmd.Root(), m[1], s), target.CommandPath()+" "+s)+"`?") // typofix.go: the whole line
 		}
 		x.Next = append(x.Next, "`"+target.CommandPath()+" --help` lists its commands")
 		return x
@@ -251,7 +252,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 			near = shorthandElsewhere(cmd, m[1])
 		}
 		for _, s := range near {
-			x.Next = append(x.Next, "Did you mean `--"+s+"`?")
+			x.Next = append(x.Next, "Did you mean `"+cmp.Or(fixedLine(cmd.Root(), name, "--"+s), "--"+s)+"`?") // typofix.go: the whole line
 		}
 		x.Next = append(x.Next, help+" lists its flags")
 		return x
@@ -262,7 +263,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 			name = f.Name
 		}
 		x.Title = "--" + name + " needs a value"
-		x.Next = []string{"Give it one: `--" + name + " <value>`", help + " shows what it takes"}
+		x.Next = []string{"Give it one: `" + leftOut(cmd, name) + "`", help + " shows what it takes"} // missingflags.go: <draft|published>
 		return x
 	}
 	if m := badArgumentRE.FindStringSubmatch(msg); m != nil {
