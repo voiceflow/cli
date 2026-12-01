@@ -12,7 +12,6 @@ type StableWorkflowStepMcpContentPatchInput struct {
 	Description                optionalnullable.OptionalNullable[string] `default:"null" json:"description"`
 	DefaultValue               optionalnullable.OptionalNullable[string] `default:"null" json:"defaultValue"`
 	McpIntegrationVariableName string                                    `json:"mcpIntegrationVariableName"`
-	CaptureType                *ToolNodeCaptureType                      `json:"captureType,omitzero"`
 	// Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.
 	Required *bool `json:"required,omitzero"`
 	// The id a read returned for this entry, to keep it; omit it for a new entry.
@@ -49,13 +48,6 @@ func (s *StableWorkflowStepMcpContentPatchInput) GetMcpIntegrationVariableName()
 		return ""
 	}
 	return s.McpIntegrationVariableName
-}
-
-func (s *StableWorkflowStepMcpContentPatchInput) GetCaptureType() *ToolNodeCaptureType {
-	if s == nil {
-		return nil
-	}
-	return s.CaptureType
 }
 
 func (s *StableWorkflowStepMcpContentPatchInput) GetRequired() *bool {
