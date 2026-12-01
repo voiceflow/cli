@@ -7,6 +7,9 @@ import (
 	"io"
 	"sync"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
+	"golang.org/x/term"
 )
 
 // SpinnerFrames are the Working glyph's animation, Claude Code's: a dot that
@@ -91,13 +94,53 @@ func (s *Spinner) run(delay time.Duration) {
 }
 
 func (s *Spinner) draw(frame int) {
-	line := s.u.Accent(SpinnerFrames[frame%len(SpinnerFrames)]) + " " + s.msg + " " +
-		s.u.Muted(formatElapsed(time.Since(s.start)))
-	if s.hint != "" {
-		line += s.u.Muted(" " + Separator.Symbol() + " " + s.hint)
+	glyph := SpinnerFrames[frame%len(SpinnerFrames)]
+	elapsed := formatElapsed(time.Since(s.start))
+	msg, hint := fitSpinner(s.width(), glyph, s.msg, elapsed, s.hint)
+	line := s.u.Accent(glyph) + " " + msg + " " + s.u.Muted(elapsed)
+	if hint != "" {
+		line += s.u.Muted(" " + Separator.Symbol() + " " + hint)
 	}
 	// Erase the line first, so a shorter redraw leaves nothing behind.
 	fmt.Fprint(s.w, "\r\x1b[2K"+line)
+}
+
+// width is how many columns a frame may take: the terminal's, measured each
+// frame so a resize is followed, or u's width off one (0: no limit).
+func (s *Spinner) width() int {
+	if s.u.Width() <= 0 {
+		return 0
+	}
+	if f, ok := s.w.(interface{ Fd() uintptr }); ok && term.IsTerminal(int(f.Fd())) {
+		return TerminalWidth(s.w)
+	}
+	return s.u.Width()
+}
+
+// fitSpinner fits a frame on one line of width columns. \r only returns to
+// the start of the current line, so a frame wider than the terminal wraps,
+// and each redraw leaves the wrapped part behind: a 94-column frame left a
+// line per frame at 80 columns, about 20 for a 2-second document wait. The
+// hint goes first, then the message is cut, ending in "…". The last column
+// stays empty, since a line that reaches it wraps on some terminals. A width
+// of 0 is no limit.
+func fitSpinner(width int, glyph, msg, elapsed, hint string) (string, string) {
+	if width <= 0 {
+		return msg, hint
+	}
+	room := width - 1
+	fixed := ansi.StringWidth(glyph) + 1 + 1 + ansi.StringWidth(elapsed) // "✻ " + msg + " 12s"
+	withHint := fixed + ansi.StringWidth(msg)
+	if hint != "" {
+		withHint += 1 + ansi.StringWidth(Separator.Symbol()) + 1 + ansi.StringWidth(hint)
+	}
+	if withHint <= room {
+		return msg, hint
+	}
+	if fixed+ansi.StringWidth(msg) <= room {
+		return msg, ""
+	}
+	return ansi.Truncate(msg, max(room-fixed, 0), "…"), ""
 }
 
 // formatElapsed is 0s, 12s, 1m 05s: whole seconds, the way Claude Code counts.

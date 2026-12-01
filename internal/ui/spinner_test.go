@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestSpinnerDrawsThenErasesItsLine(t *testing.T) {
@@ -29,6 +31,50 @@ func TestSpinnerDrawsThenErasesItsLine(t *testing.T) {
 	}
 	if strings.Contains(got, "\n") {
 		t.Errorf("a spinner never moves to a new line:\n%q", got)
+	}
+}
+
+// A frame wider than the terminal wraps, and \r can't return past the wrap,
+// so every redraw left a line behind (R5 #38: a document wait's 94-column
+// frame at 80 columns). Each frame now fits: the hint goes first, then the
+// message is cut.
+func TestSpinnerFramesFitTheTerminal(t *testing.T) {
+	const (
+		msg  = "Processing document 6b0e173f4eb600496d834e02…"
+		hint = "ctrl-c stops waiting, not the processing"
+	)
+	for _, c := range []struct {
+		width      int
+		want, not  []string
+		cutMessage bool
+	}{
+		{width: 120, want: []string{msg, hint}},
+		{width: 80, want: []string{msg + " 0s"}, not: []string{hint, "ctrl-c"}},
+		{width: 30, want: []string{"Processing doc"}, not: []string{"ctrl-c"}, cutMessage: true},
+	} {
+		var out bytes.Buffer
+		s := New(&out, Options{Decorate: true, Width: c.width}).Spin(&out, msg, hint)
+		time.Sleep(3 * spinnerTick)
+		s.Stop()
+		frames := strings.Split(strings.TrimSuffix(out.String(), "\r\x1b[2K"), "\r\x1b[2K")
+		for _, f := range frames[1:] {
+			if w := ansi.StringWidth(f); w >= c.width {
+				t.Errorf("width %d: a %d-column frame doesn't fit: %q", c.width, w, f)
+			}
+			if c.cutMessage && !strings.Contains(f, "… 0s") {
+				t.Errorf("width %d: a cut message should end in …: %q", c.width, f)
+			}
+		}
+		for _, w := range c.want {
+			if !strings.Contains(out.String(), w) {
+				t.Errorf("width %d: missing %q in %q", c.width, w, out.String())
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(out.String(), n) {
+				t.Errorf("width %d: %q should be dropped from %q", c.width, n, out.String())
+			}
+		}
 	}
 }
 
