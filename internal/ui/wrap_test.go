@@ -75,6 +75,36 @@ func TestAColoredCommandStaysWhole(t *testing.T) {
 	}
 }
 
+// vf broke a long "Pass it:" command between its words, so a copy pasted two
+// lines and the shell ran the first half alone, with no --user-id or --text.
+// A command too long for the line now has a line of its own, whole, for the
+// terminal to soft-wrap: colored or not, quoted or typed into a sentence.
+func TestALongCommandHasALineOfItsOwn(t *testing.T) {
+	command := "vf conversation send --environment-alias main --project-id 6b0e16efd0b0ddfb3be6e16b --user-id u1 --version-param draft --text <value>"
+	for _, color := range []bool{true, false} {
+		u := New(io.Discard, Options{Color: color, Decorate: true, Width: 72})
+		got := ansi.Strip("    " + u.Fit("Pass it: "+u.Accent(command), 4))
+		if want := "    Pass it:\n    " + command; got != want {
+			t.Errorf("color %v: got\n%s\nwant\n%s", color, got, want)
+		}
+	}
+	retype := "vf document create-text --file <as before> --project-id 6b0e16efd0b0ddfb3be6e16b --environment-alias <value>"
+	if got := New(io.Discard, Options{Decorate: true, Width: 72}).Fit("Pass it: "+retype, 4); got != "Pass it:\n    "+retype {
+		t.Errorf("a <placeholder> with a space in it should not end the command:\n%s", got)
+	}
+	for _, text := range []string{
+		"Then run " + command + " to send it.",
+		"Then run '" + command + "' to send it.",
+	} {
+		for width := 40; width <= 140; width += 10 {
+			got := Wrap(text, width)
+			if !strings.Contains(got, strings.Trim(command, "'")) {
+				t.Errorf("at %d columns the command was broken:\n%s", width, got)
+			}
+		}
+	}
+}
+
 // A status line, the stale-build warning among them, continues under its
 // message, not under the glyph.
 func TestAStatusWrapsUnderItsMessage(t *testing.T) {
