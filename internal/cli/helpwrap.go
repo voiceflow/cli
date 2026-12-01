@@ -69,20 +69,34 @@ func writeWrapped(out io.Writer, width int, write func(io.Writer)) {
 	io.WriteString(out, wrapHelpText(buf.String(), width)) //nolint:errcheck // help to a terminal
 }
 
-// wrapHelpText wraps help, section by section (see the top of this file).
+// wrapHelpText wraps help, section by section (see the top of this file). A
+// section of rows keeps its two columns (helpcolumns.go).
 func wrapHelpText(help string, width int) string {
 	lines := strings.Split(help, "\n")
-	section := "" // the description, before the first heading
-	for i, line := range lines {
-		plain := strings.TrimRight(ansi.Strip(line), " ")
+	var out []string
+	section, start := "", 0 // the description, before the first heading
+	flush := func(end int) {
+		body := lines[start:end]
 		switch {
-		case helpHeading.MatchString(plain):
-			section = plain
 		case asWritten[section]:
-		case section == "" && strings.HasPrefix(plain, " "):
+		case section == "":
+			for i, line := range body {
+				if !strings.HasPrefix(ansi.Strip(line), " ") {
+					body[i] = ui.WrapLine(line, width, ui.Hang(line))
+				}
+			}
 		default:
-			lines[i] = ui.WrapLine(line, width, ui.Hang(line))
+			body = layoutColumns(body, width)
+		}
+		out = append(out, body...)
+	}
+	for i, line := range lines {
+		if plain := strings.TrimRight(ansi.Strip(line), " "); helpHeading.MatchString(plain) {
+			flush(i)
+			out = append(out, line)
+			section, start = plain, i+1
 		}
 	}
-	return strings.Join(lines, "\n")
+	flush(len(lines))
+	return strings.Join(out, "\n")
 }
