@@ -34,6 +34,12 @@
 // line, so the next turn, from vf or anywhere else, runs the edit.
 // --no-compile runs whatever was last compiled. The published version is a
 // release, and is never compiled.
+//
+// Clients outside vf that run the draft (the Dialog Manager API with the
+// draft's version ID) run it as last compiled, so send's help says when
+// they need 'vf environment compile'. Round 8 said the web chat did, but
+// the widget serves the published version unless its snippet is made with
+// --version-param draft (fix-verifier N6).
 
 package conversation
 
@@ -94,6 +100,8 @@ func addNoCompileFlag(cmd *cobra.Command) {
 const sendCompiles = `With the draft, vf compiles it when a conversation starts, and before a turn when vf edited the draft since its last compile, so the turn runs your edits. Other turns don't compile. If the draft won't compile, vf says why and sends nothing.
 
 An edit made elsewhere, in Creator or by another client, can miss a turn. Then vf compiles after it, and warns: the next turn runs the edit. --no-compile runs the draft as last compiled. The published version is never compiled.
+
+Clients outside vf that run the draft, such as the Dialog Manager API with the draft's version ID, run it as last compiled: after an edit, run 'vf environment compile', unless a vf session with the draft has started or taken a turn since. The web chat widget serves the published version by default, so an edit reaches it with 'vf environment publish'.
 
 The agent gets your edits on its next turn, but in a conversation already going its earlier replies can still sway it. To try an edit cleanly, start a new session: 'vf session start'.`
 
