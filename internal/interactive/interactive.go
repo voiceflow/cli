@@ -216,9 +216,9 @@ func printCommandHeader(cmd *cobra.Command, totalRequired, totalOptional int) {
 
 	if cmd.Long != "" {
 		longLines := strings.SplitN(cmd.Long, "\n", 2)
-		fmt.Fprintln(os.Stderr, descStyle.Render(longLines[0]))
+		fmt.Fprintln(os.Stderr, descStyle.Render(fitHeader(longLines[0]))) // formwrap.go: breaks between words
 	} else if cmd.Short != "" {
-		fmt.Fprintln(os.Stderr, descStyle.Render(cmd.Short))
+		fmt.Fprintln(os.Stderr, descStyle.Render(fitHeader(cmd.Short))) // formwrap.go: breaks between words
 	}
 
 	var parts []string
@@ -377,7 +377,7 @@ func applyBindings(cmd *cobra.Command, bindings []flagBinding) error {
 // buildFormField creates a huh form field and its value binding for a FlagMeta entry.
 func buildFormField(m flagutil.FlagMeta) (huh.Field, flagBinding) {
 	title := flagDisplayName(m)
-	desc := flagDescription(m)
+	desc := fitDescription(flagDescription(m)) // formwrap.go: breaks between words, not at a flag's hyphen
 
 	switch m.Kind {
 	case flagutil.FlagKindBool:

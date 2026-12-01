@@ -111,7 +111,7 @@ func TestAReasonOfTheServersOwnIsntContradicted(t *testing.T) {
 func TestNextStepsCarryTheScopeFlags(t *testing.T) {
 	cmd := scoped(t, "event", "create", map[string]string{"project-id": "p1", "environment-alias": "main"})
 	var got []string
-	for _, tip := range nextSteps(cmd, "event", "ev1") {
+	for _, tip := range nextSteps(cmd, "event", "ev1", nil) {
 		got = append(got, tip.Command)
 	}
 	want := []string{
@@ -120,5 +120,71 @@ func TestNextStepsCarryTheScopeFlags(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("tips = %q\nwant %q", got, want)
+	}
+}
+
+// round-5 agent-builder and fix-verifier: after `tool create`, Next offered
+// `vf tool get --tool-id …` without --type, and it failed: "vf tool get
+// needs --type". The tips carry each flag their command requires, from
+// what the create answered.
+func TestNextStepsCarryEveryRequiredFlag(t *testing.T) {
+	cmd := scoped(t, "tool", "create", map[string]string{"project-id": "p1", "environment-alias": "main"})
+	get, _, _ := cmd.Root().Find([]string{"tool", "get"})
+	get.Flags().String("type", "", "(options: api, function)")
+	get.Flags().String("folder-id", "", "")
+	for _, name := range []string{"type", "folder-id"} {
+		_ = get.Flags().SetAnnotation(name, "speakeasy:required", []string{"true"})
+	}
+	var got []string
+	for _, tip := range nextSteps(cmd, "tool", "t1", map[string]interface{}{"id": "t1", "type": "function"}) {
+		got = append(got, tip.Command)
+	}
+	want := []string{
+		"vf tool get --tool-id t1 --folder-id <value> --type function --project-id p1 --environment-alias main",
+		"vf tool list --project-id p1 --environment-alias main",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("tips = %q\nwant %q", got, want)
+	}
+}
+
+// TestEverySuggestedCommandRuns found the list a 404 points at missing what
+// it requires: `vf function path list` the --function-id, `vf project list`
+// the --workspace-id. It gives the value typed, or a placeholder.
+func TestAListAfterANotFoundGivesWhatItRequires(t *testing.T) {
+	cmd := scoped(t, "path", "get", map[string]string{"project-id": "p1", "path-id": "x"})
+	list, _, _ := cmd.Root().Find([]string{"path", "list"})
+	list.Flags().String("function-id", "", "")
+	_ = list.Flags().SetAnnotation("function-id", "speakeasy:required", []string{"true"})
+	if got, want := withScope(cmd, "vf path list"), "vf path list --project-id p1 --function-id <value>"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	cmd.Flags().String("function-id", "", "")
+	_ = cmd.Flags().Set("function-id", "f1")
+	if got, want := withScope(cmd, "vf path list"), "vf path list --project-id p1 --function-id f1"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestEveryNextLineRuns found `phone-number create`, which takes its
+// workspace in the body, offering `vf phone-number get --phone-number-id
+// …` without the --workspace-id get requires; withScope adds only the scope
+// flags the create took. The answer has it.
+func TestNextStepsCarryAScopeTheCreateTookInItsBody(t *testing.T) {
+	cmd := scoped(t, "phone-number", "create", nil)
+	get, _, _ := cmd.Root().Find([]string{"phone-number", "get"})
+	get.Flags().String("workspace-id", "", "")
+	_ = get.Flags().SetAnnotation("workspace-id", "speakeasy:required", []string{"true"})
+	got := nextSteps(cmd, "phone-number", "n1", map[string]interface{}{"id": "n1", "workspaceID": "w1"})
+	if want := "vf phone-number get --phone-number-id n1 --workspace-id w1"; len(got) == 0 || got[0].Command != want {
+		t.Errorf("tips = %v\nwant %q first", got, want)
+	}
+	// A create that takes it gives it as it was typed, once.
+	cmd = scoped(t, "tool", "create", map[string]string{"project-id": "p1"})
+	get, _, _ = cmd.Root().Find([]string{"tool", "get"})
+	_ = get.Flags().SetAnnotation("project-id", "speakeasy:required", []string{"true"})
+	got = nextSteps(cmd, "tool", "t1", map[string]interface{}{"id": "t1", "projectID": "p2"})
+	if want := "vf tool get --tool-id t1 --project-id p1"; len(got) == 0 || got[0].Command != want {
+		t.Errorf("tips = %v\nwant %q first", got, want)
 	}
 }

@@ -15,7 +15,8 @@
 //	3  authentication: not signed in, no token, a 401, an expired session
 //	4  not found: a 404
 //	5  timed out: --timeout, or a wait's --max-wait ran out with runs still going
-//	6  a test run didn't pass: test run wait, wait-suite, create-suite --wait
+//	6  a test run didn't pass: test run wait, wait-suite, create-suite --wait;
+//	   or a function check case didn't (cli/function/checkexit.go)
 
 package output
 
@@ -43,7 +44,8 @@ var ExitCodesHelp = strings.Join([]string{
 	"  3  Authentication: not signed in, no token, HTTP 401, an expired session",
 	"  4  Not found: HTTP 404",
 	"  5  Timed out: --timeout, or a wait's --max-wait ran out with runs still going",
-	"  6  A test run didn't pass: test run wait, wait-suite, create-suite --wait",
+	"  6  A test run didn't pass: test run wait, wait-suite, create-suite --wait;",
+	"     or a function check case didn't",
 }, "\n")
 
 // ExitCodeFor is the exit code for an error of errorType, the error_type the
@@ -62,7 +64,7 @@ func ExitCodeFor(errorType string, status int) int {
 		return ExitNotFound
 	case "timeout", "test_runs_unfinished", "test_suite_unfinished":
 		return ExitTimeout
-	case "test_runs_failed", "test_suite_failed":
+	case "test_runs_failed", "test_suite_failed", "function_check_failed":
 		return ExitNotPassed
 	}
 	switch status {

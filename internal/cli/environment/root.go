@@ -69,6 +69,8 @@ func InitEnvironmentRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	addExportCmd(EnvironmentCmd) // export.go: the API's export, which the spec hides from the SDK
+
 	parent.AddCommand(EnvironmentCmd)
 	return nil
 }

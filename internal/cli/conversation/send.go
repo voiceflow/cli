@@ -34,6 +34,7 @@ func initSendCmd(parent *cobra.Command) error {
 		Example: "  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{\"type\":\"end\"}' --version-param draft", // text.go replaces it
 		RunE:    runSendCmd,
 	}
+	draftUnlessPublished(sendCmdMeta) // version.go: --version-param defaults to draft, as run-script's does
 	flagutil.RegisterFlags(cmd, sendCmdMeta)
 	addNoCompileFlag(cmd) // autocompile.go: --no-compile
 	addShowDebugFlag(cmd) // reply.go: --show-debug

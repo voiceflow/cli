@@ -97,6 +97,8 @@ func InitAgentRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	addPlaybookRouting(AgentCmd) // playbookroute.go: add-playbook and remove-playbook, which the API has no endpoint for
+
 	parent.AddCommand(AgentCmd)
 	return nil
 }

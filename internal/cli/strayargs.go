@@ -14,6 +14,12 @@
 // <words>`) says so with Args and is left alone, as is a group, whose stray
 // words are unknownSubcommand's (errors.go), and the root, whose words are
 // the home prompt's.
+//
+// The command it offers in their place is the whole line, with the flags
+// typed (missingflags.go). It used to be a piece of one: `transcript get
+// <id> -p X` offered `vf transcript get --transcript-id <id>` without -p,
+// which then failed for want of --project-id, and `--text Hello there`
+// offered `--text 'there'`, the message without its first word.
 
 package cli
 
@@ -26,11 +32,13 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
 )
 
 // strayArgsError reports the arguments a command that takes none was given.
 type strayArgsError struct {
+	cmd   *cobra.Command
 	path  string
 	args  []string
 	flags bool   // the command has flags of its own
@@ -75,7 +83,7 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	// cobra checks arguments before PersistentPreRunE, the first place that
 	// applies --agent-mode, and the flags are parsed by now.
 	output.InitAgentMode(cmd)
-	return &strayArgsError{path: cmd.CommandPath(), args: args, flags: hasOwnFlags(cmd), text: cmd.Flags().Lookup("text") != nil, id: missingIDFlag(cmd)}
+	return &strayArgsError{cmd: cmd, path: cmd.CommandPath(), args: args, flags: hasOwnFlags(cmd), text: cmd.Flags().Lookup("text") != nil, id: missingIDFlag(cmd)}
 }
 
 // missingIDFlag is cmd's one required ID flag that wasn't given, such as
@@ -107,11 +115,12 @@ func explainStrayArgs(err error) (output.Explanation, bool) {
 	x := output.Explanation{Type: "usage_error", Title: e.Error(), Why: []string{"Nothing was run."}}
 	if e.text {
 		// `conversation send … hello there` is a message: say how to send it.
-		x.Next = append(x.Next, "To send it as a message: `--text "+shellQuote(strings.Join(e.args, " "))+"`")
+		x.Next = append(x.Next, "To send it as a message: `"+asMessage(e.cmd, e.args)+"`")
 	}
 	if e.id != "" && len(e.args) == 1 && !e.text {
 		// `transcript get 6b0d…` meant the ID.
-		x.Next = append(x.Next, "To give it as the ID: `"+e.path+" --"+e.id+" "+shellWord(e.args[0])+"`")
+		line := append(typedLine(e.cmd), "--"+e.id, shellWord(e.args[0]))
+		x.Next = append(x.Next, "To give it as the ID: `"+strings.Join(line, " ")+"`")
 	}
 	if e.flags {
 		x.Next = append(x.Next, "`"+e.path+" --help` lists its flags")
@@ -121,6 +130,22 @@ func explainStrayArgs(err error) (output.Explanation, bool) {
 		}
 	}
 	return x, true
+}
+
+// asMessage is cmd's line with words sent as the message. Words that came
+// with --text are the rest of its message, which needed quotes: `--text
+// Hello there` sends 'Hello there'. --text takes the place of the flag it
+// stands for, --action, which vf refuses beside it.
+func asMessage(cmd *cobra.Command, words []string) string {
+	message := strings.Join(words, " ")
+	except := []string{"text"}
+	if f := cmd.Flags().Lookup("text"); f != nil {
+		if typed(cmd, f) {
+			message = f.Value.String() + " " + message
+		}
+		except = append(except, f.Annotations[flagutil.StandsFor]...)
+	}
+	return strings.Join(append(typedLine(cmd, except...), "--text", shellQuote(message)), " ")
 }
 
 // hasOwnFlags reports whether cmd has flags of its own to show in help.

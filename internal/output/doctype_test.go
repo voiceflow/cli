@@ -73,3 +73,27 @@ func TestADuplicateDocumentSaysOverwriteReplacesIt(t *testing.T) {
 		t.Errorf("a conflict that isn't about the name isn't fixed by --overwrite:\n%s", got)
 	}
 }
+
+// A 409 "still processing" says, in plain words, that the knowledge base is
+// still working on the document, though its status may read ERROR, and to
+// wait (R5 #13: the retry after a rate-limited URL got only "It conflicts
+// with the current state").
+func TestADocumentStillProcessingIsExplained(t *testing.T) {
+	withCredential(t, Credential{Kind: CredentialSession})
+	parent := &cobra.Command{Use: "document"}
+	cmd := &cobra.Command{Use: "create-url", Run: func(*cobra.Command, []string) {}}
+	cmd.Flags().String("overwrite", "", "")
+	parent.AddCommand(cmd, &cobra.Command{Use: "list", Run: func(*cobra.Command, []string) {}})
+	_ = cmd.Flags().Set("overwrite", "true")
+
+	body := `{"message":"document is still processing, please retry after it finishes","code":409}`
+	got := joined(explainWith(cmd, apiError(409, body, nil), 409, body, noLookup))
+	for _, want := range []string{"still working on this document", "can read ERROR", "Wait a few minutes, then run it again", "-o table` shows each document's status"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "conflicts with the current state") {
+		t.Errorf("the generic conflict line says nothing here:\n%s", got)
+	}
+}

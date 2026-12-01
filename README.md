@@ -108,7 +108,7 @@ Worth knowing before you script against the CLI:
 
 - **`--version-param draft` runs what you are editing; `published` runs the live version.** A new project is created with a first release already in place, so either works immediately — you do not have to publish anything first.
 - **`--action '{"type":"launch"}'` is optional.** Sending a `text` action straight away works; the runtime starts the conversation itself. The launch step is shown because it makes the first turn explicit.
-- **A conversation with the draft runs your latest edits.** The draft runs as last compiled, so vf compiles it before `conversation run-script` and before a `send` that starts a conversation: a `launch` action, or any message to a user ID with no conversation going (new, or its last one ended; vf reads the user's state to tell). A later turn runs the build as it is. If that turn ran an older build (you edited mid-conversation), vf compiles right after it and warns, so the next turn runs the edits; a new `--user-id` runs them at once. `--no-compile` talks to the last build as it is; the published version is never compiled.
+- **A conversation with the draft runs your latest edits.** The draft runs as last compiled, so vf compiles it before `conversation run-script` and before a `send` that starts a conversation: a `launch` action, or any message to a user ID with no conversation going (new, or its last one ended; vf reads the user's state to tell). A later turn runs the build as it is. If that turn ran an older build (you edited mid-conversation), vf compiles right after it and warns. To be sure a conversation runs your edits, start a new one: a new `--user-id`, or `vf conversation state delete` to reset the user's. `--no-compile` talks to the last build as it is; the published version is never compiled.
 - **Pass `--output-format json` explicitly when piping.** Inside AI coding agents (`CLAUDECODE`, `CURSOR_AGENT`, …) the default output is TOON, not JSON.
 - **Capture values with `--jq`**: `ID=$(vf project create … --jq .project.id)`. A string result prints raw, as `jq -r` prints it; anything else prints as JSON.
 - **`vf whoami` is offline** — it shows which credential source is configured but does not validate the token. `vf workspace list` is the real check.
@@ -896,9 +896,11 @@ Each kind of failure has its own exit code, so a script can tell them apart with
 | `3` | Authentication: not signed in, no token, HTTP 401, an expired session |
 | `4` | Not found: HTTP 404 |
 | `5` | Timed out: `--timeout`, or a wait's `--max-wait` ran out with runs still going |
-| `6` | A test run didn't pass: `test run wait`, `test run wait-suite`, `test run create-suite --wait` |
+| `6` | A test run didn't pass: `test run wait`, `test run wait-suite`, `test run create-suite --wait`; or a case of `function check` didn't |
 
 `vf --help` lists them too.
+
+A write whose `{token}` names no variable or entity, or whose backticked mention names no attached tool, still succeeds: it keeps them as text, exits `0`, and its answer lists them in `unresolvedReferences` and `unresolvedMentions`. `--strict` on `agent update`, `playbook create`, `prompt update` and the other commands that write such text makes it exit `1` instead, with `error_type` `unresolved_references`, after the answer prints. The change is saved either way, so don't run a create again because of it.
 
 In agent mode, and with `-o json` or `--jq`, an error is printed to stderr as one JSON object, with the same keys whether vf found the problem itself or the API answered with it:
 

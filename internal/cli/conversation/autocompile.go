@@ -17,9 +17,13 @@
 //
 // A send later in a conversation keeps its build: nothing cheap says the
 // draft changed since. If its turn ran a stale one, vf compiles right after
-// and says so, so the next turn runs the edits. --no-compile runs whatever
-// was last compiled. The published version is a release, and is never
-// compiled.
+// and says so. It used to add "so the next turn runs your latest edits",
+// and in the usability sweep the next turn still answered without them
+// twice, where a new user ID took them at once. Whether the conversation
+// kept the old build or the model kept to its earlier replies, vf can't
+// tell, so the warning says what it did and the way to be sure: a new
+// conversation. --no-compile runs whatever was last compiled. The published
+// version is a release, and is never compiled.
 
 package conversation
 
@@ -27,6 +31,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -56,7 +61,7 @@ func addNoCompileFlag(cmd *cobra.Command) {
 // sendCompiles is what send's help says about compiling the draft.
 const sendCompiles = `With the draft, vf compiles it before a turn that starts a conversation, so that turn runs your latest edits. A launch starts one, and so does a message to a user ID with no conversation going: one new to the agent, or one whose conversation ended. vf reads the user's state to tell.
 
-A later turn runs the draft as last compiled: nothing says before it whether you edited the agent since. If it ran an older build, vf compiles right after it and warns, so the next turn runs your edits; a new --user-id runs them at once. --no-compile skips all of this. The published version is never compiled.`
+A later turn runs the draft as last compiled: nothing says before it whether you edited the agent since. If it ran an older build, vf compiles right after it and warns. To be sure a conversation runs your edits, start a new one: a new --user-id, or 'vf conversation state delete' to reset the user's. --no-compile skips all of this. The published version is never compiled.`
 
 // compileBeforeScript compiles the draft before run-script, which always
 // starts a new conversation.
@@ -130,9 +135,25 @@ func compileAfterStaleSend(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operati
 		if err := compile(cmd, s, req.ProjectID, req.EnvironmentAlias); err != nil {
 			return err
 		}
-		warn(cmd, "This turn ran an older build of the draft. vf has compiled it, so the next turn runs your latest edits.")
+		warn(cmd, "This turn ran an older build of the draft. vf has compiled the draft now. To be sure a conversation runs your latest edits, start a new one: a new --user-id, or reset this user's with '"+resetCommand(req)+"'.")
 		return nil
 	}
+}
+
+// resetCommand is the command that deletes the state of req's user, so the
+// next send to it starts a new conversation.
+func resetCommand(req *operations.StableConversationControllerSendRequest) string {
+	words := []string{"vf conversation state delete"}
+	for _, f := range []struct{ name, value string }{
+		{"user-id", req.UserID}, {"project-id", req.ProjectID}, {"environment-alias", req.EnvironmentAlias},
+	} {
+		value := f.value
+		if value == "" || strings.ContainsAny(value, " \t\"'\\$`") {
+			value = strconv.Quote(value)
+		}
+		words = append(words, "--"+f.name, value)
+	}
+	return strings.Join(append(words, "--version-param", "draft"), " ")
 }
 
 // compileDraft compiles the draft of alias in projectID, and says it did.

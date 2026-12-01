@@ -11,12 +11,23 @@
 // - for stdin's, as curl and gh do. The value is read when the flag is set,
 // on the command line or from a form, so everything after it sees the text.
 // @@ starts text that itself starts with @.
+//
+// Round 5 opted in only --prompt, --instructions and --content, so
+// `function create --code @lookup_order.js` saved the words
+// "@lookup_order.js" as the function's code, exit 0, and `secret set-value
+// --value -` stored a dash. Now --code, the patch commands' --old-string and
+// --new-string, a prompt's --system and function check's --cases take them
+// too. A secret's --value and --default-value take them through ReadsSecret:
+// reading the value keeps it off the command line, where ps and a shell's
+// history see it, and no error repeats what was typed, which may be the
+// secret itself.
 
 package flagutil
 
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,15 +40,23 @@ import (
 // undescribed says only this until internal/cli/barehelp.go describes it.
 const TextHelp = "@file reads the text from a file, and - from stdin."
 
+// SecretHelp is what a flag that holds a secret says about reading it.
+const SecretHelp = "@file reads the value from a file, and - from stdin, which keeps it off the command line."
+
 // textValue is a flag's value that reads @path and - before it is set.
 type textValue struct {
 	pflag.Value
-	cmd  *cobra.Command
-	name string
+	cmd    *cobra.Command
+	name   string
+	secret bool // a secret: see ReadsSecret
 }
 
 func (v *textValue) Set(s string) error {
-	text, err := readText(v.cmd, v.name, s)
+	read := readText
+	if v.secret {
+		read = readSecret
+	}
+	text, err := read(v.cmd, v.name, s)
 	if err != nil {
 		return err
 	}
@@ -47,6 +66,18 @@ func (v *textValue) Set(s string) error {
 // ReadsText makes each named flag of cmd take @path and -, and says so in its
 // help. A flag cmd doesn't have is left out.
 func ReadsText(cmd *cobra.Command, names ...string) {
+	readsFrom(cmd, false, TextHelp, names)
+}
+
+// ReadsSecret is ReadsText for a flag that holds a secret. A file's or
+// stdin's text loses the line break that ends it, as `echo $KEY |` and an
+// editor add one, an empty one is refused, and its errors never repeat the
+// value given.
+func ReadsSecret(cmd *cobra.Command, names ...string) {
+	readsFrom(cmd, true, SecretHelp, names)
+}
+
+func readsFrom(cmd *cobra.Command, secret bool, help string, names []string) {
 	for _, name := range names {
 		f := cmd.Flags().Lookup(name)
 		if f == nil {
@@ -55,8 +86,13 @@ func ReadsText(cmd *cobra.Command, names ...string) {
 		if _, done := f.Value.(*textValue); done {
 			continue
 		}
-		f.Value = &textValue{Value: f.Value, cmd: cmd, name: name}
-		f.Usage = strings.TrimSpace(strings.TrimSpace(f.Usage) + " " + TextHelp)
+		f.Value = &textValue{Value: f.Value, cmd: cmd, name: name, secret: secret}
+		// Ahead of "[required]", which help shows last.
+		text, required := strings.CutSuffix(strings.TrimSpace(f.Usage), "[required]")
+		f.Usage = strings.TrimSpace(strings.TrimSpace(text) + " " + help)
+		if required {
+			f.Usage += " [required]"
+		}
 	}
 }
 
@@ -96,6 +132,46 @@ func readText(cmd *cobra.Command, name, value string) (string, error) {
 	return value, nil
 }
 
+// readSecret is readText for a secret: the file's or stdin's text without
+// its last line break, and errors that say what was wrong without the value,
+// since a value that starts with @ may be the secret and not a path.
+func readSecret(cmd *cobra.Command, name, value string) (string, error) {
+	var text string
+	switch {
+	case value == "-":
+		data, err := textFromStdin(cmd, name)
+		if err != nil {
+			return "", err
+		}
+		text = data
+	case strings.HasPrefix(value, "@@"):
+		return value[1:], nil
+	case strings.HasPrefix(value, "@") && len(value) > 1:
+		data, err := ReadTextFile(value[1:], "--"+name)
+		var pathErr *fs.PathError
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			return "", fmt.Errorf("--%s starts with @, so it reads a file, and there is no such file; to give a value that starts with @, write @@", name)
+		case errors.As(err, &pathErr):
+			return "", fmt.Errorf("can't read the file named for --%s: %w", name, pathErr.Err)
+		case err != nil:
+			return "", fmt.Errorf("can't read the file named for --%s", name)
+		}
+		text = data
+	default:
+		return value, nil
+	}
+	text = strings.TrimRight(text, "\r\n")
+	if text == "" {
+		from := "the file named for --" + name
+		if value == "-" {
+			from = "stdin, read for --" + name + " -,"
+		}
+		return "", fmt.Errorf("%s holds no value, only a line break or nothing; a secret's value can't be empty", from)
+	}
+	return text, nil
+}
+
 // ReadTextFile reads the file at path, ~/ for the home directory, for the
 // flag named by what. Its error says which file and why.
 func ReadTextFile(path, what string) (string, error) {
@@ -126,10 +202,23 @@ type noFile string
 func (e noFile) Error() string        { return string(e) }
 func (e noFile) Is(target error) bool { return target == os.ErrNotExist }
 
+// exampleFiles name a file each flag might read, for its errors. Any other
+// flag reads prompt.md.
+var exampleFiles = map[string]string{
+	"code":          "function.js",
+	"cases":         "cases.json",
+	"value":         "secret.txt",
+	"default-value": "secret.txt",
+}
+
 // textFromStdin reads the text piped in for --name -.
 func textFromStdin(cmd *cobra.Command, name string) (string, error) {
 	if !HasStdinInput(cmd) {
-		return "", fmt.Errorf("--%[1]s - reads the text from stdin, and nothing is piped in; pipe it in (cat prompt.md | vf … --%[1]s -), or read a file with --%[1]s @prompt.md", name)
+		file := exampleFiles[name]
+		if file == "" {
+			file = "prompt.md"
+		}
+		return "", fmt.Errorf("--%[1]s - reads the text from stdin, and nothing is piped in; pipe it in (cat %[2]s | vf … --%[1]s -), or read a file with --%[1]s @%[2]s", name, file)
 	}
 	data, err := readStdinBounded(cmd.InOrStdin(), 0)
 	if err != nil {

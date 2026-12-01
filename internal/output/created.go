@@ -72,7 +72,7 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 	}
 	fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Created "+what+within(obj)))
 	return func() {
-		tips := nextSteps(cmd, group, id)
+		tips := nextSteps(cmd, group, id, obj)
 		if len(tips) > 0 {
 			fmt.Fprintln(os.Stderr, u.Bold("Next:"))
 			for _, row := range u.Tips(tips, ui.TerminalWidth(os.Stderr)-2) {
@@ -84,7 +84,7 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 			if call == "" {
 				call = id
 			}
-			fmt.Fprintln(os.Stderr, u.Muted(call+" is now your current "+group+": later commands use it. ")+u.Accent("use")+u.Muted(" changes it."))
+			fmt.Fprintln(os.Stderr, u.Fit(u.Muted(call+" is now your current "+group+": later commands use it. ")+u.Accent("use")+u.Muted(" changes it."), 0)) // ui/wrap.go: breaks between words
 		}
 	}
 }
@@ -164,7 +164,7 @@ func within(obj map[string]interface{}) string {
 
 // nextSteps are the commands most likely to come next. In the home prompt
 // they leave out the IDs the context fills in; elsewhere they carry them.
-func nextSteps(cmd *cobra.Command, group, id string) []ui.Tip {
+func nextSteps(cmd *cobra.Command, group, id string, obj map[string]interface{}) []ui.Tip {
 	short := session.Active()
 	with := func(c, flags string) string {
 		if short {
@@ -175,7 +175,7 @@ func nextSteps(cmd *cobra.Command, group, id string) []ui.Tip {
 	switch group {
 	case "workspace":
 		return []ui.Tip{
-			{Command: with("vf project create", "--workspace-id "+id+" --name <name>"), Does: "add a project to it"},
+			{Command: with("vf project create", "--workspace-id "+id+" --name <name> --type <webchat|phone-call>"), Does: "add a project to it"},
 			{Command: with("vf workspace get", "--workspace-id "+id), Does: "see it"},
 		}
 	case "project":
@@ -185,14 +185,14 @@ func nextSteps(cmd *cobra.Command, group, id string) []ui.Tip {
 			{Command: with("vf project get", "--project-id "+id), Does: "see it"},
 		}
 	}
-	var tips []ui.Tip
+	tips := ownSteps(cmd, id) // ownsteps.go: the command's own, such as how to fill a new folder
 	idFlag := group + "-id"
 	for _, sibling := range cmd.Parent().Commands() {
 		switch {
 		case sibling.Name() == "get" && sibling.Flags().Lookup(idFlag) != nil:
-			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+" --"+idFlag+" "+id), Does: "see it"}) // hintfit.go: with -p and -e
+			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+" --"+idFlag+" "+id+alsoNeeded(cmd, sibling, idFlag, obj)), Does: "see it"}) // hintfit.go: with -p and -e; nextneeds.go: and --type
 		case sibling.Name() == "list":
-			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()), Does: "list them"})
+			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+alsoNeeded(cmd, sibling, "", obj)), Does: "list them"})
 		}
 	}
 	return tips

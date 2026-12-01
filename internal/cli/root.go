@@ -244,6 +244,8 @@ func NewRootCommand() (*cobra.Command, error) {
 	fixExamples(rootCmd)       // examplehelp.go: every example runs as written
 	rejectStrayArgs(rootCmd)   // strayargs.go: a command that takes no arguments says so
 	askFirst(rootCmd)          // confirm.go: deletes and merges ask before they send, at a terminal
+	offerStrict(rootCmd)       // strict.go: --strict fails a write whose {tokens} didn't bind
+	noteTypedFlags(rootCmd)    // typedflags.go: a suggested command repeats the flags typed, not those vf set
 	describeBareFlags(rootCmd) // barehelp.go: a flag the spec left undescribed says what it is
 
 	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
@@ -266,11 +268,15 @@ func Execute() error {
 	// Early agent mode detection from env vars (flag parsing hasn't happened yet),
 	// so an error from parsing the flags themselves is already in agent form.
 	output.InitAgentMode(rootCmd)
+	rootCmd.SetArgs(commandLine()) // errors.go: a bare --overwrite means true
 
 	// Bare `vf` no longer opens the explorer: the root command prints the home
 	// banner and opens the home prompt instead (home.go), and the explorer is
 	// `vf explore`.
 	if cmd, err := unknownSubcommand(rootCmd, commandLine()); err != nil { // errors.go: 'vf workspace lsit' fails rather than printing help
+		return renderError(cmd, err)
+	}
+	if cmd, err := repeatedFlag(rootCmd, commandLine()); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
 		return renderError(cmd, err)
 	}
 	return renderError(rootCmd.ExecuteC()) // errors.go: what went wrong, why, and what to do next

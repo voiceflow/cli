@@ -23,6 +23,7 @@ import (
 	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 const (
@@ -210,8 +211,33 @@ func runDocsGetCmd(cmd *cobra.Command, args []string) error {
 	}
 	out, done := output.ResultWriter(cmd) // folds inside the home prompt
 	defer done()
-	fmt.Fprintln(out, strings.TrimSpace(string(body)))
+	fmt.Fprintln(out, fitPage(output.UI(cmd, cmd.OutOrStdout()), strings.TrimSpace(string(body))))
 	return nil
+}
+
+// fitPage is a docs page's markdown with its prose broken between words to
+// fit the terminal. `docs get` printed the page as it came, and the terminal
+// broke it mid-word: "with permissio" / "n to create". A code block and a
+// table stay as written, and a URL or a command is never broken (ui/wrap.go).
+// Off a terminal the page is exactly as it came.
+func fitPage(u *ui.UI, page string) string {
+	if u.Width() <= 0 {
+		return page
+	}
+	lines := strings.Split(page, "\n")
+	code := false
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+			code = !code
+			continue
+		}
+		if code || strings.HasPrefix(trimmed, "|") {
+			continue
+		}
+		lines[i] = ui.WrapLine(line, u.Width(), ui.Hang(line))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // docsPageURL normalizes a page argument (path or full URL) to its markdown

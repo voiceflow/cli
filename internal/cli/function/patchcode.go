@@ -35,6 +35,7 @@ func initPatchCodeCmd(parent *cobra.Command) error {
 		Aliases: []string{"pc"},
 	}
 	flagutil.RegisterFlags(cmd, patchCodeCmdMeta)
+	flagutil.ReadsText(cmd, "old-string", "new-string") // flagutil/textfile.go: @file and - read the text
 	if err := flagutil.ValidateMeta[operations.StableFunctionControllerPatchCodeRequest](patchCodeCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for patch-code: %w", err)
 	}

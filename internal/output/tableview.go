@@ -325,19 +325,11 @@ func printRows(out io.Writer, items []any, width int) error {
 		table = append(table, cells)
 	}
 
-	natural := naturalWidths(table)
-	floors := make([]int, len(cols))
-	for i, c := range cols {
-		floors[i] = natural[i]
-		if !isIDColumn(c) {
-			floors[i] = min(natural[i], max(ansi.StringWidth(c.header), minCell))
-		}
-	}
-	widths := fitWidths(natural, floors, width, 1)
+	table, widths, hidden := fitTable(cols, table, width) // tablefit.go: what says least goes first; the ID and the name stay whole
 	if err := writeTable(out, table, widths); err != nil {
 		return err
 	}
-	if hidden := headers[len(widths):]; len(hidden) > 0 {
+	if len(hidden) > 0 {
 		note := fmt.Sprintf("(Left out to fit %d columns: %s. -o json shows everything)", width, strings.Join(hidden, ", "))
 		_, err := fmt.Fprintln(out, ansi.Wordwrap(note, width, ""))
 		return err

@@ -96,19 +96,19 @@ func TestCreatedObjectUnwrapsTheResponse(t *testing.T) {
 func TestNextStepsCarryIDsOutsideThePrompt(t *testing.T) {
 	cmds := group("project")
 	session.Stop()
-	long := nextSteps(cmds["create"], "project", "p1")
+	long := nextSteps(cmds["create"], "project", "p1", nil)
 	if len(long) != 3 || long[1].Command != "vf environment list --project-id p1" {
 		t.Errorf("one-shot: %+v", long)
 	}
 	session.Start()
 	t.Cleanup(session.Stop)
-	short := nextSteps(cmds["create"], "project", "p1")
+	short := nextSteps(cmds["create"], "project", "p1", nil)
 	if short[1].Command != "vf environment list" {
 		t.Errorf("in the prompt: %+v", short)
 	}
 
 	variable := group("variable")
-	tips := nextSteps(variable["create"], "variable", "v1")
+	tips := nextSteps(variable["create"], "variable", "v1", nil)
 	var got []string
 	for _, tip := range tips {
 		got = append(got, tip.Command)

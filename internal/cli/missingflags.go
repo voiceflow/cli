@@ -7,11 +7,20 @@
 // given: `vf conversation send -u x` said "Pass it: `vf conversation send
 // --project-id <value>`", without -u, and named --environment-alias only
 // on the next run.
+//
+// The command line is built from the flags typed, not from what vf made of
+// them. `send --text hello` sets --action itself, and the line repeated it
+// next to --text, a pair vf refuses ("--text and --action both say what to
+// send"). A flag left out shows its choices where it has some,
+// `--version-param <draft|published>`, not `<value>`. A union the command
+// requires gets a form, and the list that shows an ID's values keeps the
+// IDs typed, so each line runs as written.
 
 package cli
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -48,7 +57,7 @@ func explainMissingFlags(cmd *cobra.Command, flags []string) output.Explanation 
 
 	var pickers []string
 	for i, f := range flags {
-		if list := listCommandFor(cmd, f); list != "" {
+		if list := listFor(cmd, f, flags); list != "" {
 			takes := "it takes"
 			if len(flags) > 1 {
 				takes = names[i] + " takes"
@@ -98,22 +107,150 @@ func explainMissingFlags(cmd *cobra.Command, flags []string) output.Explanation 
 }
 
 // commandLineWith is the command line that runs cmd with the flags it was
-// given and the missing ones added, each as <value>: vf conversation send
-// --user-id x --project-id <value>. Global flags are left out.
+// given and the missing ones added, each as a placeholder: vf conversation
+// send --user-id x --project-id <value>. Global flags are left out.
 func commandLineWith(cmd *cobra.Command, missing []string) string {
-	words := []string{cmd.CommandPath()}
-	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
-		if f.Changed {
-			words = append(words, givenFlag(f)...)
-		}
-	})
+	words := typedLine(cmd)
 	for _, name := range missing {
 		if stand := flagutil.StandInFor(cmd, name); stand != "" {
 			name = stand // the simpler way to give it
 		}
-		words = append(words, "--"+name, "<value>")
+		words = append(words, leftOut(cmd, name))
 	}
+	return strings.Join(append(words, formsLeftOut(cmd, missing)...), " ")
+}
+
+// formsLeftOut gives a form, as help's examples do, to each union cmd
+// requires that neither the line typed nor missing gives. `tool create -p
+// p1` was told to pass --name and the rest, and the line it was handed then
+// failed with "the body is none of its forms".
+func formsLeftOut(cmd *cobra.Command, missing []string) []string {
+	given := slices.Clone(missing)
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if typed(cmd, f) {
+			given = append(given, f.Name)
+		}
+	})
+	var words []string
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if f.Hidden || !needsAForm(f) || flagutil.StoodInFor(cmd, given, f.Name) {
+			return
+		}
+		if slices.ContainsFunc(given, func(name string) bool { return name == f.Name || strings.HasPrefix(name, f.Name+".") }) {
+			return
+		}
+		words = append(words, aForm(cmd, f.Annotations[flagutil.UnionNeedsAForm][0])...) // examplehelp.go
+	})
+	return words
+}
+
+// lineWithAForm is the line cmd was run with, with a form for each union it
+// requires that the line doesn't give, or "" when it gives them all. `tool
+// create -p p1 -e main` said only that the body "is none of its forms".
+func lineWithAForm(cmd *cobra.Command) string {
+	if len(formsLeftOut(cmd, nil)) == 0 {
+		return ""
+	}
+	return commandLineWith(cmd, nil)
+}
+
+// listFor is the command that lists the values flag takes, with the IDs and
+// aliases typed that it takes too, so it looks where cmd does: `vf tool list
+// --environment-alias staging`, not the default environment's tools. A flag
+// the list requires that cmd was run without, or doesn't have, is a
+// placeholder, as in the line that passes the missing flags. It is the list
+// in cmd's own group when the group is the flag's noun, so `vf api-tool
+// variable update` points at `vf api-tool variable list --api-tool-id
+// <value>`, not at the agent's variables. "" when no command lists them.
+func listFor(cmd *cobra.Command, flag string, missing []string) string {
+	var list *cobra.Command
+	if noun := strings.TrimSuffix(flag, "-id"); noun != flag && cmd.HasParent() && cmd.Parent().Name() == noun {
+		for _, c := range cmd.Parent().Commands() {
+			if c.Name() == "list" {
+				list = c
+			}
+		}
+	}
+	if list == nil {
+		path := listCommandFor(cmd, flag) // errors.go
+		if path == "" {
+			return ""
+		}
+		found, _, err := cmd.Root().Find(strings.Fields(path)[1:])
+		if err != nil {
+			return path
+		}
+		list = found
+	}
+	words := []string{list.CommandPath()}
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		scope := strings.HasSuffix(f.Name, "-id") || strings.HasSuffix(f.Name, "-alias")
+		if scope && f.Name != flag && typed(cmd, f) && list.Flags().Lookup(f.Name) != nil {
+			words = append(words, givenFlag(f)...)
+		}
+	})
+	list.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if !f.Hidden && isRequired(f) && (cmd.Flags().Lookup(f.Name) == nil || slices.Contains(missing, f.Name)) {
+			words = append(words, leftOut(list, f.Name))
+		}
+	})
 	return strings.Join(words, " ")
+}
+
+// typedLine is cmd's path and the flags typed on its command line, each as
+// it would be written again, in the order help lists them, but for those
+// named in except, which the caller gives anew. Global flags are left out,
+// and so is a flag vf set from another (typedflags.go).
+func typedLine(cmd *cobra.Command, except ...string) []string {
+	words := []string{cmd.CommandPath()}
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if typed(cmd, f) && !slices.Contains(except, f.Name) {
+			words = append(words, givenFlag(f)...)
+		}
+	})
+	return words
+}
+
+// leftOut is flag name of cmd as a hint shows it when it wasn't given:
+// --version-param <draft|published>, --user-id <value>, and a true/false
+// flag as --wait=<true|false>, since `--wait false` would leave "false" a
+// stray word.
+func leftOut(cmd *cobra.Command, name string) string {
+	f := cmd.Flags().Lookup(name)
+	switch {
+	case f == nil:
+		return "--" + name + " <value>"
+	case f.Value.Type() == "bool":
+		return "--" + name + "=<true|false>"
+	}
+	if choices := flagChoices(f); len(choices) > 0 {
+		return "--" + name + " <" + strings.Join(choices, "|") + ">"
+	}
+	return "--" + name + " <value>"
+}
+
+// optionsRE finds the values an enum flag takes in its help: "Whether to
+// run the draft or published version. (options: draft, published)", or the
+// whole of it, "options: draft, published [required]".
+var optionsRE = regexp.MustCompile(`(?:^|\()options: ([^()\[\]]+?)\s*(?:\)|\[|$)`)
+
+// flagChoices are the values f takes when it takes only some, as its help
+// lists them, or nil. A list too long to read in a command line is nil.
+func flagChoices(f *pflag.Flag) []string {
+	m := optionsRE.FindStringSubmatch(f.Usage)
+	if m == nil {
+		return nil
+	}
+	choices := strings.Split(m[1], ", ")
+	if len(choices) > 8 {
+		return nil
+	}
+	for _, c := range choices {
+		if !plainWord.MatchString(c) {
+			return nil
+		}
+	}
+	return choices
 }
 
 // givenFlag is f as it would be written again on a command line. A secret

@@ -172,7 +172,7 @@ func withScope(cmd *cobra.Command, next string) string {
 		}
 		next += " --" + name + " " + quoteArg(f.Value.String())
 	}
-	return next
+	return next + stillNeeded(cmd, target, next) // nextneeds.go: and what else target requires
 }
 
 // vfCommandNames rewrites the MCP tool and API field names in a server

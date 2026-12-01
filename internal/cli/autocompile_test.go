@@ -120,13 +120,45 @@ func TestAConversationWithTheDraftCompilesItFirst(t *testing.T) {
 				t.Errorf("requests = %q, want %q", got, c.want)
 			}
 			compiled := strings.Contains(c.want, "compile")
-			if says := strings.Contains(out, "Compiled the draft") || strings.Contains(out, "vf has compiled it"); says != compiled {
+			if says := strings.Contains(out, "Compiled the draft") || strings.Contains(out, "vf has compiled the draft now"); says != compiled {
 				t.Errorf("compiled %v, but saying so is %v:\n%s", compiled, says, out)
 			}
 			if strings.Contains(c.name, "-o json") && !strings.Contains(out, `"needsRecompile":true`) {
 				t.Errorf("the answer wasn't printed as it came:\n%s", out)
 			}
 		})
+	}
+}
+
+// round-5 human-newcomer and fix-verifier: after a mid-conversation edit
+// vf warned "vf has compiled it, so the next turn runs your latest edits",
+// and the next turn still answered without them; a new --user-id took them.
+// The warning says only what vf did, and how to start a new conversation,
+// with a command that runs as written.
+func TestAStaleTurnSaysHowToBeSureOfTheEdits(t *testing.T) {
+	url, _ := conversationServer(t, 200, staleTurn)
+	out, err := runConversation(t, url, "send", "-u", "sam smith", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out = strings.Join(strings.Fields(out), " ") // as one line, however it wraps
+	reset := `vf conversation state delete --user-id "sam smith" --project-id p1 --environment-alias main --version-param draft`
+	for _, want := range []string{"This turn ran an older build of the draft. vf has compiled the draft now.", "a new --user-id", "'" + reset + "'"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "next turn") {
+		t.Errorf("promises the next turn:\n%s", out)
+	}
+	root := testRoot(t)
+	words := shellWords(t, reset)
+	cmd, rest, err := root.Find(words[1:])
+	if err != nil || cmd.CommandPath() != "vf conversation state delete" {
+		t.Fatalf("%q runs %v: %v", reset, cmd, err)
+	}
+	if err := cmd.ParseFlags(rest); err != nil || len(cmd.Flags().Args()) != 0 {
+		t.Errorf("%q: %v %q", reset, err, cmd.Flags().Args())
 	}
 }
 

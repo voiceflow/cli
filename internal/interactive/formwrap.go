@@ -18,6 +18,8 @@ package interactive
 import (
 	"github.com/charmbracelet/huh"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 // fieldTextWidth is how wide a field's text can be in a form formWidth()
@@ -44,4 +46,21 @@ func selectHeight(options int, title, desc string) int {
 		lines += lipgloss.Height(t.Focused.Description.Render(desc))
 	}
 	return options + lines
+}
+
+// fitHeader is the command's description printed above a form, broken
+// between words to fit the terminal. It was printed as one line, and the
+// terminal broke it wherever its edge fell: "or Word (" / ".docx)", "--o" /
+// "verwrite".
+func fitHeader(s string) string {
+	return ui.Wrap(s, formWidth())
+}
+
+// fitDescription is a field's description broken between words to the
+// width the field has inside its border. The theme wraps it too
+// (wrapDescriptions), but lipgloss breaks at a hyphen as well as a space,
+// so the flag a description ends with came out as "--" / "version-param".
+// A line this leaves no wider than the field, the theme leaves alone.
+func fitDescription(s string) string {
+	return ui.Wrap(s, fieldTextWidth(formTheme()))
 }

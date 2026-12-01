@@ -34,6 +34,7 @@ func initPatchInstructionsCmd(parent *cobra.Command) error {
 		Aliases: []string{"pi"},
 	}
 	flagutil.RegisterFlags(cmd, patchInstructionsCmdMeta)
+	flagutil.ReadsText(cmd, "old-string", "new-string") // flagutil/textfile.go: @file and - read the text
 	if err := flagutil.ValidateMeta[operations.StableAgentControllerPatchInstructionsV2Request](patchInstructionsCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for patch-instructions: %w", err)
 	}

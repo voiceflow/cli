@@ -160,6 +160,9 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 		}
 	}
 	out := append(prefix, contains...)
+	if cmd == root {
+		out = append(out, byIntent(root, p, cmdStart, out)...) // intents.go: "upload", "add", "kb", "faq"
+	}
 
 	// At the top level, a word that names no command may name a deeper one.
 	if cmd == root && len(p) >= deepSearchMin {
@@ -181,6 +184,9 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 		})
 		sortByLabel(deep)
 		out = append(out, deep...)
+		if len(out) == 0 {
+			out = byDescription(root, p, cmdStart, out) // intents.go: no name has it, so a word in what a command does
+		}
 	}
 
 	// Nothing starts with, contains or deeply names the word: try it as an

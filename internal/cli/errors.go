@@ -13,6 +13,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -41,6 +42,7 @@ func init() {
 	// Nor can it list your workspaces, which says whether you're in the
 	// organization or workspace a refused request targeted.
 	output.CheckAccess = checkAccess
+	output.LineWithAForm = lineWithAForm // missingflags.go: a body of none of its forms
 }
 
 // checkAccess finds the organization or workspace cmd targeted among your
@@ -197,6 +199,9 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 	if errors.As(err, &body) {
 		x.Type = "invalid_body"
 		x.Why = []string{"The request wasn't sent.", "You passed: " + body.DisplayValue()}
+		if bodyHoldsSecret(cmd) && !strings.HasPrefix(strings.TrimSpace(body.Value), "@") { // historysecret.go: an error never repeats a secret
+			x.Why = x.Why[:1]
+		}
 		takes := "The body"
 		if !body.Stdin && body.Flag != "" {
 			takes = "--" + body.Flag
@@ -231,7 +236,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 			target.SuggestionsMinimumDistance = 2 // cobra sets this only on its own error path
 		}
 		for _, s := range target.SuggestionsFor(m[1]) {
-			x.Next = append(x.Next, "Did you mean `"+target.CommandPath()+" "+s+"`?")
+			x.Next = append(x.Next, "Did you mean `"+cmp.Or(fixedLine(cmd.Root(), m[1], s), target.CommandPath()+" "+s)+"`?") // typofix.go: the whole line
 		}
 		x.Next = append(x.Next, "`"+target.CommandPath()+" --help` lists its commands")
 		return x
@@ -248,7 +253,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 			near = shorthandElsewhere(cmd, m[1])
 		}
 		for _, s := range near {
-			x.Next = append(x.Next, "Did you mean `--"+s+"`?")
+			x.Next = append(x.Next, "Did you mean `"+cmp.Or(fixedLine(cmd.Root(), name, "--"+s), "--"+s)+"`?") // typofix.go: the whole line
 		}
 		x.Next = append(x.Next, help+" lists its flags")
 		return x
@@ -259,12 +264,15 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 			name = f.Name
 		}
 		x.Title = "--" + name + " needs a value"
-		x.Next = []string{"Give it one: `--" + name + " <value>`", help + " shows what it takes"}
+		x.Next = []string{"Give it one: `" + leftOut(cmd, name) + "`", help + " shows what it takes"} // missingflags.go: <draft|published>
 		return x
 	}
 	if m := badArgumentRE.FindStringSubmatch(msg); m != nil {
 		x.Type = "invalid_flag_value"
 		x.Title = "invalid value for --" + m[2] + ": \"" + m[1] + "\""
+		if secretFlag(cmd, m[2]) { // historysecret.go: an error never repeats a secret
+			x.Title = "invalid value for --" + m[2]
+		}
 		x.Why = []string{lastCause(m[3]) + "."}
 		x.Next = []string{help + " shows what each flag takes"}
 		return x
@@ -412,8 +420,9 @@ func parseFlagsAfterError(cmd *cobra.Command) {
 	}
 }
 
-// commandLine is the arguments Execute runs, which cobra reads from os.Args.
-func commandLine() []string { return os.Args[1:] }
+// commandLine is the arguments Execute runs, from os.Args, with a bare
+// --overwrite written --overwrite=true (truefalse.go).
+func commandLine() []string { return bareMeansTrue(rootCmd, os.Args[1:]) }
 
 type discard struct{}
 

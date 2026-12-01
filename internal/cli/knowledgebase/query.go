@@ -36,6 +36,7 @@ func initQueryCmd(parent *cobra.Command) error {
 		Example: "  vf knowledge-base query --project-id <id> --environment-alias <value> --version-param published --question <value>",
 		RunE:    runQueryCmd,
 	}
+	draftUnlessPublished(cmd, queryCmdMeta) // version.go: --version-param defaults to draft; --synthesis shows its default
 	flagutil.RegisterFlags(cmd, queryCmdMeta)
 	addShowDebugFlag(cmd) // answer.go: --show-debug
 	if err := flagutil.ValidateMeta[operations.StableKnowledgeBaseControllerQueryRequest](queryCmdMeta); err != nil {
