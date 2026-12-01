@@ -54,6 +54,20 @@ func explainMissingFlags(cmd *cobra.Command, flags []string) output.Explanation 
 	case !interactive.IsInteractive(cmd):
 		x.Why = []string{"vf asks for missing values only at a terminal, and this isn't one."}
 	}
+	// A flag typed empty wasn't left out, and vf doesn't ask for one at a
+	// terminal either: `playbook create --name ''` said only that vf didn't
+	// ask.
+	var empty []string
+	for i, f := range flags {
+		if flag := cmd.Flags().Lookup(f); flag != nil && typed(cmd, flag) {
+			empty = append(empty, names[i]+" was given empty, and it needs a value.")
+		}
+	}
+	if len(empty) == len(flags) {
+		x.Why = empty
+	} else {
+		x.Why = append(empty, x.Why...)
+	}
 
 	var pickers []string
 	for i, f := range flags {
@@ -110,7 +124,7 @@ func explainMissingFlags(cmd *cobra.Command, flags []string) output.Explanation 
 // given and the missing ones added, each as a placeholder: vf conversation
 // send --user-id x --project-id <value>. Global flags are left out.
 func commandLineWith(cmd *cobra.Command, missing []string) string {
-	words := typedLine(cmd)
+	words := typedLine(cmd, missing...) // a flag typed empty is missing: it is added once, below
 	for _, name := range missing {
 		if stand := flagutil.StandInFor(cmd, name); stand != "" {
 			name = stand // the simpler way to give it
