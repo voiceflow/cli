@@ -197,6 +197,9 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 	if errors.As(err, &body) {
 		x.Type = "invalid_body"
 		x.Why = []string{"The request wasn't sent.", "You passed: " + body.DisplayValue()}
+		if bodyHoldsSecret(cmd) && !strings.HasPrefix(strings.TrimSpace(body.Value), "@") { // historysecret.go: an error never repeats a secret
+			x.Why = x.Why[:1]
+		}
 		takes := "The body"
 		if !body.Stdin && body.Flag != "" {
 			takes = "--" + body.Flag
@@ -265,6 +268,9 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 	if m := badArgumentRE.FindStringSubmatch(msg); m != nil {
 		x.Type = "invalid_flag_value"
 		x.Title = "invalid value for --" + m[2] + ": \"" + m[1] + "\""
+		if secretFlag(cmd, m[2]) { // historysecret.go: an error never repeats a secret
+			x.Title = "invalid value for --" + m[2]
+		}
 		x.Why = []string{lastCause(m[3]) + "."}
 		x.Next = []string{help + " shows what each flag takes"}
 		return x

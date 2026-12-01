@@ -34,6 +34,7 @@ func initPatchPromptCmd(parent *cobra.Command) error {
 		Aliases: []string{"pp"},
 	}
 	flagutil.RegisterFlags(cmd, patchPromptCmdMeta)
+	flagutil.ReadsText(cmd, "old-string", "new-string") // flagutil/textfile.go: @file and - read the text
 	if err := flagutil.ValidateMeta[operations.StableAgentControllerPatchPromptV2Request](patchPromptCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for patch-prompt: %w", err)
 	}

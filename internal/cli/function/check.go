@@ -35,6 +35,7 @@ func initCheckCmd(parent *cobra.Command) error {
 	if err := flagutil.ValidateMeta[operations.StableFunctionControllerCheckRequest](checkCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for check: %w", err)
 	}
+	flagutil.ReadsText(cmd, "cases") // flagutil/textfile.go: @file and - read the cases; after their JSON shape is described
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
 	parent.AddCommand(cmd)
 	return nil

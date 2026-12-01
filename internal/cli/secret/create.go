@@ -32,6 +32,7 @@ func initCreateCmd(parent *cobra.Command) error {
 		RunE:    runCreateCmd,
 	}
 	flagutil.RegisterFlags(cmd, createCmdMeta)
+	flagutil.ReadsSecret(cmd, "default-value") // flagutil/textfile.go: @file and - read the value, off the command line
 	if err := flagutil.ValidateMeta[operations.StableSecretControllerCreateV2Request](createCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}

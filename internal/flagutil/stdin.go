@@ -267,9 +267,21 @@ func StdinLeftUnread(cmd *cobra.Command, flag string) (bodyFlag string, ok bool)
 	return "", false
 }
 
-// bodyFlagValue is the whole-body flag's value; `--body -` reads it from stdin.
+// bodyFlagValue is the whole-body flag's value; `--body -` reads it from
+// stdin, and `--body @body.json` from the file, as --code and --prompt read
+// theirs (textfile.go). JSON never starts with @, so nothing else is meant.
 func bodyFlagValue(cmd *cobra.Command, name string) (string, error) {
 	v, _ := GetStringFlag(cmd, name)
+	if path, ok := strings.CutPrefix(strings.TrimSpace(v), "@"); ok && path != "" {
+		text, err := ReadTextFile(path, "the body")
+		if err == nil && strings.TrimSpace(text) == "" {
+			err = fmt.Errorf("%s is empty", path)
+		}
+		if err != nil {
+			return "", &BodyError{Flag: name, Value: v, Problem: err.Error(), Cause: err}
+		}
+		return strings.TrimSpace(text), nil
+	}
 	if strings.TrimSpace(v) != "-" {
 		return v, nil
 	}

@@ -3,7 +3,8 @@
 //
 // The generated help said the body "can also be provided via stdin", which was
 // true of any non-terminal stdin, merged with the flags. Now body flags turn
-// stdin off and `--body -` reads it (flagutil/stdin.go), and the help says so.
+// stdin off and `--body -` reads it (flagutil/stdin.go), and the help says so,
+// and that `--body @body.json` reads a file.
 
 package cli
 
@@ -14,7 +15,7 @@ import (
 )
 
 // bodyFlagHelp is what --body says on every command that takes a body.
-const bodyFlagHelp = "Request body as JSON (alternative to individual flags). --body - reads it from stdin; piped stdin is read on its own only when no body flag is given."
+const bodyFlagHelp = "Request body as JSON (alternative to individual flags). --body - reads it from stdin; piped stdin is read on its own only when no body flag is given. --body @file reads it from a file."
 
 // describeBodyFlags gives every generated --body flag bodyFlagHelp.
 func describeBodyFlags(root *cobra.Command) {
