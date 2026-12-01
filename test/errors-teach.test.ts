@@ -114,7 +114,7 @@ describe('required-flag preflight', () => {
     const envelope = parseEnvelope(result.stderr);
     expect(envelope.error_type).toBe('missing_flag');
     expect(envelope.error).toBe('vf project get needs --project-id');
-    expect(JSON.stringify(envelope.hints)).toContain("'vf project list' shows the values it takes");
+    expect(JSON.stringify(envelope.hints)).toContain("'vf project list --workspace-id <value>' shows the values it takes");
     expect(result.stderr).not.toContain('statusCode'); // no server round-trip happened
   });
 

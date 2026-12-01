@@ -42,6 +42,7 @@ func init() {
 	// Nor can it list your workspaces, which says whether you're in the
 	// organization or workspace a refused request targeted.
 	output.CheckAccess = checkAccess
+	output.LineWithAForm = lineWithAForm // missingflags.go: a body of none of its forms
 }
 
 // checkAccess finds the organization or workspace cmd targeted among your

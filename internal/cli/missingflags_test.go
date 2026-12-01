@@ -25,7 +25,7 @@ func TestEveryMissingFlagIsNamedInOneRun(t *testing.T) {
 	for _, want := range []string{
 		"vf function create needs --environment-alias and --code",
 		"--no-interactive is set, so vf didn't ask for them.",
-		"`vf environment list` shows the values --environment-alias takes",
+		"`vf environment list --project-id p1` shows the values --environment-alias takes",
 		"Pass them: `vf function create --name \"two words\" --project-id p1 --environment-alias <value> --code <value>`",
 	} {
 		if !strings.Contains(all, want) {
@@ -170,6 +170,63 @@ func TestTheCommandLineRepeatsOnlyWhatWasTyped(t *testing.T) {
 	want := "Pass them: `vf conversation send --project-id p1 --text hello --user-id <value> --environment-alias <value>`"
 	if all := explained(x); !strings.Contains(all, want) || strings.Contains(all, "--action") {
 		t.Errorf("want %q, and no --action, in:\n%s", want, all)
+	}
+}
+
+// TestEverySuggestedCommandRuns found the list a hint points at looking
+// elsewhere: `vf tool list` for tools in -e staging lists main's, and `vf
+// variable list` for an API tool's variable lists the agent's. The list
+// keeps the IDs typed, and asks for what it needs besides.
+func TestTheListOfValuesLooksWhereTheCommandDoes(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"tool", "get", "-p", "p1", "-e", "staging", "--type", "function"}, "`vf tool list --environment-alias staging --project-id p1` shows the values it takes"},
+		{[]string{"api-tool", "variable", "update", "-p", "p1", "-e", "main"}, "`vf api-tool variable list --environment-alias main --project-id p1 --api-tool-id <value>` shows the values it takes"},
+		{[]string{"environment", "get"}, "`vf environment list --project-id <value>` shows the values --environment-alias takes"},
+	} {
+		x := runWithStdin(t, "", append(c.args, "--no-interactive")...)
+		if all := explained(x); !strings.Contains(all, c.want) {
+			t.Errorf("%q: want %q in:\n%s", c.args, c.want, all)
+		}
+	}
+}
+
+// A union cmd requires, such as tool create's body, is in the line that
+// passes the missing flags, as one of its forms: without one, the line ran
+// into "the body is none of its forms".
+func TestThePassLineGivesAUnionItsForm(t *testing.T) {
+	x := runWithStdin(t, "", "tool", "create", "-e", "main", "--no-interactive")
+	want := "Pass it: `vf tool create --environment-alias main --project-id <value> --body-param.api <value>`"
+	if all := explained(x); !strings.Contains(all, want) {
+		t.Errorf("want %q in:\n%s", want, all)
+	}
+	x = runWithStdin(t, "", "tool", "create", "-e", "main", "--body-param.function", `{"functionID":"f1"}`, "--no-interactive")
+	if all := explained(x); strings.Contains(all, "--body-param.api") {
+		t.Errorf("a second form, beside the one given:\n%s", all)
+	}
+}
+
+// With every other flag given, a body of none of its forms is found as the
+// request is built, and said with only "--help lists the forms". It gives
+// the line typed with a form, too.
+func TestABodyOfNoFormGetsTheLineWithOne(t *testing.T) {
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	output.ResetAgentMode()
+	t.Cleanup(output.ResetAgentMode)
+	root := testRoot(t)
+	var buf strings.Builder
+	root.SetOut(&buf)
+	root.SetErr(&buf)
+	root.SetArgs([]string{"tool", "create", "-p", "p1", "-e", "main", "--agent-mode=false", "--no-interactive", "--dry-run"})
+	if _, err := root.ExecuteC(); err == nil {
+		t.Fatalf("no error:\n%s", buf.String())
+	}
+	want := "Give it one, such as: 'vf tool create --environment-alias main --project-id p1 --body-param.api <value>'"
+	if !strings.Contains(buf.String(), "none of its forms") || !strings.Contains(buf.String(), want) {
+		t.Errorf("want %q in:\n%s", want, buf.String())
 	}
 }
 
