@@ -89,26 +89,26 @@ WORKSPACE_ID=$(vf workspace list --output-format json | jq -r '.workspaces[0].id
 PROJECT_ID=$(vf project create --name "My Agent" --type webchat \
   --workspace-id "$WORKSPACE_ID" --output-format json | jq -r '.project.id')
 
-# 3. Start a conversation (fresh projects have one environment, alias "main")
-vf conversation send --user-id quickstart-user --project-id "$PROJECT_ID" \
-  --environment-alias main --version-param draft \
-  --action '{"type":"launch"}' --output-format json
+# 3. Start a session: a conversation with the agent
+#    (fresh projects have one environment, alias "main")
+vf session start --project-id "$PROJECT_ID" --environment-alias main
 
-# 4. Say something — same user-id continues the same conversation
-vf conversation send --user-id quickstart-user --project-id "$PROJECT_ID" \
-  --environment-alias main --version-param draft \
-  --action '{"type":"text","payload":"What can you help me with?"}' --output-format json
+# 4. Say something: the session goes on until you end it
+vf session send --project-id "$PROJECT_ID" --environment-alias main "What can you help me with?"
+
+# 5. End it; vf finds its transcript, for an evaluation
+vf session end --project-id "$PROJECT_ID" --environment-alias main
 ```
 
-The agent's replies arrive as `text` traces in the response.
+At a terminal vf prints what the agent said. With `--output-format json` each turn prints the API's answer, the agent's replies as `text` traces, and the session's ID.
 
 A new project starts from a **template**, so it answers immediately but introduces itself as a placeholder brand ("Acme Corp support") and its instructions still contain fill-in-the-blank prompts. Getting to *your* agent is the next step, not the last one: edit the instructions (`vf agent update`), add knowledge (`vf document create-url`), run tests (`vf test run create`), and publish (`vf environment publish`).
 
 Worth knowing before you script against the CLI:
 
-- **`--version-param draft` runs what you are editing; `published` runs the live version.** A new project is created with a first release already in place, so either works immediately — you do not have to publish anything first.
-- **`--action '{"type":"launch"}'` is optional.** Sending a `text` action straight away works; the runtime starts the conversation itself. The launch step is shown because it makes the first turn explicit.
-- **A conversation with the draft runs your latest edits.** The draft runs as last compiled, so vf compiles it before every turn with it: each `conversation send`, in a conversation old or new, and `conversation run-script`. A compile takes about half a second. If the draft won't compile, vf says why and sends nothing (`error_type` `compile_failed`, exit 1). An edit made while a turn runs can miss that turn; vf then compiles again after it and warns. `--no-compile` talks to the last build as it is; the published version is never compiled.
+- **A session talks to the draft, what you are editing; `vf session start -v published` talks to the live version.** A new project is created with a first release already in place, so either works immediately — you do not have to publish anything first.
+- **vf remembers the current session** for each project and environment, so `send`, `get`, `update` and `end` need no ID, and a `send` with none going starts one. `-s <id>` names another. A session's ID is its conversation's user ID: `vf transcript search --session <id>` lists its transcripts, and `vf evaluation run --session <id>` evaluates its newest. `vf session run-script` runs a list of messages as a fresh session. (`vf conversation`, which took a user ID, a version and an action in JSON on every turn, still runs for the scripts that use it.)
+- **A session with the draft runs your latest edits.** The draft runs as last compiled, so vf compiles it when a session starts (`session start`, `session run-script`, a `send` that starts one), and before a turn after vf itself edited the draft (`vf agent update`, `vf playbook update`, …). Other turns don't compile. A compile takes about half a second. If the draft won't compile, vf says why and sends nothing (`error_type` `compile_failed`, exit 1). An edit made elsewhere, or while a turn runs, can miss that turn; vf then compiles after it and warns, so the next turn runs it. A conversation already going can still be swayed by its earlier replies: to try an edit cleanly, start a new session. `--no-compile` talks to the last build as it is; the published version is never compiled.
 - **Pass `--output-format json` explicitly when piping.** Inside AI coding agents (`CLAUDECODE`, `CURSOR_AGENT`, …) the default output is TOON, not JSON.
 - **Capture values with `--jq`**: `ID=$(vf project create … --jq .project.id)`. A string result prints raw, as `jq -r` prints it; anything else prints as JSON.
 - **`vf whoami` is offline** — it shows which credential source is configured but does not validate the token. `vf workspace list` is the real check.
@@ -604,17 +604,14 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 
 * [`query`](docs/vf_knowledge-base_query.md) - Query knowledge base
 
-### [conversation](docs/vf_conversation.md)
+### [session](docs/vf_session.md)
 
-* [`send`](docs/vf_conversation_send.md) - Send
-* [`run-script`](docs/vf_conversation_run-script.md) - Run script
-
-#### [state](docs/vf_conversation_state.md)
-
-* [`get`](docs/vf_conversation_state_get.md) - Get state
-* [`update`](docs/vf_conversation_state_update.md) - Update state
-* [`delete`](docs/vf_conversation_state_delete.md) - Delete state
-* [`update-variables`](docs/vf_conversation_state_update-variables.md) - Update variables
+* [`start`](docs/vf_session_start.md) - Start a fresh conversation with the agent
+* [`send`](docs/vf_session_send.md) - Say the next thing to the agent
+* [`update`](docs/vf_session_update.md) - Set variables in the session
+* [`get`](docs/vf_session_get.md) - Show the session and its variables
+* [`end`](docs/vf_session_end.md) - End the session, and find its transcript
+* [`run-script`](docs/vf_session_run-script.md) - Run a list of messages as a fresh session
 
 ### [credits](docs/vf_credits.md)
 

@@ -48,6 +48,19 @@ func TestSessionIsListedWhereConversationWas(t *testing.T) {
 		t.Errorf("the home menu: %s", got)
 	}
 
+	// The words for talking to the agent, and the hidden group's name,
+	// find the session commands in the menu.
+	for _, typed := range []string{"chat", "/talk", "conversation", "conv", "session"} {
+		var found []string
+		for _, s := range prompt.Commands(root, nil)(typed) {
+			found = append(found, s.Label)
+		}
+		got := " " + strings.Join(found, " | ") + " "
+		if !strings.Contains(got, " session start ") || !strings.Contains(got, " session send ") || strings.Contains(got, "conversation") {
+			t.Errorf("the menu for %q: %s", typed, got)
+		}
+	}
+
 	// Hidden, it still runs, and its help says what replaced it.
 	out, _, err := runInHome(t, home, url, false, "conversation", "send", "--help")
 	if err != nil || !strings.Contains(strings.Join(strings.Fields(out), " "), "'vf session send' does this in the current session") {
