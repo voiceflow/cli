@@ -336,7 +336,7 @@ var chooseInForm = func(title, desc string, options []huh.Option[string], value 
 		Title(title).
 		Description(desc).
 		Options(options...).
-		Height(min(len(options), 10)).
+		Height(selectHeight(min(len(options), 10), title, desc)).
 		Value(value))
 }
 

@@ -190,9 +190,9 @@ func nextSteps(cmd *cobra.Command, group, id string) []ui.Tip {
 	for _, sibling := range cmd.Parent().Commands() {
 		switch {
 		case sibling.Name() == "get" && sibling.Flags().Lookup(idFlag) != nil:
-			tips = append(tips, ui.Tip{Command: sibling.CommandPath() + " --" + idFlag + " " + id, Does: "see it"})
+			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+" --"+idFlag+" "+id), Does: "see it"}) // hintfit.go: with -p and -e
 		case sibling.Name() == "list":
-			tips = append(tips, ui.Tip{Command: sibling.CommandPath(), Does: "list them"})
+			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()), Does: "list them"})
 		}
 	}
 	return tips

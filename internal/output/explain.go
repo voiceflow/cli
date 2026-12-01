@@ -178,7 +178,7 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 	x := Explanation{
 		Type:    classifyErrorType(status),
 		Title:   action(cmd) + " · HTTP " + strconv.Itoa(status) + " " + http.StatusText(status),
-		Message: serverMessage(status, fields, body),
+		Message: vfCommandNames(cmd, serverMessage(status, fields, body)), // hintfit.go
 		Details: fieldErrors(cmd, fields),
 		Docs:    docsFor(cmd),
 	}
@@ -218,6 +218,11 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 			x.Next = []string{"Add credits or upgrade the workspace's plan in Voiceflow"}
 		}
 
+	case status == 403 && !refusalIsAboutAccess(x.Message):
+		// hintfit.go: a rule of the resource's own, which the message states.
+		x.Why = []string{"Voiceflow refused this, for the reason above. Your access isn't the problem."}
+		x.Next = []string{"`" + cmd.CommandPath() + " --help` says what it can and can't do"}
+
 	case status == 403:
 		x.Why = []string{"You're signed in, but your account isn't allowed to do this. The resource may belong to a workspace or organization you can't act on, or your role there may not include this action."}
 		x.Next = []string{"`vf workspace list` shows the workspaces you can reach", "Ask an admin of that workspace or organization for access"}
@@ -231,19 +236,24 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 		}
 
 	case status == 404:
-		x.Why = []string{"The ID may be wrong, or belong to another workspace or environment."}
-		if given := givenIDs(cmd); given != "" {
-			x.Why = []string{"Check " + given + ": it may be wrong, or belong to another workspace or environment."}
+		if why, next, ok := explainMissingRoute(cmd, x.Message); ok { // hintfit.go
+			x.Type, x.Why, x.Next = "unsupported_command", why, next
+			break
 		}
+		x.Why = notFoundWhy(cmd) // hintfit.go: the ID of what was looked up first
 		if list := listCommand(cmd); list != "" {
-			x.Next = []string{"`" + list + "` lists the IDs you can use"}
+			x.Next = []string{"`" + withScope(cmd, list) + "` lists the IDs you can use"}
 		}
 
 	case status == 409:
 		x.Why = []string{"It conflicts with something that already exists, such as a name that's already taken."}
 		x.Next = []string{"Use a different name, or change the one that exists"}
+		if !conflictIsAboutAName(x.Message) { // hintfit.go: the message says what conflicts
+			x.Why = []string{"It conflicts with the current state, as the message says. Nothing was changed."}
+			x.Next = nil
+		}
 		if list := listCommand(cmd); list != "" {
-			x.Next = append(x.Next, "`"+list+"` shows what's there")
+			x.Next = append(x.Next, "`"+withScope(cmd, list)+"` shows what's there")
 		}
 
 	case status == 429:
@@ -256,6 +266,11 @@ func explainAPI(cmd *cobra.Command, err error, status int, body string, headers 
 			x.Why = []string{"Voiceflow is unavailable or overloaded right now. It's usually temporary."}
 		}
 		x.Next = []string{"Run it again in a minute", supportStep(headers)}
+		if status == 500 && x.Message != "" && !soundsTransient(x.Message) {
+			// hintfit.go: a 500 that says what's wrong fails the same way again.
+			x.Why = []string{"Voiceflow failed on this request, and said why above. With the same values it will likely fail the same way."}
+			x.Next = []string{"Fix what the message names, then run it again", supportStep(headers)}
+		}
 
 	default:
 		x.Why = []string{"Voiceflow rejected the request."}
@@ -591,25 +606,6 @@ func listCommand(cmd *cobra.Command) string {
 		}
 	}
 	return ""
-}
-
-// givenIDs names the ID flags the command was given: "--project-id p1".
-func givenIDs(cmd *cobra.Command) string {
-	if cmd == nil {
-		return ""
-	}
-	var given []string
-	for _, name := range []string{"organization-id", "workspace-id", "project-id", "environment-alias", "environment-id"} {
-		if f := cmd.Flags().Lookup(name); f != nil && f.Changed {
-			given = append(given, "--"+name+" "+f.Value.String())
-		}
-	}
-	for _, f := range []string{"id"} {
-		if flag := cmd.Flags().Lookup(f); flag != nil && flag.Changed {
-			given = append(given, "--"+f+" "+flag.Value.String())
-		}
-	}
-	return strings.Join(given, ", ")
 }
 
 // serverURLSource names where a server URL other than the default came from,

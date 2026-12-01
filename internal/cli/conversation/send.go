@@ -35,6 +35,7 @@ func initSendCmd(parent *cobra.Command) error {
 		RunE:    runSendCmd,
 	}
 	flagutil.RegisterFlags(cmd, sendCmdMeta)
+	addNoCompileFlag(cmd) // autocompile.go: --no-compile
 	if err := flagutil.ValidateMeta[operations.StableConversationControllerSendRequest](sendCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for send: %w", err)
 	}
@@ -76,13 +77,17 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	if output.WantsRawJSON(cmd) {
 		sdkOpts = append(sdkOpts, operations.WithSkipDeserialization())
 	}
+	if err := compileBeforeSend(cmd, s, req); err != nil { // autocompile.go: a new conversation runs the latest edits
+		return err
+	}
 	res, err := s.Conversation.Send(cmd.Context(), *req, sdkOpts...)
 	if err != nil {
 		return output.Error(cmd, err)
 	}
 
+	compiled := compileAfterStaleSend(cmd, s, req, res) // autocompile.go: a stale turn compiles the draft for the next
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return compiled()
 }

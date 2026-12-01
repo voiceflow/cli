@@ -219,7 +219,11 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 			name = "-" + m[1]
 		}
 		x.Title = cmd.CommandPath() + " has no flag " + name
-		for _, s := range similarFlags(cmd, strings.TrimLeft(name, "-")) {
+		near := similarFlags(cmd, strings.TrimLeft(name, "-"))
+		if m[1] != "" {
+			near = shorthandElsewhere(cmd, m[1])
+		}
+		for _, s := range near {
 			x.Next = append(x.Next, "Did you mean `--"+s+"`?")
 		}
 		x.Next = append(x.Next, help+" lists its flags")
@@ -404,7 +408,9 @@ func similarFlags(cmd *cobra.Command, name string) []string {
 		}
 		seen[f.Name] = true
 		d := levenshtein(name, f.Name)
-		if d <= 2 || (len(name) >= 3 && strings.HasPrefix(f.Name, name)) {
+		// A typo changes at most half of a name: two edits turn any short
+		// name, like "pi", into "jq".
+		if (d <= 2 && 2*d <= len(name)) || (len(name) >= 3 && strings.HasPrefix(f.Name, name)) {
 			found = append(found, scored{f.Name, d})
 		}
 	}
@@ -416,6 +422,43 @@ func similarFlags(cmd *cobra.Command, name string) []string {
 		out = append(out, found[i].name)
 	}
 	return out
+}
+
+// shorthandElsewhere is what -<letter> stands for on vf's other commands,
+// among the flags cmd has: `agent update -p` → project-id. Edit distance
+// can't judge a one-letter name, since every short flag is within two edits
+// of "jq". Nothing is suggested when cmd has no such flag.
+func shorthandElsewhere(cmd *cobra.Command, letter string) []string {
+	counts := map[string]int{}
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		c.Flags().VisitAll(func(f *pflag.Flag) {
+			if f.Shorthand == letter && !f.Hidden {
+				counts[f.Name]++
+			}
+		})
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(cmd.Root())
+	var names []string
+	for n := range counts {
+		f := cmd.Flags().Lookup(n)
+		if f == nil {
+			f = cmd.InheritedFlags().Lookup(n)
+		}
+		if f != nil && !f.Hidden {
+			names = append(names, n)
+		}
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if counts[names[i]] != counts[names[j]] {
+			return counts[names[i]] > counts[names[j]]
+		}
+		return names[i] < names[j]
+	})
+	return names[:min(len(names), 2)]
 }
 
 func levenshtein(a, b string) int {
