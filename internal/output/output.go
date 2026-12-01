@@ -287,6 +287,9 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		if writeDone(cmd, out, content) { // done.go: an update's or a delete's message, as a ✓ line
 			return nil
 		}
+		if writeListTable(cmd, out, content) { // listtable.go: document list at a terminal, a line per document
+			return nil
+		}
 		if err := prettyPrintFor(cmd, out, content, colorize); err != nil { // prettywrap.go: a long value breaks between words at a terminal
 			return err
 		}
