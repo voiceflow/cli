@@ -88,6 +88,7 @@ func runCreateCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return output.Error(cmd, err)
 	}
+	defer saysNotRouted(cmd, req, res)() // routehint.go: a new playbook isn't routed to the agent yet
 
 	if err := output.Result(cmd, res); err != nil {
 		return err
