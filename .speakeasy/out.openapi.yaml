@@ -4931,6 +4931,256 @@ paths:
         - Project
       security:
         - token: []
+  /v1/stable/project-member:
+    get:
+      operationId: StableProjectMemberController_list
+      x-vf:
+        mcp:
+          tool: voiceflow_project_member
+          toolDescription: |-
+            Manage who has a role in one Project. A Project role adds to the member's Workspace role and never takes access away.
+            Roles: `editor` builds and changes the Project; `viewer` can only look. Workspace admins and editors can already edit every Project, so a Project role matters mostly for a Workspace viewer who needs to edit one Project. `editor` uses one of the plan's paid editor seats, and adding or promoting an editor fails when none is left.
+            A member is addressed by their user ID. Only a member of the Project's Workspace can be added; find their user ID with voiceflow_workspace_member.list.
+            Predecessor: select the Project first.
+            Successor: add a Workspace member to the Project, change a member's role, or remove a member.
+          operation: list
+          operationDescription: |-
+            WHAT — List the people given a role in a Project, with their roles.
+            USE WHEN — The user asks who has access to a Project or what role someone has in it, or you need a member's user ID before changing their role or removing them.
+            BEFORE — voiceflow_project.list if you do not yet have a projectID.
+            AFTER — voiceflow_project_member.update or voiceflow_project_member.delete; voiceflow_workspace_member.list for the Workspace roles that also apply to this Project.
+        cli:
+          command: project member list
+      x-speakeasy-group: project.member
+      x-speakeasy-name-override: list
+      summary: List project members
+      description: List the members given a role in a project.
+      parameters:
+        - name: projectID
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The ID of the project to operate on.
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableProjectMemberListResponse'
+      tags:
+        - Project Member
+      security:
+        - token: []
+    post:
+      operationId: StableProjectMemberController_create
+      x-vf:
+        mcp:
+          tool: voiceflow_project_member
+          toolDescription: |-
+            Manage who has a role in one Project. A Project role adds to the member's Workspace role and never takes access away.
+            Roles: `editor` builds and changes the Project; `viewer` can only look. Workspace admins and editors can already edit every Project, so a Project role matters mostly for a Workspace viewer who needs to edit one Project. `editor` uses one of the plan's paid editor seats, and adding or promoting an editor fails when none is left.
+            A member is addressed by their user ID. Only a member of the Project's Workspace can be added; find their user ID with voiceflow_workspace_member.list.
+            Predecessor: select the Project first.
+            Successor: add a Workspace member to the Project, change a member's role, or remove a member.
+          operation: create
+          operationDescription: |-
+            WHAT — Give a member of the Project's Workspace a role in this Project.
+            USE WHEN — The user asks to give someone access to one Project, typically to let a Workspace viewer edit it.
+            BEFORE — voiceflow_workspace_member.list for the person's user ID; they must already belong to the Workspace.
+            DO NOT — Add someone as `editor` without the user asking: it uses a paid editor seat, and the call fails when the plan has none left. Do not add a Workspace admin or editor — they can already edit every Project.
+        cli:
+          command: project member create
+      x-speakeasy-group: project.member
+      x-speakeasy-name-override: create
+      summary: Add project member
+      description: Give a workspace member a role in a project.
+      parameters:
+        - name: projectID
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The ID of the project to operate on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableProjectMemberCreateRequest'
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableProjectMemberResponse'
+      tags:
+        - Project Member
+      security:
+        - token: []
+  /v1/stable/project-member/{userID}:
+    get:
+      operationId: StableProjectMemberController_get
+      x-vf:
+        mcp:
+          tool: voiceflow_project_member
+          toolDescription: |-
+            Manage who has a role in one Project. A Project role adds to the member's Workspace role and never takes access away.
+            Roles: `editor` builds and changes the Project; `viewer` can only look. Workspace admins and editors can already edit every Project, so a Project role matters mostly for a Workspace viewer who needs to edit one Project. `editor` uses one of the plan's paid editor seats, and adding or promoting an editor fails when none is left.
+            A member is addressed by their user ID. Only a member of the Project's Workspace can be added; find their user ID with voiceflow_workspace_member.list.
+            Predecessor: select the Project first.
+            Successor: add a Workspace member to the Project, change a member's role, or remove a member.
+          operation: get
+          operationDescription: |-
+            WHAT — Read one member of a Project and their Project role.
+            USE WHEN — You already have a user ID and need to confirm they have a role in the Project or check what it is.
+            BEFORE — voiceflow_project_member.list if you do not yet have the user ID.
+            AFTER — voiceflow_project_member.update or voiceflow_project_member.delete.
+        cli:
+          command: project member get
+      x-speakeasy-group: project.member
+      x-speakeasy-name-override: get
+      summary: Get project member
+      description: Get one member of a project by user ID.
+      parameters:
+        - name: userID
+          required: true
+          in: path
+          description: The member's user ID, from the `userID` of a listed member.
+          schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+            maximum: 9.007199254740991e+15
+            description: The member's user ID, from the `userID` of a listed member.
+        - name: projectID
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The ID of the project to operate on.
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableProjectMemberReadResponse'
+      tags:
+        - Project Member
+      security:
+        - token: []
+    patch:
+      operationId: StableProjectMemberController_update
+      x-vf:
+        mcp:
+          tool: voiceflow_project_member
+          toolDescription: |-
+            Manage who has a role in one Project. A Project role adds to the member's Workspace role and never takes access away.
+            Roles: `editor` builds and changes the Project; `viewer` can only look. Workspace admins and editors can already edit every Project, so a Project role matters mostly for a Workspace viewer who needs to edit one Project. `editor` uses one of the plan's paid editor seats, and adding or promoting an editor fails when none is left.
+            A member is addressed by their user ID. Only a member of the Project's Workspace can be added; find their user ID with voiceflow_workspace_member.list.
+            Predecessor: select the Project first.
+            Successor: add a Workspace member to the Project, change a member's role, or remove a member.
+          operation: update
+          operationDescription: |-
+            WHAT — Change a member's role in the Project.
+            USE WHEN — The user asks to promote, demote or change someone's access to one Project.
+            BEFORE — voiceflow_project_member.list for the member's user ID and current role.
+            DO NOT — Promote to `editor` without the user asking: it uses a paid editor seat, and the change fails when the plan has none left. Demoting never takes away what the member's Workspace role already grants.
+        cli:
+          command: project member update
+      x-speakeasy-group: project.member
+      x-speakeasy-name-override: update
+      summary: Update project member
+      description: Change a project member's role.
+      parameters:
+        - name: userID
+          required: true
+          in: path
+          description: The member's user ID, from the `userID` of a listed member.
+          schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+            maximum: 9.007199254740991e+15
+            description: The member's user ID, from the `userID` of a listed member.
+        - name: projectID
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The ID of the project to operate on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/StableProjectMemberUpdateRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableUpdateResponse'
+      tags:
+        - Project Member
+      security:
+        - token: []
+    delete:
+      operationId: StableProjectMemberController_delete
+      x-vf:
+        mcp:
+          tool: voiceflow_project_member
+          toolDescription: |-
+            Manage who has a role in one Project. A Project role adds to the member's Workspace role and never takes access away.
+            Roles: `editor` builds and changes the Project; `viewer` can only look. Workspace admins and editors can already edit every Project, so a Project role matters mostly for a Workspace viewer who needs to edit one Project. `editor` uses one of the plan's paid editor seats, and adding or promoting an editor fails when none is left.
+            A member is addressed by their user ID. Only a member of the Project's Workspace can be added; find their user ID with voiceflow_workspace_member.list.
+            Predecessor: select the Project first.
+            Successor: add a Workspace member to the Project, change a member's role, or remove a member.
+          operation: delete
+          operationDescription: |-
+            WHAT — Remove a member's role from the Project. They keep their Workspace role and whatever access it grants to this Project.
+            USE WHEN — The user asks to take away someone's access to one Project.
+            BEFORE — voiceflow_project_member.list for the member's user ID.
+            DO NOT — Remove anyone without explicit user confirmation. To take away all of someone's access, remove them from the Workspace with voiceflow_workspace_member.delete instead.
+        cli:
+          command: project member delete
+      x-speakeasy-group: project.member
+      x-speakeasy-name-override: delete
+      summary: Remove project member
+      description: Remove a member's role from a project.
+      parameters:
+        - name: userID
+          required: true
+          in: path
+          description: The member's user ID, from the `userID` of a listed member.
+          schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+            maximum: 9.007199254740991e+15
+            description: The member's user ID, from the `userID` of a listed member.
+        - name: projectID
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The ID of the project to operate on.
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableDeleteResponse'
+      tags:
+        - Project Member
+      security:
+        - token: []
   /v1/stable/environment:
     get:
       operationId: StableEnvironmentController_list
@@ -47774,6 +48024,87 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/StableToolMessages'
+      additionalProperties: false
+    StableProjectMember:
+      type: object
+      properties:
+        userID:
+          type: integer
+          minimum: -9.007199254740991e+15
+          maximum: 9.007199254740991e+15
+          description: The member's user ID. Pass it as `userID` to update or remove the member.
+        name:
+          type: string
+          description: The member's display name.
+        email:
+          type: string
+          description: The member's email address.
+        image:
+          nullable: true
+          description: The URL of the member's avatar, or null when they have none.
+          type: string
+        role:
+          $ref: '#/components/schemas/StableProjectMemberRole'
+      required:
+        - userID
+        - name
+        - email
+        - image
+        - role
+    StableProjectMemberRole:
+      type: string
+      enum:
+        - editor
+        - viewer
+      description: The member's role in this Project. It adds to their Workspace role and never takes access away. `editor` lets a Workspace viewer build and change this Project and uses one of the plan's paid editor seats; `viewer` only lets them look.
+      x-enumNames:
+        - EDITOR
+        - VIEWER
+    StableProjectMemberListResponse:
+      type: object
+      properties:
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/StableProjectMember'
+          description: The people given a role in this Project.
+      required:
+        - members
+    StableProjectMemberReadResponse:
+      type: object
+      properties:
+        member:
+          $ref: '#/components/schemas/StableProjectMember'
+      required:
+        - member
+    StableProjectMemberResponse:
+      type: object
+      properties:
+        member:
+          $ref: '#/components/schemas/StableProjectMember'
+      required:
+        - member
+    StableProjectMemberCreateRequest:
+      type: object
+      properties:
+        userID:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 9.007199254740991e+15
+          description: The user ID of a member of the Project's Workspace, from the `userID` of a listed Workspace member.
+        role:
+          $ref: '#/components/schemas/StableProjectMemberRole'
+      required:
+        - userID
+        - role
+      additionalProperties: false
+    StableProjectMemberUpdateRequest:
+      type: object
+      properties:
+        role:
+          allOf:
+            - $ref: '#/components/schemas/StableProjectMemberRole'
       additionalProperties: false
     StableProject:
       type: object

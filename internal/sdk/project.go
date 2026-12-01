@@ -18,6 +18,8 @@ import (
 )
 
 type Project struct {
+	Member *ProjectMember
+
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration
 	hooks            *hooks.Hooks
@@ -28,6 +30,7 @@ func newProject(rootSDK *VoiceflowSDK, sdkConfig config.SDKConfiguration, hooks 
 		rootSDK:          rootSDK,
 		sdkConfiguration: sdkConfig,
 		hooks:            hooks,
+		Member:           newProjectMember(rootSDK, sdkConfig, hooks),
 	}
 }
 

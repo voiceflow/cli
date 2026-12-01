@@ -9,8 +9,8 @@ sources:
             - 1.0.0
     Voiceflow:
         sourceNamespace: cli
-        sourceRevisionDigest: sha256:159e39516016d6d119a71c218e9810b3a196099d13d203fc13f467420bf7e20e
-        sourceBlobDigest: sha256:6206dc42155e28dd067f5dd3a4be5290c90233e0f39b874b4e37ca8a008e6e56
+        sourceRevisionDigest: sha256:3552c4a9a66da45514d521731b8698ed013b20ad2cb29ae59f3d94eb3587cde6
+        sourceBlobDigest: sha256:ff5cc05bb0bc60ba532a6eb9b1c5882d2e6f91438f8438ecd19f25bc6a6a7bb1
         tags:
             - latest
             - 1.0.0
@@ -18,8 +18,8 @@ targets:
     voiceflow-sdk:
         source: Voiceflow
         sourceNamespace: cli
-        sourceRevisionDigest: sha256:159e39516016d6d119a71c218e9810b3a196099d13d203fc13f467420bf7e20e
-        sourceBlobDigest: sha256:6206dc42155e28dd067f5dd3a4be5290c90233e0f39b874b4e37ca8a008e6e56
+        sourceRevisionDigest: sha256:3552c4a9a66da45514d521731b8698ed013b20ad2cb29ae59f3d94eb3587cde6
+        sourceBlobDigest: sha256:ff5cc05bb0bc60ba532a6eb9b1c5882d2e6f91438f8438ecd19f25bc6a6a7bb1
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: 1.796.2

@@ -5,6 +5,7 @@ package project
 
 import (
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/cli/project/projectmember"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -19,6 +20,10 @@ func InitProjectRoot(parent *cobra.Command) error {
 			}
 			return cmd.Help()
 		},
+	}
+
+	if err := projectmember.InitProjectMemberRoot(ProjectCmd); err != nil {
+		return err
 	}
 
 	if err := initListCmd(ProjectCmd); err != nil {

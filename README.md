@@ -420,12 +420,12 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`update`](docs/vf_workspace_update.md) - Update workspace
 * [`delete`](docs/vf_workspace_delete.md) - Delete workspace
 
-#### [member](docs/vf_workspace_member.md)
+#### [workspace-member](docs/vf_workspace_workspace-member.md)
 
-* [`list`](docs/vf_workspace_member_list.md) - List workspace members
-* [`get`](docs/vf_workspace_member_get.md) - Get workspace member
-* [`update`](docs/vf_workspace_member_update.md) - Update workspace member
-* [`delete`](docs/vf_workspace_member_delete.md) - Remove workspace member
+* [`list`](docs/vf_workspace_workspace-member_list.md) - List workspace members
+* [`get`](docs/vf_workspace_workspace-member_get.md) - Get workspace member
+* [`update`](docs/vf_workspace_workspace-member_update.md) - Update workspace member
+* [`delete`](docs/vf_workspace_workspace-member_delete.md) - Remove workspace member
 
 #### [invite](docs/vf_workspace_invite.md)
 
@@ -440,6 +440,14 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`get`](docs/vf_project_get.md) - Get project
 * [`update`](docs/vf_project_update.md) - Update project
 * [`delete`](docs/vf_project_delete.md) - Delete project
+
+#### [project-member](docs/vf_project_project-member.md)
+
+* [`list`](docs/vf_project_project-member_list.md) - List project members
+* [`create`](docs/vf_project_project-member_create.md) - Add project member
+* [`get`](docs/vf_project_project-member_get.md) - Get project member
+* [`update`](docs/vf_project_project-member_update.md) - Update project member
+* [`delete`](docs/vf_project_project-member_delete.md) - Remove project member
 
 ### [environment](docs/vf_environment.md)
 
