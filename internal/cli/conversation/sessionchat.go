@@ -11,6 +11,13 @@
 // still going, and one line says how to come back to it. Scripts and
 // agents aren't at a terminal, and get the commands' usual output.
 //
+// While a turn is out, the terminal is the shell's again, so Ctrl-C is a
+// signal, and in a shell it ended vf on the spot: no word that the message
+// had reached the agent, or that the session was still going (round 8:
+// fix-verifier N2). The chat catches it while a line runs: the turn stops,
+// canceled.go says whether the message went out, and the You line comes
+// back, armed, so one more Ctrl-C (or Ctrl-D) leaves with the session going.
+//
 // The line is the home prompt's (internal/prompt), with / and ? typed as
 // text. Each turn compiles as send's does (autocompile.go: rule B), and one
 // that compiles an edit made since, from this window or another, says so
@@ -21,8 +28,11 @@
 package conversation
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"os"
+	"os/signal"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -58,13 +68,15 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 	u := output.UI(cmd, out)
 	sep := " " + ui.Separator.Symbol() + " "
 	var history []string
+	armed := false // a Ctrl-C stopped the last turn, so one more leaves
 	for {
 		line, ok, err := ReadLine(prompt.Options{
 			UI: u, In: cmd.InOrStdin(), Out: out, Width: ui.TerminalWidth(out), History: history,
 			Text: true, Label: "You", Placeholder: "Say something to the agent",
 			Footer:  endCommand + " ends the session" + sep + newCommand + " starts a fresh one" + sep + "ctrl-d leaves it going",
-			Context: "session " + rec.ID,
+			Context: "session " + rec.ID, Armed: armed,
 		})
+		armed = false
 		if errors.Is(err, prompt.ErrCanceled) {
 			continue
 		}
@@ -79,15 +91,19 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		case said == "":
 			continue
 		case said == endCommand:
+			stop := catchCtrlC(cmd)
 			evals := lookUpEvaluations(cmd, s, opts, scope.ProjectID) // sessionend.go: for the Next line
 			_, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with /end in vf session", "")
+			stop()
 			if err != nil {
 				return err
 			}
 			sayEnded(cmd, scope, rec.ID, transcript, evals)
 			return nil
 		case said == newCommand:
+			stop := catchCtrlC(cmd)
 			next, err := startAgain(cmd, s, opts, scope, rec)
+			stop()
 			if err != nil {
 				return err
 			}
@@ -101,12 +117,17 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		} else if pressed != said {
 			note(cmd, "Pressed "+quoted(pressed))
 		}
+		stop := catchCtrlC(cmd)
 		t, compiled, err := talk(cmd, s, opts, scope, rec, action, newCommand)
 		if err == nil {
 			sayRanEdit(cmd, t, newCommand)
 			writeTurn(cmd, t)
 			rec.Buttons = t.buttons()
 			err = compiled()
+		}
+		if stop() {
+			armed = true // canceled.go has said whether the message went out
+			continue
 		}
 		if err != nil && cmd.Context().Err() != nil {
 			leaveGoing(cmd, scope, rec.ID) // Ctrl-C stopped the turn, and vf
@@ -115,6 +136,25 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		if err != nil && err.Error() != "" {
 			_ = output.Error(cmd, err) // a reported error has printed already
 		}
+	}
+}
+
+// catchCtrlC has a Ctrl-C, until stop, cancel what cmd waits on instead of
+// ending vf, and stop says whether one did. In the home prompt, whose own
+// catch cancels the whole line (cli/home.go), cmd's context ends with it,
+// and stop says false: the chat ends with the line, as it did.
+func catchCtrlC(cmd *cobra.Command) (stop func() (pressed bool)) {
+	parent := cmd.Context()
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := signal.NotifyContext(parent, os.Interrupt)
+	cmd.SetContext(ctx)
+	return func() bool {
+		pressed := ctx.Err() != nil && parent.Err() == nil
+		cancel()
+		cmd.SetContext(parent)
+		return pressed
 	}
 }
 

@@ -10,9 +10,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -52,6 +54,28 @@ type sessionAPI struct {
 	evalStatus  int
 	// stale has a text turn answer needsRecompile: an edit vf didn't make.
 	stale bool
+	// ctrlC names requests ("compile", "text") during which the person
+	// presses Ctrl-C, once each: the API gets the request, then the process
+	// gets SIGINT, and the answer waits until vf gives up on it.
+	ctrlC map[string]bool
+}
+
+// pressCtrlC is SIGINT to this process during the request r, when the test
+// asked for one during a request of its kind. It reports whether it sent one.
+func (api *sessionAPI) pressCtrlC(kind string, r *http.Request) bool {
+	api.mu.Lock()
+	press := api.ctrlC[kind]
+	delete(api.ctrlC, kind)
+	api.mu.Unlock()
+	if !press {
+		return false
+	}
+	_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+	select {
+	case <-r.Context().Done():
+	case <-time.After(5 * time.Second):
+	}
+	return true
 }
 
 func newSessionAPI(t *testing.T) *sessionAPI {
@@ -90,6 +114,9 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/compile"):
 		say("compile")
+		if api.pressCtrlC("compile", r) {
+			return
+		}
 		io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
 	case strings.HasSuffix(r.URL.Path, "/variables"):
 		var req struct{ Variables json.RawMessage }
@@ -134,6 +161,9 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 			var text string
 			_ = json.Unmarshal(req.Action.Payload, &text)
 			say("text " + text)
+			if api.pressCtrlC("text", r) {
+				return
+			}
 			api.mu.Lock()
 			stale := api.stale
 			api.mu.Unlock()

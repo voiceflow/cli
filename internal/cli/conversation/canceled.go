@@ -23,7 +23,8 @@
 // exit 1, as any other cancel.
 //
 // In a shell, Ctrl-C ends vf itself (exit 130, nothing printed), so there
-// is no claim to correct there.
+// is no claim to correct there, except in the chat at a terminal, which
+// catches it while a turn runs (sessionchat.go) and says the same.
 
 package conversation
 

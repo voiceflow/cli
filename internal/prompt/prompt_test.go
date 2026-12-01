@@ -576,3 +576,26 @@ func TestATextLineTypesSlashAndLabelsItsEcho(t *testing.T) {
 		t.Errorf("? should be typed: %q, help %v", m.input.Value(), m.help)
 	}
 }
+
+// A line Armed starts as if Ctrl-C had been pressed on it once: the chat's
+// Ctrl-C that stopped a turn was the first, so one more leaves. Typing
+// disarms it, as it does a Ctrl-C pressed on the line.
+func TestAnArmedLineLeavesOnOneCtrlC(t *testing.T) {
+	armed := func() *model {
+		return newModel(Options{
+			UI: ui.New(io.Discard, ui.Options{Decorate: true}), Width: 80,
+			Text: true, Label: "You", Footer: "/end ends the session", Armed: true,
+		})
+	}
+	m := armed()
+	if view := m.View(); !strings.Contains(view, "Press Ctrl-C again to exit") {
+		t.Errorf("an armed line says one more Ctrl-C leaves:\n%s", view)
+	}
+	if m.press(ctrlC); !m.exited {
+		t.Error("one Ctrl-C should leave an armed line")
+	}
+	m = armed().typed("x").press(ctrlC).press(ctrlC)
+	if m.exited || !strings.Contains(m.View(), "Press Ctrl-C again to exit") {
+		t.Errorf("typing disarms it: exited=%v\n%s", m.exited, m.View())
+	}
+}

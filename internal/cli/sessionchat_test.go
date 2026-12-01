@@ -217,3 +217,89 @@ func TestASendAfterAnEditSaysItRunsIt(t *testing.T) {
 		t.Errorf("the stale turn's warning:\n%s", errOut)
 	}
 }
+
+// ctrlCChild is set in the child process the Ctrl-C test runs the chat in.
+const ctrlCChild = "VF_TEST_CHAT_CTRL_C_CHILD"
+
+// fix-verifier:N2 (R8 #50): in a shell, Ctrl-C while the chat waited for a
+// reply ended vf at once, by SIGINT, with nothing printed, though the
+// message had reached the agent and the session was still going. Now a
+// Ctrl-C stops the turn and says what became of the message, as `session
+// send` does in the home prompt; the You line comes back armed, so the next
+// Ctrl-C leaves, with the line that says how to come back.
+//
+// SIGINT kills a process nothing catches, so the chat runs in a child
+// process, which gets a real one during each turn, and this checks how the
+// child ended.
+func TestCtrlCDuringAChatTurnStopsTheTurnNotVf(t *testing.T) {
+	if os.Getenv(ctrlCChild) != "" {
+		ctrlCDuringAChatTurn(t)
+		return
+	}
+	child := exec.Command(os.Args[0], "-test.run=^TestCtrlCDuringAChatTurnStopsTheTurnNotVf$", "-test.v", "-test.count=1")
+	child.Env = append(os.Environ(), ctrlCChild+"=1")
+	out, err := child.CombinedOutput()
+	if err != nil {
+		t.Fatalf("vf didn't survive Ctrl-C during a chat turn: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "--- PASS") {
+		t.Errorf("the child didn't pass:\n%s", out)
+	}
+}
+
+func ctrlCDuringAChatTurn(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	savedChats, savedRead := conversation.Chats, conversation.ReadLine
+	t.Cleanup(func() { conversation.Chats, conversation.ReadLine = savedChats, savedRead })
+	conversation.Chats = func(*cobra.Command) bool { return true }
+	var armed []bool
+	lines := []string{"Is there a student discount?", "What is your return window?"}
+	conversation.ReadLine = func(o prompt.Options) (string, bool, error) {
+		armed = append(armed, o.Armed)
+		if len(lines) == 0 {
+			return "", false, nil // the second Ctrl-C
+		}
+		if len(lines) == 2 {
+			// An edit, so the first turn compiles first; Ctrl-C comes
+			// during the compile, and then during the second's turn.
+			api.ctrlC = map[string]bool{"compile": true}
+			_ = sessions.MarkEdited("p1", "main")
+		} else {
+			api.ctrlC = map[string]bool{"text": true}
+		}
+		line := lines[0]
+		lines = lines[1:]
+		return line, true, nil
+	}
+
+	out, errOut, err := api.session(home, false, "start")
+	if err != nil {
+		t.Fatalf("the chat should end as the person left it: %v\n%s%s", err, out, errOut)
+	}
+	seen, users := api.requests()
+	want := "compile, launch, compile, compile, text What is your return window?"
+	if got := strings.Join(seen, ", "); got != want {
+		t.Errorf("sent %q, want %q", got, want)
+	}
+	id := users[1]
+	for _, said := range []string{
+		"Canceled. Nothing was sent.",
+		"Stopped waiting for the agent, but the message may have reached it",
+		"vf session get --session " + id,
+		"Session " + id + " is still going: 'vf session send -p p1 -e main' at a terminal goes back to it.",
+	} {
+		if !strings.Contains(errOut, said) {
+			t.Errorf("missing %q:\n%s", said, errOut)
+		}
+	}
+	if strings.Index(errOut, "Nothing was sent") > strings.Index(errOut, "may have reached it") {
+		t.Errorf("the compile's Ctrl-C should come first:\n%s", errOut)
+	}
+	if want := []bool{false, true, true}; len(armed) != 3 || armed[0] || !armed[1] || !armed[2] {
+		t.Errorf("the You line came back armed %v, want %v: after each Ctrl-C, one more leaves", armed, want)
+	}
+	if current, _ := sessions.Current("p1", "main"); current.ID != id {
+		t.Errorf("the session should still be the current one: %q", current.ID)
+	}
+}

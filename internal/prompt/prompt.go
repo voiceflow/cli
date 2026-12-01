@@ -40,6 +40,9 @@ type Options struct {
 	Text   bool
 	Footer string
 	Label  string
+	// Armed starts the line as if Ctrl-C had been pressed on it once, so
+	// one more leaves: the chat's Ctrl-C that stopped a turn was the first.
+	Armed bool
 }
 
 // maxRows is how many suggestions the menu shows at once; it scrolls with
@@ -117,7 +120,7 @@ func newModel(o Options) *model {
 	in.Cursor.SetMode(cursor.CursorStatic)
 	in.Focus()
 	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, context: o.Context, history: o.History, histAt: len(o.History),
-		text: o.Text, footerText: o.Footer, label: o.Label}
+		text: o.Text, footerText: o.Footer, label: o.Label, armed: o.Armed}
 	m.resize()
 	return m
 }
