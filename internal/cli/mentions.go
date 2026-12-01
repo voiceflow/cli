@@ -127,12 +127,22 @@ func plainMentions(cmd *cobra.Command, flags []string) error {
 			Type:  "unresolved_references",
 			Title: title,
 			Why:   append(why, "The change was saved: --strict fails the command, it doesn't undo it."),
-			Next:  []string{"Put each name in backticks in place of its / or @, then save the text again"},
+			Next:  []string{plainMentionsNext(cmd)},
 		}
 		return output.Report(cmd, x, output.WithExitCode(errors.New(title), output.ExitFailure))
 	}
 	flagutil.EmitWarning(cmd, flagutil.Warning{Type: "plain_text_mentions", Message: title, Keys: written, Hints: why})
 	return nil
+}
+
+// plainMentionsNext is --strict's Next for a /name: how to save it in
+// backticks. A create or a patch run again would write its text twice
+// (output/strictagain.go), so for one it says so.
+func plainMentionsNext(cmd *cobra.Command) string {
+	if strings.HasPrefix(cmd.Name(), "update") {
+		return "Put each name in backticks in place of its / or @, then save the text again"
+	}
+	return "Put each name in backticks in place of its / or @ with a patch or an update. Don't run this command again: it would write the text a second time"
 }
 
 // usageAsked is whether cmd was run for its --usage schema, which writes

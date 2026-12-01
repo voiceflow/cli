@@ -58,15 +58,29 @@ func TakesText(f *pflag.Flag) bool {
 	return reads || len(f.Annotations[takesText]) > 0
 }
 
+// Typed is what f was given, as typed: @prompt.md for a flag that read the
+// file, - for one that read stdin, or the text. It is "" for any other
+// flag, and for a secret, whose value is never repeated. After a create,
+// --strict's Next writes the text again with an update
+// (output/strictagain.go), and @prompt.md says it in a word.
+func Typed(f *pflag.Flag) string {
+	if v, ok := f.Value.(*textValue); ok && !v.secret {
+		return v.typed
+	}
+	return ""
+}
+
 // textValue is a flag's value that reads @path and - before it is set.
 type textValue struct {
 	pflag.Value
 	cmd    *cobra.Command
 	name   string
-	secret bool // a secret: see ReadsSecret
+	secret bool   // a secret: see ReadsSecret
+	typed  string // what was given, @path or - or the text, before it was read
 }
 
 func (v *textValue) Set(s string) error {
+	v.typed = s
 	read := readText
 	if v.secret {
 		read = readSecret
@@ -141,6 +155,7 @@ func SetText(cmd *cobra.Command, name, text string) error {
 	if err := tv.Value.Set(text); err != nil {
 		return err
 	}
+	tv.typed = "" // the text itself, read from nothing
 	f.Changed = true
 	return nil
 }
