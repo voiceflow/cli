@@ -13,15 +13,17 @@
 //
 // It is one small JSON file beside vf's config, ~/.config/vf/sessions.json,
 // written whole to a temporary file and renamed into place, so a reader
-// never sees half of it. Two vf processes writing at once can lose one
-// write: a lost edit mark is caught after the turn by needsRecompile, and a
-// lost session by passing -s.
+// never sees half of it. A change holds a lock file while it reads and
+// writes: a coding agent often runs several vf commands at once, and
+// without it one could drop another's session or edit mark.
 
 package sessions
 
 import (
 	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,11 +133,51 @@ func (f *file) write() error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// change reads the file, applies fn, and writes it back.
+// change reads the file, applies fn, and writes it back, holding the lock.
 func change(fn func(f *file)) error {
+	defer lock()()
 	f := read()
 	fn(f)
 	return f.write()
+}
+
+// The lock is sessions.json.lock, a file only one process can create. One
+// older than staleLock was left by a vf that died holding it, and is taken
+// over. A vf that can't get it within lockWait goes on without it: a lost
+// write costs a compile or a new session, while a command that hangs costs
+// more.
+const (
+	lockWait  = 2 * time.Second
+	staleLock = 10 * time.Second
+)
+
+// lock takes the lock and returns what releases it.
+func lock() (unlock func()) {
+	none := func() {}
+	path := Path()
+	if path == "" || os.MkdirAll(filepath.Dir(path), 0o700) != nil {
+		return none
+	}
+	lockPath := path + ".lock"
+	deadline := time.Now().Add(lockWait)
+	for {
+		f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			f.Close()
+			return func() { os.Remove(lockPath) }
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return none
+		}
+		if info, err := os.Stat(lockPath); err == nil && time.Since(info.ModTime()) > staleLock {
+			os.Remove(lockPath)
+			continue
+		}
+		if time.Now().After(deadline) {
+			return none
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // NewID is a new session ID: s- and 8 random lowercase letters and digits.

@@ -4,7 +4,9 @@ package sessions
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
 	"time"
@@ -105,5 +107,58 @@ func TestTheFileIsWrittenWhole(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Name() != "sessions.json" {
 		t.Errorf("files: %v", entries)
+	}
+}
+
+// A coding agent runs several vf commands at once. Each one's change must
+// survive the others': none may read the file before another's write lands
+// and then write over it.
+func TestChangesMadeAtOnceAreAllKept(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	const n = 24
+	start := time.Date(2026, 12, 1, 16, 0, 0, 0, time.UTC)
+	errs := make(chan error, n)
+	for i := range n {
+		go func() {
+			errs <- Start(fmt.Sprintf("p%d", i), "main", Session{ID: fmt.Sprintf("s-%d", i), Version: "draft", StartedAt: start})
+		}()
+	}
+	for range n {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range n {
+		if s, ok := Current(fmt.Sprintf("p%d", i), "main"); !ok || s.ID != fmt.Sprintf("s-%d", i) {
+			t.Errorf("p%d's session was lost: %+v, %v", i, s, ok)
+		}
+	}
+	if _, err := os.Stat(Path() + ".lock"); !os.IsNotExist(err) {
+		t.Errorf("the lock was left behind: %v", err)
+	}
+}
+
+// A lock left by a vf that died is taken over once it is stale.
+func TestAStaleLockIsTakenOver(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := os.MkdirAll(filepath.Dir(Path()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(Path()+".lock", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(Path()+".lock", old, old); err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	if err := Start("p1", "main", Session{ID: "s-1", Version: "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	if waited := time.Since(began); waited > time.Second {
+		t.Errorf("waited %v for a stale lock", waited)
+	}
+	if s, ok := Current("p1", "main"); !ok || s.ID != "s-1" {
+		t.Errorf("session not saved: %+v", s)
 	}
 }
