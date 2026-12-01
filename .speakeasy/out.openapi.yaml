@@ -16373,14 +16373,6 @@ components:
       type: http
       description: Voiceflow bearer token
   schemas:
-    ToolNodeCaptureType:
-      type: string
-      enum:
-        - variable
-        - property
-      x-enumNames:
-        - VARIABLE
-        - PROPERTY
     ToolNodeDataAPICaptureResponse:
       type: object
       properties:
@@ -16395,6 +16387,14 @@ components:
       required:
         - path
         - variableOrEntityID
+    ToolNodeCaptureType:
+      type: string
+      enum:
+        - variable
+        - property
+      x-enumNames:
+        - VARIABLE
+        - PROPERTY
     ToolNodeDataToolSound:
       type: object
       properties:
@@ -25803,9 +25803,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               apiToolInputVariableID:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -25892,9 +25889,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               functionInputVariableID:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -25966,9 +25960,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               integrationToolVariableName:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -26031,9 +26022,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               mcpIntegrationVariableName:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -28006,9 +27994,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               apiToolInputVariableID:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -28067,9 +28052,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               functionInputVariableID:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -28127,9 +28109,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               integrationToolVariableName:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -28185,9 +28164,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               mcpIntegrationVariableName:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -29627,9 +29603,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               apiToolInputVariableID:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -29685,9 +29658,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               functionInputVariableID:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -29742,9 +29712,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               integrationToolVariableName:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -29798,9 +29765,6 @@ components:
                   - $ref: '#/components/schemas/DefaultValueString'
               mcpIntegrationVariableName:
                 type: string
-              captureType:
-                allOf:
-                  - $ref: '#/components/schemas/ToolNodeCaptureType'
               required:
                 type: boolean
                 description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -41717,9 +41681,6 @@ components:
           type: boolean
         apiToolInputVariableID:
           type: string
-        captureType:
-          allOf:
-            - $ref: '#/components/schemas/ToolNodeCaptureType'
       required:
         - apiToolInputVariableID
     StableExportAgentPathTool:
@@ -41846,9 +41807,6 @@ components:
           type: boolean
         functionInputVariableID:
           type: string
-        captureType:
-          allOf:
-            - $ref: '#/components/schemas/ToolNodeCaptureType'
       required:
         - functionInputVariableID
     StableExportAgentIntegrationTool:
@@ -41937,9 +41895,6 @@ components:
           type: boolean
         integrationToolVariableName:
           type: string
-        captureType:
-          allOf:
-            - $ref: '#/components/schemas/ToolNodeCaptureType'
         draftDefaultValue:
           nullable: true
           allOf:
@@ -42023,9 +41978,6 @@ components:
           type: boolean
         mcpIntegrationVariableName:
           type: string
-        captureType:
-          allOf:
-            - $ref: '#/components/schemas/ToolNodeCaptureType'
       required:
         - mcpIntegrationVariableName
     StableExportAPITool:
@@ -49686,9 +49638,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   apiToolInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -49774,9 +49723,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   functionInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -49859,9 +49805,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   mcpIntegrationVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -49943,9 +49886,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   integrationToolVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50092,9 +50032,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   apiToolInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50180,9 +50117,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   functionInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50265,9 +50199,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   mcpIntegrationVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50349,9 +50280,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   integrationToolVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50445,9 +50373,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   apiToolInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50521,9 +50446,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   functionInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50593,9 +50515,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   mcpIntegrationVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50665,9 +50584,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   integrationToolVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50763,9 +50679,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   apiToolInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50851,9 +50764,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   functionInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -50936,9 +50846,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   mcpIntegrationVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51020,9 +50927,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   integrationToolVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51129,9 +51033,6 @@ components:
                             - $ref: '#/components/schemas/DefaultValueString'
                         apiToolInputVariableID:
                           type: string
-                        captureType:
-                          allOf:
-                            - $ref: '#/components/schemas/ToolNodeCaptureType'
                         required:
                           type: boolean
                           description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51212,9 +51113,6 @@ components:
                             - $ref: '#/components/schemas/DefaultValueString'
                         functionInputVariableID:
                           type: string
-                        captureType:
-                          allOf:
-                            - $ref: '#/components/schemas/ToolNodeCaptureType'
                         required:
                           type: boolean
                           description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51291,9 +51189,6 @@ components:
                             - $ref: '#/components/schemas/DefaultValueString'
                         mcpIntegrationVariableName:
                           type: string
-                        captureType:
-                          allOf:
-                            - $ref: '#/components/schemas/ToolNodeCaptureType'
                         required:
                           type: boolean
                           description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51370,9 +51265,6 @@ components:
                             - $ref: '#/components/schemas/DefaultValueString'
                         integrationToolVariableName:
                           type: string
-                        captureType:
-                          allOf:
-                            - $ref: '#/components/schemas/ToolNodeCaptureType'
                         required:
                           type: boolean
                           description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51461,9 +51353,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   apiToolInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51530,9 +51419,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   functionInputVariableID:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51596,9 +51482,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   mcpIntegrationVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
@@ -51662,9 +51545,6 @@ components:
                       - $ref: '#/components/schemas/DefaultValueString'
                   integrationToolVariableName:
                     type: string
-                  captureType:
-                    allOf:
-                      - $ref: '#/components/schemas/ToolNodeCaptureType'
                   required:
                     type: boolean
                     description: 'Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.'
