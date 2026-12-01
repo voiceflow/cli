@@ -53,6 +53,8 @@ func addSessionSend(parent *cobra.Command) {
 		Example: sessionSendExample,
 		Args:    cobra.ArbitraryArgs, // the message
 		RunE:    runSessionSend,
+		// placeholder.go: "<message>", from send's Next line, is refused as a placeholder.
+		Annotations: map[string]string{"vf:args-are-a-message": "true"},
 	}
 	addSessionFlags(cmd, sessionScopeMeta, "The session to talk in. Without it, the current one: the one the last 'vf session start' began.")
 	cmd.Flags().String(actionFlag, "", `An action to send instead of a message, as JSON: {"type":"launch"} starts the conversation over, and {"type":"end","payload":{"reason":"done"}} ends it.`)

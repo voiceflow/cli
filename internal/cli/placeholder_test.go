@@ -37,6 +37,7 @@ func TestAPlaceholderFromASuggestionIsRefused(t *testing.T) {
 		{[]string{"agent", "patch-instructions", "-p", "p1", "-e", "main", "--old-string", "<as before>", "--new-string", "<value>"}, "--new-string and --old-string are placeholders: <value>, <as before>"},
 		{[]string{"project", "create", "--workspace-id", "w1", "--name", "<name>", "--type", "<webchat|phone-call>"}, "--name and --type are placeholders: <name>, <webchat|phone-call>"},
 		{[]string{"playbook", "create", "-p", "p1", "-e", "main", "--name", "Returns", "--instructions", "<the whole text>"}, "--instructions is <the whole text>, a placeholder"},
+		{[]string{"session", "send", "-p", "p1", "-e", "main", "<message>"}, "the message is <message>, a placeholder"},
 	} {
 		for _, mode := range []string{"--agent-mode=false", "--agent-mode=true"} {
 			sent = nil

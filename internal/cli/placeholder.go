@@ -51,13 +51,18 @@ func refusePlaceholders(root *cobra.Command) {
 		if usage.UsageRequested(cmd) {
 			return nil
 		}
-		return placeholdersGiven(cmd)
+		return placeholdersGiven(cmd, args)
 	}
 }
 
+// messageArgs is the annotation a command whose words are a message carries,
+// such as 'vf session send <message>'. Its words are checked as a value too:
+// its Next line shows "<message>".
+const messageArgs = "vf:args-are-a-message"
+
 // placeholdersGiven reports the flags of cmd's line whose value is a
-// placeholder, or nil when none is.
-func placeholdersGiven(cmd *cobra.Command) error {
+// placeholder, and the message when cmd's words are one, or nil when none is.
+func placeholdersGiven(cmd *cobra.Command, args []string) error {
 	var flags, values []string
 	cmd.Flags().Visit(func(f *pflag.Flag) {
 		if namesOne(f.Name) {
@@ -71,6 +76,10 @@ func placeholdersGiven(cmd *cobra.Command) error {
 			}
 		}
 	})
+	if msg := strings.Join(args, " "); cmd.Annotations[messageArgs] != "" && isPlaceholder("message", msg) {
+		flags = append(flags, "the message")
+		values = append(values, msg)
+	}
 	if len(flags) == 0 {
 		return nil
 	}
