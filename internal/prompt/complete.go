@@ -370,8 +370,10 @@ func lookupFlag(cmd *cobra.Command, raw, name string) *pflag.Flag {
 }
 
 func findChild(cmd *cobra.Command, name string) *cobra.Command {
-	for _, c := range visibleChildren(cmd) {
-		if c.Name() == name || c.HasAlias(name) {
+	for _, c := range cmd.Commands() {
+		// A hidden command the menu doesn't offer, such as `conversation`,
+		// still runs, so typed in full its flags are offered.
+		if (c.Name() == name || c.HasAlias(name)) && !hiddenFromMenu[c.Name()] {
 			return c
 		}
 	}

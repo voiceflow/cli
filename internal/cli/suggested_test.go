@@ -239,7 +239,8 @@ func mistakesFor(c *cobra.Command, csv, server string) []mistake {
 		ms = append(ms, mistake{"an unquoted message", line(path, args(rest), []string{"--text", "Hello", "there"}, global), append(names(rest), "text"), true})
 	}
 	ms = append(ms, mistake{"a misspelt command", line(path[:len(path)-1], []string{misspell(c.Parent(), path[len(path)-1])}, args(all), global), names(all), true})
-	if len(path) > 1 {
+	// A hidden group, such as conversation, isn't one vf offers for a typo.
+	if group, _, err := c.Root().Find(path[:1]); len(path) > 1 && err == nil && !group.Hidden {
 		ms = append(ms, mistake{"a misspelt group", line([]string{misspell(c.Root(), path[0])}, path[1:], args(all), global), names(all), true})
 	}
 	if len(all) > 0 && len(all[0].name) > 3 {

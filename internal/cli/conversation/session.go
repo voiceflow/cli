@@ -72,8 +72,10 @@ type sessionScope struct {
 	Version          string
 }
 
-// addSessionGroup adds `vf session` under parent.
-func addSessionGroup(parent *cobra.Command) {
+// addSessionGroup adds `vf session` under parent, and retires
+// conversation, the group it takes over from.
+func addSessionGroup(parent, conversation *cobra.Command) {
+	retireConversation(conversation)
 	group := &cobra.Command{
 		Use:   "session",
 		Short: "Start a session with the agent, send turns, end it",
@@ -92,6 +94,28 @@ func addSessionGroup(parent *cobra.Command) {
 	addSessionEnd(group)    // sessionend.go
 	addSessionScript(group) // sessionscript.go
 	parent.AddCommand(group)
+}
+
+// retireConversation hides `vf conversation` from 'vf --help', the home
+// menu and --usage: `vf session` does what it did, without a user ID and a
+// version on every turn. Its commands still run as they did, for the
+// scripts that use them, and their help says what to use instead.
+func retireConversation(conversation *cobra.Command) {
+	conversation.Hidden = true
+	conversation.Short = "Talk to an agent with a user ID on every turn; 'vf session' replaces it"
+	conversation.Long = "Talk to an agent, giving the user ID and the version on every turn. " +
+		"'vf session' does this a conversation at a time and remembers the session for you: " +
+		"'vf session start', 'vf session send', 'vf session end'. These commands still run as they did."
+	instead := map[string]string{
+		"send":       "'vf session send' does this in the current session, with no user ID to give: 'vf session send What are your hours?'",
+		"run-script": "'vf session run-script' runs it as a session that 'vf session send' can go on from, and --end ends it and gives its transcript.",
+		"state":      "'vf session get' and 'vf session update' read and set the current session's variables.",
+	}
+	for _, cmd := range conversation.Commands() {
+		if s, ok := instead[cmd.Name()]; ok {
+			cmd.Long += "\n\n" + s
+		}
+	}
 }
 
 // addSessionFlags gives cmd the scope's flags, meta, and -s, with -u as its
