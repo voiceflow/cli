@@ -58,6 +58,11 @@ var intents = map[string][]string{
 
 	"website":     {"document create-url"},
 	"spreadsheet": {"document create-table"},
+	// "/text" found create-text only through its summary, which is read
+	// only when no command's name has the word: once `vf context` (con-text)
+	// is in the tree, "/text" offered context alone (round-9 integration).
+	"text": {"document create-text"},
+	"note": {"document create-text"}, // human-kb's "one short plain-text note"
 
 	"chat":         append(slices.Clone(talking), "widget"), // the web chat, which its summary found (R8 #49)
 	"talk":         talking,
