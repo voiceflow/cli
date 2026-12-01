@@ -34,20 +34,31 @@ type timeoutClient struct {
 
 func (c *timeoutClient) Do(req *http.Request) (*http.Response, error) {
 	ctx, cancel := context.WithTimeout(req.Context(), c.d)
-	res, err := c.inner.Do(req.WithContext(ctx))
+	traced, sent := traceSent(ctx) // timeoutsent.go: whether the request went out before the deadline
+	res, err := c.inner.Do(req.WithContext(traced))
 	if err != nil || res == nil || res.Body == nil {
+		err = sentIfSo(ctx, req, sent, err) // timeoutsent.go
 		cancel()
 		return res, err
 	}
-	res.Body = &cancelOnClose{ReadCloser: res.Body, cancel: cancel}
+	res.Body = &cancelOnClose{ReadCloser: res.Body, cancel: cancel, sentErr: func(err error) error { return sentIfSo(ctx, req, sent, err) }}
 	return res, nil
 }
 
 // cancelOnClose releases the request's deadline once its body is closed.
 type cancelOnClose struct {
 	io.ReadCloser
-	cancel context.CancelFunc
-	once   sync.Once
+	cancel  context.CancelFunc
+	once    sync.Once
+	sentErr func(error) error // timeoutsent.go: a deadline mid-read passed after the request was sent
+}
+
+func (b *cancelOnClose) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && err != io.EOF {
+		err = b.sentErr(err)
+	}
+	return n, err
 }
 
 func (b *cancelOnClose) Close() error {
