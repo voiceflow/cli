@@ -28,9 +28,17 @@
 //   - a column left out goes back in when a later one, left out too, made
 //     room for it, the most useful first;
 //   - when the name has to be cut anyway, it is cut further, to 16 columns
-//     at the least, to keep short columns (12 wide or less);
+//     at the least, to keep short columns (16 wide or less);
 //   - a row with no name and no status, such as a transcript, is known by
 //     when it was made: its createdAt stays, as a name does.
+//
+// A name that fit whole still pushed short columns out: at 100 columns
+// `document list` showed a 74-character URL in NAME, whole, and left out
+// TYPE and STATUS, at a terminal as with -o table (listtable.go). A name
+// over 40 wide is long text, so it gives way to short columns at any
+// width, as a name cut anyway does; one of 40 or less stays whole. A
+// column is short when it is no wider than a column is cut to, 16, as a
+// folder's name often is.
 
 package output
 
@@ -49,8 +57,9 @@ var timestamp = regexp.MustCompile(`^\d{4}-\d\d-\d\d[T ]\d\d:\d\d`)
 const longText = 40
 
 // shortColumn is how wide a column is at most, header and all, for it to
-// be short: cheap enough to keep by cutting a name that is cut anyway.
-const shortColumn = 12
+// be short, cheap enough to keep by cutting the name: no wider than a
+// column is cut to.
+const shortColumn = minCell
 
 // fitTable fits table, a header and its rows, to width: it chooses the
 // columns to keep and how wide each is (see the top of this file). It
@@ -106,17 +115,16 @@ func fitTable(cols []column, table [][]string, width int) (kept [][]string, widt
 		dropped = append(dropped, i)
 	}
 	// Put back what there is room for, the most useful first: room a later
-	// column left. When the name is cut anyway, a short column may take
-	// its room too, down to minCell.
-	spare := width - total()
-	nameCut := name >= 0 && spare < 0
-	if nameCut {
-		spare += floors[name] - max(min(natural[name], minCell), ansi.StringWidth(cols[name].header))
+	// column left. A short column may take the name's room too, down to
+	// minCell, when the name is cut anyway or is long text.
+	spare, cuttable := width-total(), 0
+	if name >= 0 && (spare < 0 || natural[name] > longText) {
+		cuttable = floors[name] - max(min(natural[name], minCell), ansi.StringWidth(cols[name].header))
 	}
 	for k := len(dropped) - 1; k >= 0; k-- {
 		i := dropped[k]
 		short := natural[i] <= shortColumn && tiers[i] != emptyTier
-		if need := floors[i] + columnGap; need <= spare && (!nameCut || short) {
+		if need := floors[i] + columnGap; need <= spare || (short && need <= spare+cuttable) {
 			keep[i] = true
 			spare -= need
 		}

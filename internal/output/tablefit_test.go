@@ -168,3 +168,41 @@ func TestANarrowTableKeepsShortColumns(t *testing.T) {
 		}
 	}
 }
+
+// longNames are lists whose names are long text: a document added from a
+// URL is named by it.
+var longNames = map[string]string{
+	"documents": `{"documents":[
+		{"id":"6b0e171cef80cdc9a190df12","data":{"name":"https://help.northwind.example.com/en/articles/shipping-and-returns-policy","type":"url"},"status":{"type":"SUCCESS"},"folderID":"6b0e17a9297e8fc83d56fdec"},
+		{"id":"6b0e1751531cd7f76532bc3a","data":{"name":"faq.md","type":"md"},"status":{"type":"PENDING"},"folderID":null},
+		{"id":"6b0e177e4eb600496d834e07","data":{"name":"refunds.md","type":"md"},"status":{"type":"ERROR"},"folderID":"6b0e17a9297e8fc83d56fdec"}]}`,
+	"secrets": shortColumnTables["secrets"],
+}
+
+// At 100 columns `document list` showed a document's 74-character URL
+// whole in NAME and left out TYPE and STATUS, which it showed at 72 and
+// 80, where the name was cut anyway. A name over 40 wide now gives way to
+// short columns at any width; FOLDER ID, an ID, isn't short.
+func TestALongNameGivesWayToShortColumns(t *testing.T) {
+	for _, c := range []struct {
+		table  string
+		width  int
+		header string
+		left   string
+	}{
+		{"documents", 72, "ID|NAME|TYPE|STATUS", "FOLDER ID"},
+		{"documents", 80, "ID|NAME|TYPE|STATUS", "FOLDER ID"},
+		{"documents", 100, "ID|NAME|TYPE|STATUS", "FOLDER ID"},
+		{"secrets", 100, "ID|NAME|VISIBILITY|HAS VALUE", "CREATED AT|UPDATED AT"},
+	} {
+		checkFit(t, longNames, c.table, c.width, c.header, c.left)
+	}
+	out, _ := tableAt(t, decoded(t, longNames["documents"]), 120)
+	if !strings.Contains(out, "https://help.northwind.example.com/en/articles/shipping-and-returns-policy  url") {
+		t.Errorf("at 120 the name fits whole beside TYPE and STATUS:\n%s", out)
+	}
+	// What `document list` prints at a terminal is this table (listtable.go).
+	if out, ok := listTable("vf document list", decoded(t, longNames["documents"]), 100); !ok || !strings.Contains(out, "STATUS") {
+		t.Errorf("at a 100-column terminal, STATUS should stay:\n%s", out)
+	}
+}
