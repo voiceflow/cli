@@ -149,6 +149,38 @@ func TestADocumentThatFailsToProcessExits1(t *testing.T) {
 	}
 }
 
+// A URL whose site rate-limited the fetch ends ERROR with the status data
+// human-newcomer:F3 saw. The site refused for now: the wait says to try again
+// in a few minutes, as a warning, not "✗ Couldn't process" and "Fix the
+// source" (R5 #13). It exits 1 all the same: the document isn't ready.
+func TestARateLimitedDocumentSaysTryAgainLater(t *testing.T) {
+	const rateLimitedStatus = `{"type":"ERROR","data":{"code":"urlRateLimited","message":"The website is limiting how often pages are fetched (HTTP 429)."}}`
+	createURL := []string{"create-url", "-p", "p1", "-e", "main", "--url", "https://en.wikipedia.org/wiki/Cold_brew_coffee", "--wait"}
+	for _, agent := range []bool{false, true} {
+		url, _ := documentServer(t, pending, rateLimitedStatus)
+		stdout, stderr, err := runDocument(t, url, agent, createURL...)
+		if code := output.ExitCode(err); code != output.ExitFailure {
+			t.Fatalf("agent %v: exit %d, want %d\n%s%s", agent, code, output.ExitFailure, stdout, stderr)
+		}
+		for _, want := range []string{"refused billing.md (d1) for now (rate-limited): try again in a few minutes", "HTTP 429", "--overwrite true", "vf document get --document-id d1 --wait"} {
+			if !strings.Contains(stderr, want) {
+				t.Errorf("agent %v: missing %q in:\n%s", agent, want, stderr)
+			}
+		}
+		for _, not := range []string{"✗", "Couldn't process", "Fix the source"} {
+			if strings.Contains(stderr, not) {
+				t.Errorf("agent %v: %q is wrong for a site that refused for now:\n%s", agent, not, stderr)
+			}
+		}
+		if agent {
+			var envelope map[string]any
+			if json.Unmarshal([]byte(stderr), &envelope) != nil || envelope["error_type"] != "document_rate_limited" {
+				t.Errorf("agent mode should get the JSON envelope with its own error_type:\n%s", stderr)
+			}
+		}
+	}
+}
+
 // A wait that runs out exits with the timeout code and says how to keep
 // waiting.
 func TestADocumentWaitThatRunsOutExits5(t *testing.T) {

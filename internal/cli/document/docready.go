@@ -353,6 +353,11 @@ func announceAdded(cmd *cobra.Command, ref docRef, status components.KBDocumentS
 		fmt.Fprintln(w, u.Status(ui.StatusDone, what+" · ready: the knowledge base answers from it"))
 		return
 	case components.KnowledgeBaseDocumentStatusError:
+		if rateLimited(status) { // ratelimited.go
+			fmt.Fprintln(w, u.Status(ui.StatusWarn, what+", but the site refused it for now (rate-limited): try again in a few minutes"))
+			nextSteps(cmd, []ui.Tip{{Command: ref.get(true), Does: "in a few minutes, whether it's ready"}})
+			return
+		}
 		fmt.Fprintln(w, u.Status(ui.StatusWarn, what+", but processing it failed: "+failureReason(status)))
 		nextSteps(cmd, []ui.Tip{{Command: ref.get(false), Does: "see it"}})
 		return
@@ -504,6 +509,9 @@ func (w waited) outcome(cmd *cobra.Command, ref docRef, did string) error {
 		}
 		return nil
 	case components.KnowledgeBaseDocumentStatusError:
+		if rateLimited(w.status) { // ratelimited.go: the site refused for now, not a source to fix
+			return reportRateLimited(cmd, ref, w.status)
+		}
 		message := "Couldn't process " + ref.call()
 		return output.Report(cmd, output.Explanation{
 			Type:    "document_failed",

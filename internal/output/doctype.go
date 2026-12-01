@@ -11,6 +11,10 @@
 // with "Use a different name, or change the one that exists". The fix is
 // --overwrite true, which replaces the document in place, and nothing said
 // so; the flag's own help reads only "true or false".
+//
+// A 409 "document is still processing" got only "It conflicts with the
+// current state", while the document's status read ERROR; stillProcessing
+// says what it means.
 
 package output
 
@@ -27,6 +31,9 @@ const documentTypes = ".txt, .md, .pdf or .docx"
 // explainDocumentType recognizes the API refusing an uploaded file's type,
 // or a document whose name is taken.
 func explainDocumentType(cmd *cobra.Command, status int, message string) (why, next []string, ok bool) {
+	if why, next, ok := stillProcessing(cmd, status, message); ok {
+		return why, next, true
+	}
 	if why, next, ok := duplicateDocument(cmd, status, message); ok {
 		return why, next, true
 	}
@@ -39,6 +46,24 @@ func explainDocumentType(cmd *cobra.Command, status int, message string) (why, n
 	}
 	why = []string{file + " isn't a type the knowledge base takes. vf names a file's type from its extension, and the knowledge base takes " + documentTypes + " files."}
 	next = []string{"Save it as " + documentTypes + ", converting it if need be, then run it again"}
+	return why, next, true
+}
+
+// stillProcessing recognizes a document change refused with 409 "document is
+// still processing, please retry after it finishes". It came right after a
+// wait had ended ERROR, on a URL whose site rate-limited the fetch, and read
+// as a contradiction: the knowledge base was still trying the document while
+// its status said ERROR (round-5 sweep, human-newcomer:F3).
+func stillProcessing(cmd *cobra.Command, status int, message string) (why, next []string, ok bool) {
+	if status != 409 || !strings.Contains(strings.ToLower(message), "still processing") {
+		return nil, nil, false
+	}
+	why = []string{"The knowledge base is still working on this document, and takes no new version until it's done. " +
+		"It may be trying it again after an error, such as a site that limited how often its pages are fetched: its status can read ERROR meanwhile."}
+	next = []string{"Wait a few minutes, then run it again"}
+	if list := listCommand(cmd); list != "" {
+		next = append(next, "`"+withScope(cmd, list)+" -o table` shows each document's status")
+	}
 	return why, next, true
 }
 
