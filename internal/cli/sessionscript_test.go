@@ -66,7 +66,7 @@ func TestAScriptWithEndGivesItsTranscript(t *testing.T) {
 	if seen, _ := api.requests(); strings.Join(seen, ", ") != "compile, script, end, search" {
 		t.Errorf("sent %q", seen)
 	}
-	if !strings.Contains(out, "Ended session u-api | transcript t-found") || !strings.Contains(errOut, "vf evaluation run -e <evaluation-id> -t t-found -p p1") {
+	if !strings.Contains(out, "Ended session u-api | transcript t-found") || !strings.Contains(errOut, "vf transcript get -t t-found -p p1") {
 		t.Errorf("printed:\n%s%s", out, errOut)
 	}
 	if _, ok := sessions.Current("p1", "main"); ok {

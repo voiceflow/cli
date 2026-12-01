@@ -10,6 +10,7 @@ import (
 
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/prompt"
+	"github.com/voiceflow/cli/internal/sessions"
 )
 
 // nextCommands are the commands under a "Next:" line in text, whether what
@@ -117,4 +118,88 @@ func TestASendThatEndsOffersAFreshStart(t *testing.T) {
 	if got := strings.Join(nextCommands(errOut), "\n"); got != "vf session start -p p1 -e main" {
 		t.Errorf("after the conversation ended, Next is %q:\n%s%s", got, out, errOut)
 	}
+}
+
+// fix-verifier:N5 and human-newcomer:F10 (R8 #51): /end's Next was
+// `vf evaluation run -e <evaluation-id> -t …`, in a project with one
+// evaluation and in one with none, and run as written it failed: exit 4,
+// "No evaluation exists with ID <evaluation-id>." The newcomer had no
+// evaluation, and wanted to read the conversation. Next now leads with the
+// transcript; then the one evaluation by its ID, or the list, or how to make
+// one. Each runs as written.
+func TestEndSaysHowToReadAndScoreTheTranscript(t *testing.T) {
+	for _, c := range []struct {
+		name, evaluations string
+		status            int
+		score             string
+	}{
+		{"one evaluation", `{"evaluations":[{"id":"ev-polite","name":"Polite","type":"boolean","enabled":true,"default":false,"description":null}]}`, 0, "vf evaluation run -e ev-polite -t t-1 -p p1"},
+		{"none", `{"evaluations":[]}`, 0, "vf evaluation create --help"},
+		{"three", `{"evaluations":[{"id":"a","name":"A","type":"boolean","enabled":true,"default":false,"description":null},{"id":"b","name":"B","type":"boolean","enabled":true,"default":false,"description":null},{"id":"c","name":"C","type":"boolean","enabled":true,"default":false,"description":null}]}`, 0, "vf evaluation list -p p1"},
+		{"a list that failed", "", 500, "vf evaluation list -p p1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			api := newSessionAPI(t)
+			api.evaluations, api.evalStatus = c.evaluations, c.status
+			home := t.TempDir()
+			if _, errOut, err := api.session(home, false, "start"); err != nil {
+				t.Fatalf("%v\n%s", err, errOut)
+			}
+			id, _ := currentID()
+			api.requests()
+			api.searches = []string{searchAnswer(searchRow{"t-1", id, 0})}
+			out, errOut, err := api.session(home, false, "end")
+			if err != nil {
+				t.Fatalf("%v\n%s%s", err, out, errOut)
+			}
+			if seen, _ := api.requests(); strings.Join(seen, ", ") != "end, search" {
+				t.Errorf("end sent %q, and the evaluation list beside them", seen)
+			}
+			want := []string{"vf transcript get -t t-1 -p p1", c.score}
+			got := nextCommands(errOut)
+			if strings.Join(got, "\n") != strings.Join(want, "\n") {
+				t.Fatalf("end's Next is\n%s\nwant\n%s\n(stderr:\n%s)", strings.Join(got, "\n"), strings.Join(want, "\n"), errOut)
+			}
+			if c.name == "one evaluation" && !strings.Contains(errOut, `"Polite"`) {
+				t.Errorf("the step should name the evaluation:\n%s", errOut)
+			}
+			api.transcript = `{"transcript":{"id":"t-1","sessionID":"` + id + `","turns":[]}}`
+			api.evaluations, api.evalStatus = `{"evaluations":[]}`, 0 // the API is back
+			for _, line := range want {
+				_, errOut, err := runNext(t, api, home, line)
+				if err != nil {
+					t.Errorf("`%s` as written: %v\n%s", line, err, errOut)
+				}
+			}
+			seen, _ := api.requests()
+			if !strings.Contains(strings.Join(seen, ", "), "transcript get") {
+				t.Errorf("the transcript line sent %q", seen)
+			}
+			if c.name == "one evaluation" && !strings.Contains(strings.Join(seen, ", "), "evaluate t-1") {
+				t.Errorf("the evaluation line sent %q", seen)
+			}
+		})
+	}
+}
+
+// Scripts and agents get no Next, so end sends nothing to look evaluations
+// up; nor does a dry run.
+func TestEndLooksUpEvaluationsOnlyForAPerson(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	api.searches = []string{searchAnswer(searchRow{"t-1", "ci-1", 0})}
+	for _, args := range [][]string{{"end", "-s", "ci-1", "-o", "json"}, {"end", "-s", "ci-1", "--dry-run"}} {
+		if _, errOut, err := api.session(home, true, args...); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, errOut)
+		}
+	}
+	if api.evalLists != 0 {
+		t.Errorf("end listed evaluations %d times for an agent", api.evalLists)
+	}
+}
+
+// currentID is the current session of p1/main.
+func currentID() (string, bool) {
+	s, ok := sessions.Current("p1", "main")
+	return s.ID, ok
 }

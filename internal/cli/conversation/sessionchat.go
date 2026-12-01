@@ -76,11 +76,12 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		case said == "":
 			continue
 		case said == endCommand:
+			evals := lookUpEvaluations(cmd, s, opts, scope.ProjectID) // sessionend.go: for the Next line
 			_, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with /end in vf session", "")
 			if err != nil {
 				return err
 			}
-			sayEnded(cmd, scope, rec.ID, transcript)
+			sayEnded(cmd, scope, rec.ID, transcript, evals)
 			return nil
 		case said == newCommand:
 			next, err := startAgain(cmd, s, opts, scope, rec)

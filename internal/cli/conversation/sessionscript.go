@@ -95,6 +95,7 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 		return err
 	}
 	known, _ := answer["transcriptID"].(string)
+	evals := lookUpEvaluations(cmd, s, opts, scope.ProjectID) // sessionend.go: for the Next line
 	_, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with vf session run-script --end", known)
 	if err != nil {
 		return err
@@ -110,7 +111,7 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	sayEnded(cmd, scope, id, transcript)
+	sayEnded(cmd, scope, id, transcript, evals)
 	return nil
 }
 
