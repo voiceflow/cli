@@ -58,6 +58,25 @@ func TestAWordAGroupDoesNotKnowIsAnError(t *testing.T) {
 	}
 }
 
+// `vf knowledge-base add` said only that knowledge-base --help lists its
+// commands, and that lists query: documents are added under vf document
+// (round-6 sweep, human-newcomer:F5, human-kb:F8). It now says where.
+func TestKnowledgeBaseAddPointsAtTheDocumentCommands(t *testing.T) {
+	root := testRoot(t)
+	cmd, err := unknownSubcommand(root, []string{"knowledge-base", "add"})
+	if err == nil {
+		t.Fatal("knowledge-base add should be an unknown command")
+	}
+	x := explainCLIError(cmd, err)
+	want := "Adding to it is under vf document: `vf document --help` lists create-text, create-url and create-table"
+	if !strings.Contains(explained(x), want) {
+		t.Errorf("got:\n%s\nwant a line %q", explained(x), want)
+	}
+	if x := explainCLIError(root, errors.New(`unknown command "workspce" for "vf"`)); strings.Contains(explained(x), "Adding to it") {
+		t.Errorf("only a group that names such commands points at them:\n%s", explained(x))
+	}
+}
+
 func TestUnknownCommandsAndFlagsSuggestTheNearest(t *testing.T) {
 	root := testRoot(t)
 	x := explainCLIError(root, errors.New(`unknown command "workspce" for "vf"`))

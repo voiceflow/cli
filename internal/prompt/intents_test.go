@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // kbTree is the part of vf's tree a newcomer looked through to add an FAQ.
@@ -49,6 +51,39 @@ func TestTheMenuFindsCommandsByWhatTheyDo(t *testing.T) {
 	for _, c := range cases {
 		if got := labels(complete(c.line)); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%q: got %q, want %q", c.line, got, c.want)
+		}
+	}
+}
+
+// "/know" led to knowledge-base, and knowledge-base to query alone: the
+// commands that add documents are under document (round-6 sweep,
+// human-kb:F8). "know" finds them too, and knowledge-base lists them after
+// its own.
+func TestKnowledgeBaseLeadsToAddingDocuments(t *testing.T) {
+	root := kbTree()
+	kb, _, _ := root.Find([]string{"knowledge-base"})
+	kb.Annotations = map[string]string{usage.AddedWith: "document create-text\ndocument create-url\ndocument create-table"}
+	complete := Commands(root, nil)
+	adds := []string{"document create-table", "document create-text", "document create-url"}
+	cases := []struct {
+		line string
+		want []string
+	}{
+		{"/know", append([]string{"knowledge-base"}, adds...)},
+		{"knowledge-base ", append([]string{"query"}, adds...)},
+		{"knowledge-base q", []string{"query"}},
+		{"knowledge-base cr", adds},
+		{"knowledge-base add", adds},
+		{"agent ", []string{"add-workflow", "get"}}, // a group that names none lists its own
+	}
+	for _, c := range cases {
+		if got := labels(complete(c.line)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q: got %q, want %q", c.line, got, c.want)
+		}
+	}
+	for _, s := range complete("knowledge-base ") {
+		if s.Label == "document create-text" && s.From != 0 {
+			t.Errorf("picking it should replace the whole line, from %d", s.From)
 		}
 	}
 }

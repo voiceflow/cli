@@ -238,6 +238,7 @@ func explainCLIError(cmd *cobra.Command, err error) output.Explanation {
 		for _, s := range target.SuggestionsFor(m[1]) {
 			x.Next = append(x.Next, "Did you mean `"+cmp.Or(fixedLine(cmd.Root(), m[1], s), target.CommandPath()+" "+s)+"`?") // typofix.go: the whole line
 		}
+		x.Next = append(x.Next, addedWith(target)...) // addedwith.go: knowledge-base add → vf document
 		x.Next = append(x.Next, "`"+target.CommandPath()+" --help` lists its commands")
 		return x
 	}
