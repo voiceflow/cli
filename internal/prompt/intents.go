@@ -22,11 +22,16 @@
 //
 // Round 8 hid `vf conversation` behind `vf session`, so "conversation", and
 // the words people use for talking to the agent ("chat", "talk"), find the
-// session commands.
+// session commands. Sorted by name they led with `session end`, so Enter on
+// "chat" ended a session, and "chat" no longer found `widget`, the web chat,
+// which its summary had found (round 8: fix-verifier N4). An intent's
+// commands now come in the order it lists them, the likeliest first, and
+// "chat" lists `widget` after the session commands.
 
 package prompt
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -36,12 +41,14 @@ import (
 )
 
 // addingDocuments are the commands that add to the knowledge base.
-var addingDocuments = []string{"document create-text", "document create-url", "document create-table"}
+var addingDocuments = []string{"document create-table", "document create-text", "document create-url"}
 
-// talking are the commands that talk to the agent.
+// talking are the commands that talk to the agent, in the order a person
+// reaches for them: start one, go on in it, end it, script one.
 var talking = []string{"session start", "session send", "session end", "session run-script"}
 
-// intents are words people type for a task, and the commands that do it.
+// intents are words people type for a task, and the commands that do it,
+// in the order the menu offers them.
 var intents = map[string][]string{
 	"upload":    addingDocuments,
 	"add":       addingDocuments,
@@ -52,7 +59,7 @@ var intents = map[string][]string{
 	"website":     {"document create-url"},
 	"spreadsheet": {"document create-table"},
 
-	"chat":         talking,
+	"chat":         append(slices.Clone(talking), "widget"), // the web chat, which its summary found (R8 #49)
 	"talk":         talking,
 	"session":      talking,
 	"conversation": talking, // hidden behind session (round 8)
@@ -63,20 +70,24 @@ var intents = map[string][]string{
 const intentMin = 2
 
 // byIntent is the commands for the intents p starts, skipping those already
-// offered.
+// offered, in the order the intents list them.
 func byIntent(root *cobra.Command, p string, from int, offered []Suggestion) []Suggestion {
 	if len(p) < intentMin {
 		return nil
 	}
-	want := map[string]bool{}
-	for word, paths := range intents {
+	var want []string
+	for _, word := range slices.Sorted(maps.Keys(intents)) {
 		if strings.HasPrefix(word, strings.ToLower(p)) {
-			for _, path := range paths {
-				want[path] = true
+			for _, path := range intents[word] {
+				if !slices.Contains(want, path) {
+					want = append(want, path)
+				}
 			}
 		}
 	}
-	return matching(root, from, offered, func(_ *cobra.Command, path string) bool { return want[path] })
+	out := matching(root, from, offered, func(_ *cobra.Command, path string) bool { return slices.Contains(want, path) })
+	slices.SortStableFunc(out, func(a, b Suggestion) int { return slices.Index(want, a.Label) - slices.Index(want, b.Label) })
+	return out
 }
 
 // addedWith is the commands in other groups that add to what group works
