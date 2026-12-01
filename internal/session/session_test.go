@@ -68,6 +68,13 @@ func TestScopeIsWhatTheContextDoesNotHold(t *testing.T) {
 	if got := Unheld(map[string]string{"environment-id": "e1"}); !got["environment-id"] {
 		t.Error("the context never holds --environment-id")
 	}
+	// Publishing asks which environment even with one current.
+	if got := PublishScope("p1", "main"); got != " -e main" {
+		t.Errorf("a publish keeps -e, got %q", got)
+	}
+	if got := PublishScope("p2", "main"); got != " -p p2 -e main" {
+		t.Errorf("and -p when it isn't current, got %q", got)
+	}
 }
 
 func TestOrganizationShowsOnlyAlone(t *testing.T) {

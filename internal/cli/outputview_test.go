@@ -86,7 +86,7 @@ func TestEnvironmentDiffSaysThePromptIsNotCompared(t *testing.T) {
 		args      []string
 		want, not []string
 	}{
-		{name: "pretty, unchanged", body: unchangedDiff, want: []string{"diff:", sameResources, promptLine}, not: []string{"No differences.", "notCompared"}},
+		{name: "pretty, unchanged", body: unchangedDiff, want: []string{"diff:", sameResources, promptLine, "`vf environment publish -p p1 -e main --name <name>` ships it."}, not: []string{"No differences.", "notCompared", "'vf environment publish'"}},
 		{name: "pretty, changed", body: changedDiff, want: []string{"diff:", promptLine}, not: []string{"No differences", "notCompared"}},
 		{name: "agent mode, unchanged", body: unchangedDiff, agent: true, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},
 		{name: "yaml, unchanged", body: unchangedDiff, args: []string{"-o", "yaml"}, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},

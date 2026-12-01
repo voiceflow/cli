@@ -103,14 +103,9 @@ func unpublished(cmd *cobra.Command) []ui.Tip {
 	project, _ := flagutil.GetStringFlag(cmd, "project-id")
 	alias, _ := flagutil.GetStringFlag(cmd, "environment-alias")
 	question, _ := flagutil.GetStringFlag(cmd, "question")
-	scope := session.Scope(project, alias) // less what the home prompt holds
-	publish := "vf environment publish" + scope
-	if !strings.Contains(publish, " -e ") {
-		publish += " -e " + alias // publishing asks which environment unless told
-	}
 	return []ui.Tip{
-		{Command: "vf knowledge-base query --question " + strconv.Quote(question) + scope, Does: "search the draft, which has every document added"},
-		{Command: publish + " --name <name>", Does: "publish the draft, documents and all"},
+		{Command: "vf knowledge-base query --question " + strconv.Quote(question) + session.Scope(project, alias), Does: "search the draft, which has every document added"},
+		{Command: "vf environment publish" + session.PublishScope(project, alias) + " --name <name>", Does: "publish the draft, documents and all"},
 	}
 }
 

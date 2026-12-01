@@ -66,7 +66,7 @@ func TestAReadyDocumentIsReadyInTheDraft(t *testing.T) {
 	_ = cmd.Flags().Set("overwrite", "true")
 	announceAdded(cmd, ref, ready)
 	got := stderr.String()
-	for _, want := range []string{"Replaced billing.md (d1) · ready in the draft\n", "Next:", `vf environment publish -p p1 -e main --name "Replace billing.md"`, "your live agent"} {
+	for _, want := range []string{"Replaced billing.md (d1) · ready in the draft (SUCCESS)\n", "Next:", `vf environment publish -p p1 -e main --name "Replace billing.md"`, "your live agent"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
@@ -88,9 +88,21 @@ func TestAReadyDocumentIsReadyInTheDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = stderr.String()
-	for _, want := range []string{"billing.md (d1) is ready in the draft (2s)", `vf environment publish -e main --name "Add billing.md"`} {
+	for _, want := range []string{"billing.md (d1) is ready in the draft (SUCCESS, 2s)", `vf environment publish -e main --name "Add billing.md"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}
+
+// A wait said "Waiting up to 5m0s" (R6 #64): durations read as written.
+func TestDurationsReadAsAPersonWritesThem(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		5 * time.Minute: "5m", 30 * time.Minute: "30m", 2 * time.Hour: "2h", 90 * time.Minute: "1h30m",
+		90 * time.Second: "1m30s", 2 * time.Second: "2s", 10 * time.Second: "10s", time.Hour + 10*time.Second: "1h0m10s",
+	} {
+		if got := readable(d); got != want {
+			t.Errorf("readable(%v) = %q, want %q", d, got, want)
 		}
 	}
 }

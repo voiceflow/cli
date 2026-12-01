@@ -106,7 +106,7 @@ func checkWaitFlags(cmd *cobra.Command, _ []string) error {
 	}
 	if maxWait, _ := cmd.Flags().GetDuration(maxWaitFlag); maxWait <= 0 {
 		return usageError(cmd, fmt.Sprintf("--%s must be more than zero, got %s", maxWaitFlag, maxWait),
-			fmt.Sprintf("Pass a duration such as --%s 10m, or drop it to wait up to %s", maxWaitFlag, defaultMaxWait))
+			fmt.Sprintf("Pass a duration such as --%s 10m, or drop it to wait up to %s", maxWaitFlag, readable(defaultMaxWait)))
 	}
 	return nil
 }
@@ -353,7 +353,7 @@ func announceAdded(cmd *cobra.Command, ref docRef, status components.KBDocumentS
 	what := verb(cmd) + " " + ref.call()
 	switch status.Type {
 	case components.KnowledgeBaseDocumentStatusSuccess:
-		sayReady(cmd, what+" · ready in the draft", ref)
+		sayReady(cmd, what+" · ready in the draft (SUCCESS)", ref)
 		return
 	case components.KnowledgeBaseDocumentStatusError:
 		if rateLimited(status) { // ratelimited.go
@@ -384,13 +384,9 @@ func sayReady(cmd *cobra.Command, what string, ref docRef) {
 }
 
 // publish is the command that publishes the draft, the document with it,
-// named for what was done: "Add billing.md". Publishing asks which
-// environment even with one current, so -e stays in the home prompt.
+// named for what was done: "Add billing.md".
 func (d docRef) publish(cmd *cobra.Command) string {
-	c := "vf environment publish" + d.scope()
-	if !strings.Contains(c, " -e ") {
-		c += " -e " + d.alias
-	}
+	c := "vf environment publish" + session.PublishScope(d.projectID, d.alias)
 	did := "Add"
 	switch {
 	case cmd.Name() == "update":
@@ -511,9 +507,22 @@ func showProgress(cmd *cobra.Command, ref docRef, maxWait time.Duration) func() 
 	}
 	spinner := u.Spin(w, "Processing "+what+"…", "ctrl-c stops waiting, not the processing")
 	if !spinner.Active() {
-		fmt.Fprintf(w, "Waiting up to %s for %s to be processed…\n", maxWait, what)
+		fmt.Fprintf(w, "Waiting up to %s for %s to be processed…\n", readable(maxWait), what)
 	}
 	return spinner.Stop
+}
+
+// readable is d as a person writes it: 5m, not Go's 5m0s ("Waiting up to
+// 30m0s", R6 #64); 1m30s and 2s as they are.
+func readable(d time.Duration) string {
+	s := d.String()
+	if d >= time.Minute && d%time.Minute == 0 {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if d >= time.Hour && d%time.Hour == 0 {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
 }
 
 // outcome says how the wait ended, once the answer is printed, and returns
@@ -536,7 +545,7 @@ func (w waited) outcome(cmd *cobra.Command, ref docRef, did string) error {
 			if did != "" {
 				what = did + " " + ref.call() + " · ready in the draft"
 			}
-			sayReady(cmd, fmt.Sprintf("%s (%s)", what, w.took.Round(time.Second)), ref)
+			sayReady(cmd, fmt.Sprintf("%s (SUCCESS, %s)", what, readable(w.took.Round(time.Second))), ref)
 		}
 		return nil
 	case components.KnowledgeBaseDocumentStatusError:
@@ -555,7 +564,7 @@ func (w waited) outcome(cmd *cobra.Command, ref docRef, did string) error {
 			},
 		}, errors.New(message+": "+failureReason(w.status)))
 	}
-	message := fmt.Sprintf("%s was still processing after %s", ref.call(), w.maxWait)
+	message := fmt.Sprintf("%s was still processing after %s", ref.call(), readable(w.maxWait))
 	return output.Report(cmd, output.Explanation{
 		Type:  "timeout",
 		Title: message,

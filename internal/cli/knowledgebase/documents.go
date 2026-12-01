@@ -25,13 +25,13 @@ import (
 const addingDocuments = `Query the knowledge base: the documents your agent answers from.
 
 To add documents, use vf document:
-  vf document create-text --file faq.md
+  vf document create-text --file faq.md -p <id> -e <alias>
       a file: .txt, .md, .pdf or .docx
-  vf document create-url --url https://example.com/faq
+  vf document create-url --url https://example.com/faq -p <id> -e <alias>
       a web page
-  vf document create-table --name Plans --csv plans.csv
+  vf document create-table --name Plans --csv plans.csv -p <id> -e <alias>
       rows of structured data, from a spreadsheet
-  vf document list -o table
+  vf document list -o table -p <id> -e <alias>
       what's in it, and each document's status`
 
 // pointToDocuments says in cmd's help where documents are added, and names

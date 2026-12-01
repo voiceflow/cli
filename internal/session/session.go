@@ -93,6 +93,16 @@ func Scope(projectID, alias string) string {
 	return s
 }
 
+// PublishScope is Scope for `vf environment publish`, which asks which
+// environment even with one current: -e stays.
+func PublishScope(projectID, alias string) string {
+	s := Scope(projectID, alias)
+	if !strings.Contains(s, " -e ") {
+		s += " -e " + alias
+	}
+	return s
+}
+
 // Set makes value current for flag, and clears the narrower levels when it
 // changes. name may be "", which keeps a name already known for value.
 // Nothing happens outside a home prompt.

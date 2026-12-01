@@ -26,7 +26,7 @@ const (
 	neverPublished  = `{"environment":{"name":"Main","alias":"main","isMain":true,"createdAt":"2026-12-01T00:38:00.120Z","trafficPercentage":100,"releases":[` + firstVersion + `]}}`
 	publishedLater  = `{"environment":{"name":"Main","alias":"main","isMain":true,"createdAt":"2026-12-01T00:38:00.120Z","trafficPercentage":100,"releases":[` + firstVersion + `,` + launchRelease + `]}}`
 	twoChangesDiff  = `{"diff":{"created":1,"updated":1,"deleted":0,"resources":[{"type":"agent","id":"a1","name":"Main Agent","change":"updated"},{"type":"variable","id":"v1","name":"order_id","change":"created"}],"truncated":false}}`
-	publishHint     = `Next: vf environment publish -p p1 -e main --name "Website widget"`
+	publishHint     = `Next: vf environment publish -p p1 -e main --name <name>`
 	neverPublishedW = `The widget serves the published version, "First version", made with the project on 2026-12-01 00:38 UTC. Nothing has been published since, so it has none of the edits made after that.`
 )
 
@@ -87,7 +87,7 @@ func TestWidgetSnippetWarnsWhenTheWidgetServesAnOldVersion(t *testing.T) {
 			getSnippet + ", " + getEnv + ", " + getDiff, ""},
 		{"published, draft edited since", publishedLater, twoChangesDiff, false, nil,
 			getSnippet + ", " + getEnv + ", " + getDiff,
-			`The widget serves the published version, "Launch" (2026-12-01 01:10 UTC), and the draft has 2 changes since that it doesn't.`},
+			`The widget serves the published version, "Launch" (2026-12-01 01:10 UTC). The draft has 2 changes since then, which the widget won't show until you publish.`},
 		{"nothing published", `{"environment":{"name":"Main","alias":"main","isMain":true,"createdAt":"2026-12-01T00:38:00.120Z","trafficPercentage":100,"releases":[]}}`,
 			unchangedDiff, false, nil, getSnippet + ", " + getEnv,
 			"Nothing has been published to environment main yet, so the widget has no version to serve."},

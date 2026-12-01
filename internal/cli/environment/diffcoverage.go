@@ -29,9 +29,11 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/client"
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
+	"github.com/voiceflow/cli/internal/session"
 )
 
 // notCompared is what JSON and agent output say the diff leaves out.
@@ -125,5 +127,14 @@ func sayWhatWasCompared(cmd *cobra.Command, res *operations.StableEnvironmentCon
 	if d.Created+d.Updated+d.Deleted == 0 && len(d.Resources) == 0 {
 		fmt.Fprintln(w, u.Fit("No differences in the environment's resources (workflows, playbooks, tools, variables, the agent's instructions and the like).", 0))
 	}
-	fmt.Fprintln(w, u.Fit("Not compared: the agent's global prompt. An edit to it since the last publish doesn't show here; 'vf environment publish' ships it.", 0))
+	fmt.Fprintln(w, u.Fit("Not compared: the agent's global prompt. An edit to it since the last publish doesn't show here; `"+publishLine(cmd)+"` ships it.", 0))
+}
+
+// publishLine is the publish that ships the draft, as it runs when pasted:
+// 'vf environment publish' alone failed, needing -e, -p and --name (round-6
+// sweep, fix-verifier:N3).
+func publishLine(cmd *cobra.Command) string {
+	project, _ := flagutil.GetStringFlag(cmd, "project-id")
+	alias, _ := flagutil.GetStringFlag(cmd, "environment-alias")
+	return "vf environment publish" + session.PublishScope(project, alias) + " --name <name>"
 }

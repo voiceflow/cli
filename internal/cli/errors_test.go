@@ -77,6 +77,18 @@ func TestKnowledgeBaseAddPointsAtTheDocumentCommands(t *testing.T) {
 	}
 }
 
+// `function create --code @missing.js` explained "there is no file
+// lookup_order.js to read for --code; …", a sentence starting lowercase
+// (R6 #64, fix-verifier:N13).
+func TestABadValuesExplanationIsASentence(t *testing.T) {
+	root := testRoot(t)
+	create := find(t, root, "function", "create")
+	x := explainCLIError(create, errors.New(`invalid argument "@lookup_order.js" for "--code" flag: there is no file lookup_order.js to read for --code`))
+	if len(x.Why) != 1 || x.Why[0] != "There is no file lookup_order.js to read for --code." {
+		t.Errorf("why = %q", x.Why)
+	}
+}
+
 func TestUnknownCommandsAndFlagsSuggestTheNearest(t *testing.T) {
 	root := testRoot(t)
 	x := explainCLIError(root, errors.New(`unknown command "workspce" for "vf"`))
@@ -101,7 +113,7 @@ func TestUnknownCommandsAndFlagsSuggestTheNearest(t *testing.T) {
 		t.Errorf("no value: %q", x.Title)
 	}
 	x = explainCLIError(create, errors.New(`invalid argument "maybe" for "-d, --debug" flag: strconv.ParseBool: parsing "maybe": invalid syntax`))
-	if x.Title != `invalid value for --debug: "maybe"` || x.Why[0] != "invalid syntax." {
+	if x.Title != `invalid value for --debug: "maybe"` || x.Why[0] != "Invalid syntax." {
 		t.Errorf("bad bool: %+v", x)
 	}
 }

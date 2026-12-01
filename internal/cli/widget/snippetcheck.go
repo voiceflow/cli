@@ -46,9 +46,6 @@ import (
 // one made with it: the API makes "First version" within a second.
 const madeWith = time.Minute
 
-// releaseName is the name the publish hint gives the release.
-const releaseName = "Website widget"
-
 // showSnippet prints get-snippet's result: bare for a person, as the API
 // sent it otherwise. Then it warns if the widget would serve an old version.
 func showSnippet(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableWidgetControllerGetSnippetRequest, res *operations.StableWidgetControllerGetSnippetResponse) error {
@@ -137,22 +134,18 @@ func servesOldVersion(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias 
 		them = "change"
 	}
 	return publishWarning(projectID, alias, fmt.Sprintf(
-		"The widget serves the published version, %q (%s), and the draft has %d %s since that it doesn't.",
+		"The widget serves the published version, %q (%s). The draft has %d %s since then, which the widget won't show until you publish.",
 		newest.Name, stamp(newest.CreatedAt), changes, them)), true
 }
 
-// publishWarning is msg with the publish that fixes it as Next.
+// publishWarning is msg with the publish that fixes it as Next, less the
+// project the home prompt holds. The release is yours to name: every
+// warning named it "Website widget", whatever it held (R6 #64).
 func publishWarning(projectID, alias, msg string) flagutil.Warning {
-	// Less the project the home prompt holds. Publishing asks which
-	// environment even with one current, so -e stays.
-	publish := "vf environment publish" + session.Scope(projectID, alias)
-	if !strings.Contains(publish, " -e ") {
-		publish += " -e " + alias
-	}
 	return flagutil.Warning{
 		Type:    "widget_serves_old_version",
 		Message: msg,
-		Hints:   []string{"Next: " + publish + ` --name "` + releaseName + `"`},
+		Hints:   []string{"Next: vf environment publish" + session.PublishScope(projectID, alias) + " --name <name>"},
 	}
 }
 
