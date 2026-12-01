@@ -51,7 +51,8 @@ func (f *fakePicker) register(flag, noun string, needs ...string) *fakePicker {
 }
 
 // pickSession is a picking for a command named name with the given string flags,
-// whose lists pick choose(title) and whose inputs type typed.
+// whose lists pick choose(title) and whose inputs type typed. A name of two
+// words is a command in a group: "project delete".
 type pickSession struct {
 	*picking
 	out    *bytes.Buffer
@@ -62,7 +63,7 @@ type pickSession struct {
 }
 
 func newSession(name string, flags ...string) *pickSession {
-	cmd := &cobra.Command{Use: name}
+	cmd := command(name)
 	for _, f := range flags {
 		cmd.Flags().String(f, "", "")
 	}
@@ -82,6 +83,16 @@ func newSession(name string, flags ...string) *pickSession {
 			return nil
 		}}
 	return s
+}
+
+// command is a command named name, in its group when name has two words.
+func command(name string) *cobra.Command {
+	words := strings.Fields(name)
+	cmd := &cobra.Command{Use: words[len(words)-1]}
+	if len(words) > 1 {
+		(&cobra.Command{Use: words[0]}).AddCommand(cmd)
+	}
+	return cmd
 }
 
 func fields(flags ...string) []fieldInfo {
@@ -111,7 +122,7 @@ func TestPickersRunInTheOrderTheyNeed(t *testing.T) {
 	projects := (&fakePicker{choices: []Choice{{Value: "p1", Name: "Bot A"}, {Value: "p2", Name: "Bot B"}}}).register("project-id", "project", "workspace-id")
 	envs := (&fakePicker{choices: []Choice{{Value: "production", Name: "Production"}}}).register("environment-alias", "environment", "project-id")
 
-	s := newSession("publish", "environment-alias", "name", "project-id")
+	s := newSession("environment publish", "environment-alias", "name", "project-id")
 	s.picks["Project"] = "p2"
 	s.picks["Environment"] = "production"
 	rest, err := s.fill(fields("environment-alias", "name", "project-id"))
@@ -146,9 +157,26 @@ func TestALoneChoiceIsTakenWhenNothingChanges(t *testing.T) {
 	if len(s.shown) != 0 || flag(s, "workspace-id") != "w1" {
 		t.Errorf("one workspace and a list command: take it. shown %q, flag %q", s.shown, flag(s, "workspace-id"))
 	}
-	for _, verb := range []string{"delete", "publish", "merge", "update-traffic-split"} {
-		if !changesWhatItPicks(&cobra.Command{Use: verb}) {
-			t.Errorf("%s should always show the list", verb)
+	(&fakePicker{}).register("project-id", "project")
+	(&fakePicker{}).register("environment-alias", "environment")
+	for _, c := range []struct {
+		cmd, flag string
+		changes   bool
+	}{
+		{"project delete", "project-id", true},
+		{"workspace update", "workspace-id", true},
+		{"environment publish", "environment-alias", true},
+		{"environment update-traffic-split", "environment-alias", true},
+		// Where the change happens isn't what it changes.
+		{"environment publish", "project-id", false},
+		{"document delete", "project-id", false},
+		{"document update", "environment-alias", false},
+		{"agent update", "project-id", false},
+		{"phone-number delete", "workspace-id", false},
+		{"project get", "project-id", false},
+	} {
+		if got := changesWhatItPicks(command(c.cmd), c.flag); got != c.changes {
+			t.Errorf("%s --%s: changes what it picks %v, want %v", c.cmd, c.flag, got, c.changes)
 		}
 	}
 }
@@ -292,7 +320,7 @@ func TestDeletingAsksWithTheCurrentOneFirst(t *testing.T) {
 	(&fakePicker{choices: []Choice{{Value: "p1", Name: "Bot A"}, {Value: "p2", Name: "Bot B"}}}).register("project-id", "project")
 	session.Set("project-id", "p2", "Bot B")
 
-	s := newSession("delete", "project-id")
+	s := newSession("project delete", "project-id")
 	var first string
 	s.choose = func(title, _ string, options []huh.Option[string], value *string) error {
 		s.shown = append(s.shown, title)
@@ -304,6 +332,54 @@ func TestDeletingAsksWithTheCurrentOneFirst(t *testing.T) {
 	}
 	if !reflect.DeepEqual(s.shown, []string{"Project"}) || first != "p2" || flag(s, "project-id") != "p2" {
 		t.Errorf("delete should ask, starting on the current one: shown %q, first %q, flag %q", s.shown, first, flag(s, "project-id"))
+	}
+}
+
+// Updating or deleting a document, or updating the agent, changes something
+// in the current project, not the project: the current project and
+// environment are used, and only a list for what it changes would ask. The
+// prompt used to list every project in the workspace (two of them named like
+// the one in use) and then an environment list with one row.
+func TestUpdateAndDeleteUseTheCurrentProject(t *testing.T) {
+	isolatePicks(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	projects := (&fakePicker{choices: []Choice{{Value: "p1", Name: "Northwind"}, {Value: "p2", Name: "Northwind Coffee Support"}, {Value: "p3", Name: "Northwind Coffee Support"}}}).register("project-id", "project")
+	envs := (&fakePicker{choices: []Choice{{Value: "main", Name: "Main", Default: true}}}).register("environment-alias", "environment", "project-id")
+	pickers["environment-alias"] = Picker{Noun: "environment", Plural: "environments", Needs: []string{"project-id"}, DefaultIs: "the main one", List: pickers["environment-alias"].List}
+	session.Set("project-id", "p1", "Northwind")
+
+	// The lone environment is taken and becomes current, so the commands
+	// after the first take it from the context.
+	env := "Using environment Main (main), the only one"
+	for _, name := range []string{"document delete", "document update", "agent update"} {
+		s := newSession(name, "project-id", "environment-alias", "document-id")
+		rest, err := s.fill(fields("document-id", "project-id", "environment-alias"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(s.shown) != 0 || flag(s, "project-id") != "p1" || flag(s, "environment-alias") != "main" {
+			t.Errorf("%s: shown %q, project %q, environment %q", name, s.shown, flag(s, "project-id"), flag(s, "environment-alias"))
+		}
+		if !reflect.DeepEqual(names(rest), []string{"document-id"}) {
+			t.Errorf("%s: the form should ask only for what it changes, got %q", name, names(rest))
+		}
+		if out := s.out.String(); !strings.Contains(out, "Using project Northwind (p1), the current one") || !strings.Contains(out, env) {
+			t.Errorf("%s: should say %q, said %q", name, env, out)
+		}
+		env = "Using environment Main (main), the current one"
+	}
+	if len(projects.calls) != 0 || len(envs.calls) != 1 {
+		t.Errorf("projects listed %d times, environments %d", len(projects.calls), len(envs.calls))
+	}
+
+	// Deleting the environment itself still asks which, the current one first.
+	del := newSession("environment delete", "project-id", "environment-alias")
+	if _, err := del.fill(fields("project-id", "environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(del.shown, []string{"Environment"}) || flag(del, "project-id") != "p1" {
+		t.Errorf("environment delete: shown %q, project %q", del.shown, flag(del, "project-id"))
 	}
 }
 
@@ -375,7 +451,7 @@ func TestTheMainEnvironmentIsTheDefault(t *testing.T) {
 		t.Errorf("a read takes the main environment: flag %q, shown %q, said %q", flag(read, "environment-alias"), read.shown, read.out.String())
 	}
 
-	publish := newSession("publish", "environment-alias")
+	publish := newSession("environment publish", "environment-alias")
 	publish.picks["Environment"] = "staging"
 	if _, err := publish.fill(fields("environment-alias")); err != nil {
 		t.Fatal(err)
@@ -392,7 +468,7 @@ func TestFillNoteSaysWhatFillsAFlag(t *testing.T) {
 	t.Cleanup(session.Stop)
 	(&fakePicker{}).register("project-id", "project")
 	pickers["environment-alias"] = Picker{Noun: "environment", Plural: "environments", DefaultIs: "the main one"}
-	read, publish := &cobra.Command{Use: "read-instructions"}, &cobra.Command{Use: "publish"}
+	read, publish, del := command("agent read-instructions"), command("environment publish"), command("project delete")
 
 	for _, c := range []struct {
 		cmd        *cobra.Command
@@ -411,8 +487,11 @@ func TestFillNoteSaysWhatFillsAFlag(t *testing.T) {
 	if got := FillNote(read, "project-id"); got != "uses Help bot (current)" {
 		t.Errorf("the current project: %q", got)
 	}
-	if got := FillNote(publish, "project-id"); got != "you pick it from a list" {
-		t.Errorf("publishing asks even with a current project, so it says so: %q", got)
+	if got := FillNote(publish, "project-id"); got != "uses Help bot (current)" {
+		t.Errorf("publishing changes an environment, not the project it is in: %q", got)
+	}
+	if got := FillNote(del, "project-id"); got != "you pick it from a list" {
+		t.Errorf("deleting a project asks which even with a current one, so it says so: %q", got)
 	}
 }
 

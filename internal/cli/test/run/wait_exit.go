@@ -8,7 +8,9 @@
 // still going when the wait stopped, or a run ID that wasn't found makes the
 // command exit non-zero (6, 5 and 4: internal/output/exitcode.go), and the
 // error says which. -o json and --jq skip decoding the response, so the
-// verdict reads the raw body and puts it back to be printed as before.
+// verdict reads the raw body and puts it back to be printed as before. When
+// every run passed, a person at a terminal gets a ✓ line saying so, as a
+// failure ends with its ✗ line.
 
 package run
 
@@ -106,7 +108,20 @@ func runsOutcome(cmd *cobra.Command, w *components.StableTestRunWaitResponse) er
 			fmt.Sprintf("%d of the runs asked for weren't found: %s", len(w.NotFoundRunIDs), strings.Join(w.NotFoundRunIDs, ", ")),
 			[]string{"Pass each run's id from 'vf test run create', not its testID"})
 	}
+	output.Done(cmd, passed(len(w.Runs), "")) // done.go: a ✓ line, as a failure ends with ✗
 	return nil
+}
+
+// passed is the line that says all n runs passed, in suite when it is one;
+// "" for no runs.
+func passed(n int, suite string) string {
+	switch {
+	case n == 0:
+		return ""
+	case suite != "":
+		return fmt.Sprintf("%d of %d runs in suite %s passed", n, n, suite)
+	}
+	return fmt.Sprintf("%d of %d runs passed", n, n)
 }
 
 func quoteAll(values []string) []string {

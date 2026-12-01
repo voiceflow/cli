@@ -28,6 +28,7 @@ func prettyPrint(w io.Writer, content interface{}, colorize bool) error {
 		_, err = fmt.Fprintln(w, string(data))
 		return err
 	}
+	parsed = shapeForPretty(parsed, colorize) // prettyshape.go: [] and {} on their key's line; a multi-line string indented under it
 
 	pp := &prettyPrinter{w: w, colorize: colorize}
 	pp.printValue(parsed, 0)

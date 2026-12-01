@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/voiceflow/cli/internal/prompt"
 )
 
 // sendServer answers every conversation turn with answer, and records each
@@ -93,7 +95,8 @@ func TestSendWithNothingToSendNamesText(t *testing.T) {
 		if err == nil {
 			t.Fatalf("agent=%v: no error", agent)
 		}
-		if !strings.Contains(errOut, "needs something to send: --text or --action") || !strings.Contains(errOut, "--text <message>") {
+		// The command line keeps the flags runSend gives (missingflags.go).
+		if !strings.Contains(errOut, "needs --text (or --action)") || !strings.Contains(errOut, "--user-id u1 --version-param published --text <value>") {
 			t.Errorf("agent=%v: the error doesn't offer --text:\n%s", agent, errOut)
 		}
 		if n := len(bodies()); n != 0 {
@@ -115,5 +118,23 @@ func TestSendHelpLeadsWithText(t *testing.T) {
 	first, _, _ := strings.Cut(strings.TrimSpace(send.Example), "\n")
 	if !strings.Contains(first, "--text '") || strings.Contains(first, "--action") {
 		t.Errorf("the first example doesn't send typed words with --text alone: %s", first)
+	}
+}
+
+// The home prompt's flag menu leads with --text too: it led with --action's
+// JSON union, and --text came last, under "↓ 3 more".
+func TestSendFlagMenuLeadsWithText(t *testing.T) {
+	root, err := NewRootCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	menu := prompt.Commands(root, nil)("conversation send ")
+	if len(menu) == 0 || menu[0].Label != "--text" || !menu[0].Required {
+		t.Fatalf("the menu doesn't lead with --text: %+v", menu)
+	}
+	for _, s := range menu {
+		if s.Label == "--action" && s.Required {
+			t.Errorf("--action is still marked required: %+v", s)
+		}
 	}
 }

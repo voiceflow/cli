@@ -3,6 +3,7 @@
 package prompt
 
 import (
+	"errors"
 	"io"
 	"strconv"
 	"strings"
@@ -38,6 +39,11 @@ type Options struct {
 // the selection.
 const maxRows = 8
 
+// ErrCanceled comes back with a line when Ctrl-C was pressed with the Enter
+// that ran it, so close behind that both were read at once: the line is to
+// be stopped, not run.
+var ErrCanceled = errors.New("canceled as it was entered")
+
 // Read shows the prompt and returns the line that was entered. ok is false
 // when the person left instead: Ctrl-D, or Ctrl-C twice, on an empty line.
 //
@@ -52,6 +58,9 @@ func Read(opts Options) (line string, ok bool, err error) {
 		return "", false, err
 	}
 	fm := final.(*model)
+	if fm.canceled {
+		return fm.line, true, ErrCanceled
+	}
 	return fm.line, !fm.exited, nil
 }
 
@@ -82,6 +91,7 @@ type model struct {
 	hit       int    // the history line it found, or -1
 
 	done, exited bool
+	canceled     bool // Ctrl-C came in with the Enter: ErrCanceled
 	line         string
 }
 
@@ -131,6 +141,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.done {
+		// A key read with the Enter that ran the line. Ctrl-C there means
+		// stop it, as it does a moment later, once the line runs.
+		m.canceled = m.canceled || (k.String() == "ctrl+c" && !m.exited)
+		return m, nil
+	}
 	if m.searching {
 		return m.searchKey(k)
 	}

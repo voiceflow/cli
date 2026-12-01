@@ -9,16 +9,24 @@
 //
 // Nothing says the draft is stale before a run, so vf compiles it whenever a
 // conversation with the draft starts: before every run-script, and before a
-// send that launches. A send later in a conversation keeps its build, but if
-// its turn still ran a stale one, vf compiles right after and says so, so the
-// next turn runs the edits. --no-compile runs whatever was last compiled.
-// The published version is a release, and is never compiled.
+// send that starts one. A send starts a conversation when it launches, and
+// when its user has none going: a user ID new to the agent, or one whose
+// conversation ended, has an empty stack, and the runtime starts afresh. The
+// first `--text` to a new user ID used to run the old build, because only a
+// launch counted as a start, though help said "when a conversation starts".
+//
+// A send later in a conversation keeps its build: nothing cheap says the
+// draft changed since. If its turn ran a stale one, vf compiles right after
+// and says so, so the next turn runs the edits. --no-compile runs whatever
+// was last compiled. The published version is a release, and is never
+// compiled.
 
 package conversation
 
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -34,10 +42,21 @@ import (
 
 const noCompileFlag = "no-compile"
 
-// addNoCompileFlag lets cmd run the draft as last compiled.
+// addNoCompileFlag lets cmd run the draft as last compiled, and says when vf
+// compiles it otherwise.
 func addNoCompileFlag(cmd *cobra.Command) {
-	cmd.Flags().Bool(noCompileFlag, false, "Run the draft as last compiled. Without it, vf compiles the draft first when a conversation starts, so it runs your latest edits.")
+	usage := "Run the draft as last compiled. Without it, vf compiles the draft first, so the script runs your latest edits."
+	if cmd.Name() == "send" {
+		usage = "Run the draft as last compiled. Without it, vf compiles the draft before a turn that starts a conversation (a launch, or the first message to a user ID with no conversation going), and right after a later turn that ran an older build."
+		cmd.Long += "\n\n" + sendCompiles
+	}
+	cmd.Flags().Bool(noCompileFlag, false, usage)
 }
+
+// sendCompiles is what send's help says about compiling the draft.
+const sendCompiles = `With the draft, vf compiles it before a turn that starts a conversation, so that turn runs your latest edits. A launch starts one, and so does a message to a user ID with no conversation going: one new to the agent, or one whose conversation ended. vf reads the user's state to tell.
+
+A later turn runs the draft as last compiled: nothing says before it whether you edited the agent since. If it ran an older build, vf compiles right after it and warns, so the next turn runs your edits; a new --user-id runs them at once. --no-compile skips all of this. The published version is never compiled.`
 
 // compileBeforeScript compiles the draft before run-script, which always
 // starts a new conversation.
@@ -48,13 +67,45 @@ func compileBeforeScript(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operation
 	return compileDraft(cmd, s, req.ProjectID, req.EnvironmentAlias)
 }
 
-// compileBeforeSend compiles the draft before a send that launches a
-// conversation.
+// compileBeforeSend compiles the draft before a send that starts a
+// conversation: a launch, or any action to a user with no conversation
+// going.
 func compileBeforeSend(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableConversationControllerSendRequest) error {
-	if string(req.Body.Version) != "draft" || actionType(req.Body.Action) != "launch" {
+	if string(req.Body.Version) != "draft" || skipCompile(cmd) {
+		return nil
+	}
+	if actionType(req.Body.Action) != "launch" && !startsConversation(cmd, s, req) {
 		return nil
 	}
 	return compileDraft(cmd, s, req.ProjectID, req.EnvironmentAlias)
+}
+
+// startsConversation reports whether req's user has no conversation going,
+// so that the runtime starts one for it: the user's state has an empty
+// stack, as it has for a user ID it hasn't met (it answers 200 with an empty
+// state) and after a conversation ends. A state vf can't read counts as a
+// conversation going, so the send goes on as it would have and says what's
+// wrong; a 404 counts as none.
+func startsConversation(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableConversationControllerSendRequest) bool {
+	ctx := client.WithSpinnerMessage(cmd.Context(), "Reading the conversation…")
+	res, err := s.Conversation.State.Get(ctx, operations.StableConversationStateControllerGetRequest{
+		UserID:           req.UserID,
+		ProjectID:        req.ProjectID,
+		EnvironmentAlias: req.EnvironmentAlias,
+		Version:          operations.StableConversationStateControllerGetVersionDraft,
+	}, operations.WithSkipDeserialization())
+	if err != nil {
+		return output.StatusCode(err) == http.StatusNotFound
+	}
+	var answer struct {
+		State struct {
+			Stack []json.RawMessage `json:"stack"`
+		} `json:"state"`
+	}
+	if !output.PeekJSON(res.HTTPMeta.Response, &answer) {
+		return false
+	}
+	return len(answer.State.Stack) == 0
 }
 
 // compileAfterStaleSend reads a send's answer before it is printed. When the

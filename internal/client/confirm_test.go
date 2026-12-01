@@ -19,7 +19,7 @@ func (c *recordingClient) Do(req *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
 }
 
-func withBeforeChange(t *testing.T, hook func(*cobra.Command, *http.Request) error) {
+func withBeforeChange(t *testing.T, hook func(*cobra.Command, *http.Request, HTTPClient) error) {
 	t.Helper()
 	saved := BeforeChange
 	BeforeChange = hook
@@ -40,7 +40,7 @@ func TestBeforeChangeRunsOnceBeforeTheFirstChange(t *testing.T) {
 	cmd := &cobra.Command{Use: "delete"}
 	cmd.Flags().Bool("dry-run", false, "")
 	var hooked []string
-	withBeforeChange(t, func(_ *cobra.Command, req *http.Request) error {
+	withBeforeChange(t, func(_ *cobra.Command, req *http.Request, _ HTTPClient) error {
 		hooked = append(hooked, req.Method)
 		return nil
 	})
@@ -59,11 +59,32 @@ func TestBeforeChangeRunsOnceBeforeTheFirstChange(t *testing.T) {
 	}
 }
 
+// The hook can read before it asks (the name of what a delete removes),
+// with the command's own client, and that read doesn't ask again.
+func TestBeforeChangeCanReadFirst(t *testing.T) {
+	cmd := &cobra.Command{Use: "delete"}
+	cmd.Flags().Bool("dry-run", false, "")
+	hooked := 0
+	withBeforeChange(t, func(_ *cobra.Command, req *http.Request, read HTTPClient) error {
+		hooked++
+		get, _ := http.NewRequest(http.MethodGet, req.URL.String(), nil)
+		_, err := read.Do(get)
+		return err
+	})
+	inner := &recordingClient{}
+	if err := send(t, WrapClientForConfirm(cmd, inner), http.MethodDelete); err != nil {
+		t.Fatal(err)
+	}
+	if hooked != 1 || len(inner.sent) != 2 || inner.sent[0] != http.MethodGet || inner.sent[1] != http.MethodDelete {
+		t.Errorf("hooked %d times, sent %q", hooked, inner.sent)
+	}
+}
+
 func TestAnErrorFromBeforeChangeSendsNothing(t *testing.T) {
 	cmd := &cobra.Command{Use: "delete"}
 	cmd.Flags().Bool("dry-run", false, "")
 	no := errors.New("no")
-	withBeforeChange(t, func(*cobra.Command, *http.Request) error { return no })
+	withBeforeChange(t, func(*cobra.Command, *http.Request, HTTPClient) error { return no })
 	inner := &recordingClient{}
 	if err := send(t, WrapClientForConfirm(cmd, inner), http.MethodDelete); !errors.Is(err, no) {
 		t.Errorf("the hook's error should come back, got %v", err)
@@ -77,7 +98,7 @@ func TestADryRunNeverAsks(t *testing.T) {
 	cmd := &cobra.Command{Use: "delete"}
 	cmd.Flags().Bool("dry-run", false, "")
 	_ = cmd.Flags().Set("dry-run", "true")
-	withBeforeChange(t, func(*cobra.Command, *http.Request) error {
+	withBeforeChange(t, func(*cobra.Command, *http.Request, HTTPClient) error {
 		t.Error("a dry run sends nothing, so it should not ask")
 		return nil
 	})

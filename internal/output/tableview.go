@@ -27,7 +27,9 @@
 // So the table is now built from the response's JSON, as -o json prints it:
 // a union is the kind the API returned. Its columns are every row's plain
 // fields, in the order the API sends them, plus the name, title, type,
-// status, message or text of a field that is an object, one level down.
+// status, message or text of a field that is an object, one level down. A
+// message two containers down (a test run's log: payload.payload.message,
+// or the user's words at payload.payload) is brought up to that level.
 // `status: {"type": "SUCCESS"}` is a STATUS column. A column no row has a
 // value for is left out, and id, name, type, status and message come first.
 //
@@ -216,6 +218,34 @@ func promotedFields(obj *jsonObject) []string {
 // "type" is the row's type, not theirs.
 var containers = map[string]bool{"data": true, "payload": true}
 
+// liftNestedText gives a row whose text sits in a container inside a
+// container a message one level down, where a column reaches it. A test
+// run's log holds what the user said at payload.payload and what the agent
+// said at payload.payload.message, so its table showed every turn's type
+// and not one word of it.
+func liftNestedText(row *jsonObject) {
+	for _, outer := range []string{"payload", "data"} {
+		obj, ok := row.values[outer].(*jsonObject)
+		if !ok || obj.values["message"] != nil || obj.values["text"] != nil {
+			continue
+		}
+		for _, inner := range []string{"payload", "data"} {
+			text, _ := obj.values[inner].(string)
+			if in, ok := obj.values[inner].(*jsonObject); ok {
+				text, _ = in.values["message"].(string)
+				if text == "" {
+					text, _ = in.values["text"].(string)
+				}
+			}
+			if text != "" {
+				obj.keys = append(obj.keys, "message")
+				obj.values["message"] = text
+				break
+			}
+		}
+	}
+}
+
 // firstColumns come before the rest, in this order.
 var firstColumns = []string{"id", "name", "title", "type", "status", "message", "text"}
 
@@ -238,6 +268,7 @@ func printRows(out io.Writer, items []any, width int) error {
 	var rows []*jsonObject
 	for _, item := range items {
 		if row, ok := item.(*jsonObject); ok {
+			liftNestedText(row)
 			rows = append(rows, row)
 		}
 	}

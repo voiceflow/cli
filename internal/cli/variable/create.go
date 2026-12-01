@@ -33,6 +33,7 @@ func initCreateCmd(parent *cobra.Command) error {
 		Example: "  vf variable create --project-id <id> --environment-alias <value> --name <value> --color-param black",
 		RunE:    runCreateCmd,
 	}
+	optionalColor(cmd, createCmdMeta) // color.go: a new variable gets the editor's default color
 	flagutil.RegisterFlags(cmd, createCmdMeta)
 	if err := flagutil.ValidateMeta[operations.StableVariableControllerCreateV2Request](createCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create: %w", err)
@@ -56,6 +57,7 @@ func runCreateCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	defaultColor(req) // color.go: #515A63 when no color is given
 	s, err := client.NewClient(cmd)
 	if err != nil {
 		return err

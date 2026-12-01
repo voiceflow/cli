@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -13,19 +14,19 @@ import (
 	"github.com/voiceflow/cli/internal/output"
 )
 
-// `vf variable create -p p1 -n "two words"` is missing two flags, and one run
+// `vf function create -p p1 -n "two words"` is missing two flags, and one run
 // names both, and the command line keeps the flags already given.
 func TestEveryMissingFlagIsNamedInOneRun(t *testing.T) {
-	x := runWithStdin(t, "", "variable", "create", "-p", "p1", "-n", "two words")
+	x := runWithStdin(t, "", "function", "create", "-p", "p1", "-n", "two words")
 	if x.Type != "missing_flag" {
 		t.Fatalf("type = %q:\n%s", x.Type, explained(x))
 	}
 	all := explained(x)
 	for _, want := range []string{
-		"vf variable create needs --environment-alias and --color-param",
+		"vf function create needs --environment-alias and --code",
 		"--no-interactive is set, so vf didn't ask for them.",
 		"`vf environment list` shows the values --environment-alias takes",
-		"Pass them: `vf variable create --name \"two words\" --project-id p1 --environment-alias <value> --color-param <value>`",
+		"Pass them: `vf function create --name \"two words\" --project-id p1 --environment-alias <value> --code <value>`",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in:\n%s", want, all)
@@ -41,13 +42,13 @@ func TestMissingFlagsAreDetailsInJSON(t *testing.T) {
 	root := testRoot(t)
 	t.Setenv("FORCE_AGENT_MODE", "1")
 	output.InitAgentMode(root)
-	create := find(t, root, "variable", "create")
-	x := explainMissingFlags(create, []string{"environment-alias", "color-param"})
+	create := find(t, root, "function", "create")
+	x := explainMissingFlags(create, []string{"environment-alias", "code"})
 	var flags []string
 	for _, d := range x.Details {
 		flags = append(flags, d.Flag)
 	}
-	if strings.Join(flags, " ") != "--environment-alias --color-param" {
+	if strings.Join(flags, " ") != "--environment-alias --code" {
 		t.Errorf("details = %+v", x.Details)
 	}
 }
@@ -88,6 +89,59 @@ func TestAndList(t *testing.T) {
 		if got := andList(items); got != want {
 			t.Errorf("andList(%v) = %q", items, got)
 		}
+	}
+}
+
+// `conversation send` missing only the action said "Say something: 'vf
+// conversation send --text <message>'", which dropped -p -e -u -v, and gave
+// agent mode no details. It now gets the same error as any missing flag.
+func TestOnlyAMissingActionKeepsTheFlagsGiven(t *testing.T) {
+	given := []string{"conversation", "send", "-p", "p1", "-e", "main", "-u", "u1", "-v", "draft"}
+	line := "vf conversation send --environment-alias main --project-id p1 --user-id u1 --version-param draft --text <value>"
+
+	x := runWithStdin(t, "", given...)
+	all := explained(x)
+	for _, want := range []string{"vf conversation send needs --text (or --action)", "Pass it: `" + line + "`"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %q in:\n%s", want, all)
+		}
+	}
+	if x.Type != "missing_flag" {
+		t.Errorf("type = %q", x.Type)
+	}
+
+	t.Setenv("HOME", t.TempDir())
+	output.ResetAgentMode()
+	t.Cleanup(output.ResetAgentMode)
+	root, err := NewRootCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr strings.Builder
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+	root.SetIn(strings.NewReader(""))
+	root.SetArgs(append(given, "--agent-mode", "--no-interactive"))
+	err = renderError(root.ExecuteC())
+	if output.ExitCode(err) != output.ExitUsage {
+		t.Errorf("exit %d, want %d", output.ExitCode(err), output.ExitUsage)
+	}
+	var e struct {
+		Type    string   `json:"error_type"`
+		Hints   []string `json:"hints"`
+		Details []struct {
+			Flag    string `json:"flag"`
+			Message string `json:"message"`
+		} `json:"details"`
+	}
+	if err := json.Unmarshal([]byte(stderr.String()), &e); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, stderr.String())
+	}
+	if e.Type != "missing_flag" || len(e.Details) != 1 || e.Details[0].Flag != "--action" || e.Details[0].Message != "required, or --text" {
+		t.Errorf("error_type %q, details %+v", e.Type, e.Details)
+	}
+	if !strings.Contains(strings.Join(e.Hints, "\n"), "'"+line+"'") {
+		t.Errorf("hints = %q, want the command line %q", e.Hints, line)
 	}
 }
 

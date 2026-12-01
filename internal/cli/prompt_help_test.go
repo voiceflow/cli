@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/ui"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // promptHelp runs `vf <args> --help` with the prompt's help in place, as
@@ -46,7 +47,7 @@ func TestPromptHelpForAGroupListsItsCommands(t *testing.T) {
 		t.Errorf("help should open with what the group is for:\n%s", got)
 	}
 	for _, c := range helpChildren(workflow) {
-		if !strings.Contains(got, "  "+c.Name()+" ") || !strings.Contains(got, c.Short) {
+		if !strings.Contains(got, "  "+c.Name()+" ") || !strings.Contains(got, usage.SummaryOf(c)) {
 			t.Errorf("help is missing %q:\n%s", c.Name(), got)
 		}
 	}
@@ -110,7 +111,7 @@ func TestHelpOutsideThePromptIsUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := help(root, "environment", "publish"); !strings.Contains(got, "Output:") || !strings.Contains(got, "--jq string") {
+	if got := help(root, "environment", "publish"); !strings.Contains(got, "Global Flags:") || !strings.Contains(got, "--jq") {
 		t.Errorf("help outside the prompt lost the global flags:\n%s", got)
 	}
 
@@ -119,7 +120,7 @@ func TestHelpOutsideThePromptIsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	output.InitAgentMode(root)
-	if got := help(root, "environment", "publish"); !strings.Contains(got, "Output:") || !strings.Contains(got, "--jq string") {
+	if got := help(root, "environment", "publish"); !strings.Contains(got, "Global Flags:") || !strings.Contains(got, "--jq") {
 		t.Errorf("agent mode inside the prompt should get Cobra's help:\n%s", got)
 	}
 }

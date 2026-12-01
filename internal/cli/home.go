@@ -75,14 +75,21 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	complete := prompt.CommandsFilling(cmd.Root(), homeWords, interactive.FillNote)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
+	ints := catchInterrupts()        // before the first prompt gives the terminal back
+	defer ints.stop()
 	for {
 		placeholder := placeholderFor(state)
 		fmt.Fprintln(out)
-		line, ok, err := prompt.Read(prompt.Options{
+		ints.drop() // a Ctrl-C from before the prompt was for a line that has ended
+		line, ok, err := readLine(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
 			Complete: complete, History: history, Placeholder: placeholder,
 			Keys: homeKeys, Context: session.Label(),
 		})
+		canceled := errors.Is(err, prompt.ErrCanceled) // Ctrl-C came in with the Enter
+		if canceled {
+			err = nil
+		}
 		if err != nil || !ok {
 			return err
 		}
@@ -94,6 +101,11 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		kept := forHistory(cmd.Root(), line) // historysecret.go: no secret's value on ↑
 		if len(history) == 0 || history[len(history)-1] != kept {
 			history = append(history, kept)
+		}
+		if canceled { // kept for ↑, but not run
+			saveHistory(histFile, kept)
+			fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
+			continue
 		}
 
 		args, err := prompt.SplitArgs(line)
@@ -122,20 +134,25 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			continue
 		}
 		saveHistory(histFile, kept)
+		ctx, done := ints.line()
 		if args[0] == "use" {
-			use(cmd, u, args[1:])
-			continue
+			use(ctx, cmd, u, args[1:])
+		} else {
+			runLine(ctx, u, args)
 		}
-		runLine(u, args)
+		done()
 		state = signInState(cmd) // a line may have signed in or out
 	}
 }
 
+// readLine reads the prompt's next line; a var so tests can type it.
+var readLine = prompt.Read
+
 // runLine runs one line as its own vf invocation: a fresh command tree, with
 // the agent mode and config of the last line cleared, so no flag or setting
 // leaks from one line into the next. Errors print as main prints them, and
-// help is the prompt's shorter help (prompt_help.go).
-func runLine(u *ui.UI, args []string) {
+// help is the prompt's shorter help (prompt_help.go). Ctrl-C cancels ctx.
+func runLine(ctx context.Context, u *ui.UI, args []string) {
 	output.ResetAgentMode()
 	output.SetFold(foldLines()) // a result taller than the screen folds (output/fold.go)
 	defer output.SetFold(0)
@@ -152,8 +169,6 @@ func runLine(u *ui.UI, args []string) {
 	}
 	setPromptHelp(root, u)
 	root.SetArgs(args)
-	ctx, stop := interruptible()
-	defer stop()
 	if cmd, err := unknownSubcommand(root, args); err != nil {
 		_ = renderError(cmd, err)
 		return
@@ -193,8 +208,8 @@ var useLevels = map[string]string{
 }
 
 // use shows the current workspace and project, picks a new one, or clears
-// them: `use`, `use project`, `use clear`.
-func use(cmd *cobra.Command, u *ui.UI, args []string) {
+// them: `use`, `use project`, `use clear`. Ctrl-C cancels ctx.
+func use(ctx context.Context, cmd *cobra.Command, u *ui.UI, args []string) {
 	switch {
 	case len(args) == 0:
 		showCurrent(u)
@@ -203,7 +218,10 @@ func use(cmd *cobra.Command, u *ui.UI, args []string) {
 		fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Nothing is current now: commands ask again"))
 	case len(args) == 1 && useLevels[args[0]] != "":
 		output.ResetAgentMode()
+		prev := cmd.Context()
+		cmd.SetContext(ctx) // the lists load with it
 		it, err := interactive.PickCurrent(cmd, useLevels[args[0]])
+		cmd.SetContext(prev)
 		switch {
 		case err != nil && (errors.Is(err, huh.ErrUserAborted) || errors.Is(err, context.Canceled)):
 			fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
@@ -245,18 +263,48 @@ func showCurrent(u *ui.UI) {
 // the prompt box under them, and never fewer than ten.
 func foldLines() int { return max(ui.TerminalHeight(os.Stdout)-6, 10) }
 
-// interruptible is the context for one line. The first Ctrl-C cancels it, so
-// the command stops and the prompt comes back instead of vf exiting. A second
-// one, for a command that is not listening, exits vf as Ctrl-C always has.
-func interruptible() (context.Context, func()) {
+// interrupts is where Ctrl-C goes while the home prompt is open: it is
+// caught from before the first prompt until the last.
+//
+// Each line used to start catching Ctrl-C only once its command tree was
+// built, some milliseconds after the prompt had handed the terminal back. A
+// Ctrl-C in that gap, pressed hard on the heels of Enter, found nothing
+// listening and ended vf, history and context with it: `^C`, then the
+// shell. Now one pressed at any moment after Enter goes to the line.
+type interrupts struct{ sigs chan os.Signal }
+
+func catchInterrupts() *interrupts {
+	in := &interrupts{sigs: make(chan os.Signal, 1)}
+	signal.Notify(in.sigs, os.Interrupt)
+	return in
+}
+
+func (in *interrupts) stop() { signal.Stop(in.sigs) }
+
+// drop forgets a Ctrl-C pressed before the prompt shows: it was meant for a
+// line that has ended by now, not for the next one.
+func (in *interrupts) drop() {
+	for {
+		select {
+		case <-in.sigs:
+		default:
+			return
+		}
+	}
+}
+
+// line is the context for one line. The first Ctrl-C cancels it, so the
+// command stops and the prompt comes back instead of vf exiting; one pressed
+// before the command was listening cancels it as it starts. A second one,
+// for a command that is not listening, exits vf as Ctrl-C always has.
+func (in *interrupts) line() (context.Context, func()) {
 	ctx, cancel := context.WithCancel(context.Background())
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, os.Interrupt)
-	done := make(chan struct{})
+	done, ended := make(chan struct{}), make(chan struct{})
 	go func() {
+		defer close(ended)
 		for pressed := false; ; pressed = true {
 			select {
-			case <-sigs:
+			case <-in.sigs:
 				if pressed {
 					os.Exit(130)
 				}
@@ -267,8 +315,8 @@ func interruptible() (context.Context, func()) {
 		}
 	}()
 	return ctx, func() {
-		signal.Stop(sigs)
 		close(done)
+		<-ended // so the next line's Ctrl-C is its own
 		cancel()
 	}
 }

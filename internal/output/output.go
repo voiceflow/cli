@@ -18,7 +18,6 @@ import (
 
 	"github.com/alpkeskin/gotoon"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/flagutil"
@@ -224,7 +223,7 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 	}
 
 	// === TYPED OUTPUT PATH ===
-	content := extractResultContent(res)
+	content := vfNamesInResult(cmd, extractResultContent(res)) // messagenames.go: a message names vf's commands
 	if content == nil && !includeHeaders {
 		return nil
 	}
@@ -259,7 +258,7 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		}
 		printJSON(out, data, colorize)
 	case "yaml":
-		data, err := yaml.Marshal(content)
+		data, err := marshalYAML(res, content) // yamlkeys.go: what -o json prints, as YAML indented two spaces
 		if err != nil {
 			return fmt.Errorf("failed to marshal response as YAML: %w", err)
 		}
@@ -278,9 +277,12 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		if err != nil {
 			return fmt.Errorf("failed to encode response as TOON: %w", err)
 		}
-		fmt.Fprint(out, toonStr)
+		fmt.Fprint(out, endLine(toonStr)) // endline.go: TOON ends with a newline, as the other formats do
 	default: // "pretty" or unset
 		if writeDocument(cmd, out, content) { // document.go: a prompt's page, as a document
+			return nil
+		}
+		if writeDone(cmd, out, content) { // done.go: an update's or a delete's message, as a ✓ line
 			return nil
 		}
 		if err := prettyPrint(out, content, colorize); err != nil {
@@ -672,7 +674,7 @@ func outputWithHeaders(out io.Writer, content interface{}, headers http.Header, 
 
 	switch format {
 	case "yaml":
-		yamlData, err := yaml.Marshal(merged)
+		yamlData, err := marshalYAML(nil, merged) // yamlkeys.go: the JSON keys, as YAML indented two spaces
 		if err != nil {
 			return fmt.Errorf("failed to marshal response as YAML: %w", err)
 		}
@@ -682,7 +684,7 @@ func outputWithHeaders(out io.Writer, content interface{}, headers http.Header, 
 		if err != nil {
 			return fmt.Errorf("failed to encode response as TOON: %w", err)
 		}
-		fmt.Fprint(out, toonStr)
+		fmt.Fprint(out, endLine(toonStr)) // endline.go: TOON ends with a newline, as the other formats do
 	default: // "json" or any other
 		jsonData, err := json.MarshalIndent(merged, "", "  ")
 		if err != nil {

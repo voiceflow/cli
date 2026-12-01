@@ -125,7 +125,8 @@ func InitQueryRoot(parent *cobra.Command) error {
 		return err
 	}
 
-	dateRanges(QueryCmd) // daterange.go: dates take a day, and a range is checked
+	dateRanges(QueryCmd)    // daterange.go: dates take a day, and a range is checked
+	versionScopes(QueryCmd) // versionscope.go: --version-scope's help names vf's flags
 	parent.AddCommand(QueryCmd)
 	return nil
 }

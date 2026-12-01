@@ -11,6 +11,10 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/voiceflow/cli/internal/flagutil"
+	"github.com/voiceflow/cli/internal/ui"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // Suggestion is one row of the menu.
@@ -135,7 +139,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	p := partial.text
 	var prefix, contains []Suggestion
 	for _, child := range visibleChildren(cmd) {
-		s := Suggestion{Label: child.Name(), Detail: child.Short, Group: hasSubcommands(child), From: partial.start}
+		s := Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), From: partial.start}
 		switch {
 		case strings.HasPrefix(child.Name(), p) || hasAliasPrefix(child, p):
 			prefix = append(prefix, s)
@@ -170,7 +174,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 			}
 			for _, word := range strings.Fields(path)[1:] {
 				if strings.HasPrefix(word, p) {
-					deep = append(deep, Suggestion{Label: path, Detail: c.Short, Group: hasSubcommands(c), From: cmdStart})
+					deep = append(deep, Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), From: cmdStart})
 					return
 				}
 			}
@@ -184,12 +188,12 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	if len(out) == 0 && len(p) >= fuzzyMin {
 		var cands []fuzzyCand
 		for _, child := range visibleChildren(cmd) {
-			cands = append(cands, fuzzyCand{Suggestion{Label: child.Name(), Detail: child.Short, Group: hasSubcommands(child), From: partial.start}, 0})
+			cands = append(cands, fuzzyCand{Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), From: partial.start}, 0})
 		}
 		if cmd == root && len(p) >= deepSearchMin {
 			walk(root, func(c *cobra.Command, path string) {
 				if strings.Contains(path, " ") {
-					cands = append(cands, fuzzyCand{Suggestion{Label: path, Detail: c.Short, Group: hasSubcommands(c), From: cmdStart}, 0})
+					cands = append(cands, fuzzyCand{Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), From: cmdStart}, 0})
 				}
 			})
 		}
@@ -274,18 +278,31 @@ func flags(cmd *cobra.Command, partial token, used map[string]bool, fill Filler)
 }
 
 // flagsWhere is cmd's flags whose names pass keep: the required ones you
-// must give, the required ones vf fills, then optional, then, once a dash is
-// typed, the global ones.
+// must give, the plain way to give one first (send's --text, for --action),
+// the required ones vf fills, then optional, then, once a dash is typed, the
+// global ones.
 func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, fill Filler, keep func(name string) bool) []Suggestion {
-	var required, filled, optional, global []Suggestion
+	var standIns, required, filled, optional, global []Suggestion
 	add := func(f *pflag.Flag, inherited bool) {
 		if f.Hidden || used[f.Name] || f.Name == "help" || !keep(f.Name) {
 			return
 		}
 		s := Suggestion{Label: "--" + f.Name, Detail: flagDetail(f.Usage), From: partial.start}
+		other, given := standsIn(cmd, f, used)
+		or := "or --" + other + " " + ui.Separator.Symbol() + " "
 		switch {
+		case given:
+			return // the other of its pair is on the line already
 		case inherited:
 			global = append(global, s)
+		case other != "" && !isRequired(f):
+			// It gives a required flag the plain way, so it leads.
+			s.Required, s.Detail = true, or+s.Detail
+			standIns = append(standIns, s)
+		case other != "":
+			// Required, unless the flag that stands in for it is given.
+			s.Detail = or + strings.TrimSpace(strings.Replace(s.Detail, "[required, or --"+other+"]", "", 1))
+			optional = append(optional, s)
 		case isRequired(f) && fill != nil && fill(cmd, f.Name) != "":
 			s.Detail, s.Filled = fill(cmd, f.Name), true
 			filled = append(filled, s)
@@ -302,7 +319,22 @@ func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, fill Fi
 	if strings.HasPrefix(partial.text, "-") {
 		cmd.InheritedFlags().VisitAll(func(f *pflag.Flag) { add(f, true) })
 	}
-	return append(append(append(required, filled...), optional...), global...)
+	return append(append(append(append(standIns, required...), filled...), optional...), global...)
+}
+
+// standsIn pairs f with the flag that stands in for it, or with the
+// required flag it stands in for (flagutil.StandIn): other names that flag,
+// or is "" when f has no pair, and given says other is on the line.
+func standsIn(cmd *cobra.Command, f *pflag.Flag, used map[string]bool) (other string, given bool) {
+	if stand := flagutil.StandInFor(cmd, f.Name); stand != "" {
+		return stand, used[stand]
+	}
+	for _, name := range f.Annotations[flagutil.StandsFor] {
+		if g := cmd.Flags().Lookup(name); g != nil && isRequired(g) {
+			return name, used[name]
+		}
+	}
+	return "", false
 }
 
 // flagDetail is a flag's usage, first line, without the generated

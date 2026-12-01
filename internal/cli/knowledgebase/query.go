@@ -37,6 +37,7 @@ func initQueryCmd(parent *cobra.Command) error {
 		RunE:    runQueryCmd,
 	}
 	flagutil.RegisterFlags(cmd, queryCmdMeta)
+	addShowDebugFlag(cmd) // answer.go: --show-debug
 	if err := flagutil.ValidateMeta[operations.StableKnowledgeBaseControllerQueryRequest](queryCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for query: %w", err)
 	}
@@ -83,7 +84,7 @@ func runQueryCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
-	if err := output.Result(cmd, res); err != nil {
+	if err := showAnswer(cmd, res); err != nil { // answer.go: the answer first, then its sources; their text and the tokens with --show-debug
 		return err
 	}
 	return nil

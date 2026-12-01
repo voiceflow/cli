@@ -484,6 +484,7 @@ func suiteOutcome(
 				notPassed, counts.Total, target.bulkID, counts.Failed, counts.Canceled),
 			[]string{fmt.Sprintf("Read a run's logs: vf test run get %s --run-id <id>", target.flags())})
 	}
+	output.Done(cmd, passed(int(counts.Total), target.bulkID)) // done.go: a ✓ line, as a failure ends with ✗
 	return nil
 }
 

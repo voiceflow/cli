@@ -31,6 +31,7 @@ func initGetCmd(parent *cobra.Command) error {
 		RunE:    runGetCmd,
 	}
 	flagutil.RegisterFlags(cmd, getCmdMeta)
+	addWait(cmd) // docready.go: --wait waits until the document is processed
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerGetRequest](getCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for get: %w", err)
 	}
@@ -71,6 +72,7 @@ func runGetCmd(cmd *cobra.Command, args []string) error {
 	if output.WantsRawJSON(cmd) {
 		sdkOpts = append(sdkOpts, operations.WithSkipDeserialization())
 	}
+	waited := waitBeforeGet(cmd, req) // docready.go: with --wait, polls until it's processed
 	res, err := s.Document.Get(cmd.Context(), *req, sdkOpts...)
 	if err != nil {
 		return output.Error(cmd, err)
@@ -79,5 +81,5 @@ func runGetCmd(cmd *cobra.Command, args []string) error {
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return waited() // docready.go: whether it's ready
 }
