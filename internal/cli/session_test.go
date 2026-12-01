@@ -508,8 +508,9 @@ func TestEverySessionNextLineRuns(t *testing.T) {
 	_, endErr, _ := api.session(home, false, "end", "-s", "x")
 	_, noneErr, _ := api.session(t.TempDir(), false, "get")
 	_, buttonErr, _ := api.session(home, false, "send", "--button", "Nope")
+	_, sendErr, _ := api.session(home, false, "send", "hi")
 	checked := 0
-	for _, text := range []string{startErr, endErr, noneErr, buttonErr} {
+	for _, text := range []string{startErr, endErr, noneErr, buttonErr, sendErr} {
 		for _, line := range append(quotedCommands(text), nextLines(text)...) {
 			checked++
 			for _, problem := range cmdcheck.Check(tree, line, cmdcheck.Options{Keep: []string{"project-id"}, Complete: true}) {

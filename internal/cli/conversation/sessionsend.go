@@ -13,6 +13,7 @@
 // (autocompile.go): when it starts a conversation, or vf edited the draft
 // since its last compile. It prints as `conversation send`'s does; JSON and
 // TOON add the session's ID, and the launch's turn when send started one.
+// At a terminal, Next says how to go on in the session and how to end it.
 
 package conversation
 
@@ -30,6 +31,7 @@ import (
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
 	"github.com/voiceflow/cli/internal/sessions"
+	"github.com/voiceflow/cli/internal/ui"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -109,7 +111,11 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 	}
 	if forAPerson(cmd) {
 		writeTurn(cmd, t)
-		return compiled()
+		if err := compiled(); err != nil {
+			return err
+		}
+		sendNext(cmd, scope, rec.ID, readTurn(t.traces, t.stale).ended)
+		return nil
 	}
 	fields := map[string]any{"session": rec.ID}
 	if launch != nil && launch.answer != nil {
@@ -119,6 +125,29 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	return compiled()
+}
+
+// sendNext says, after a turn a person sent, how to go on in session id and
+// how to end it, as start's Next does: a one-shot send at a terminal, or in
+// the home prompt, was the turn and nothing more, so someone whose send had
+// started the session never learnt that the next send goes on in it, or
+// that `vf session end` exists. A conversation the turn ended gets a fresh
+// start instead. -s is named when id isn't the current session. Scripts and
+// agents get none: the answer's session field says which session it was,
+// and a step on every turn would cost them tokens on every turn.
+func sendNext(cmd *cobra.Command, scope sessionScope, id string, ended bool) {
+	named := ""
+	if current, _ := sessions.Current(scope.ProjectID, scope.EnvironmentAlias); current.ID != id {
+		named = id
+	}
+	if ended {
+		writeNext(cmd, ui.Tip{Command: sessionCommand("start", scope, ""), Does: "Start a fresh one"})
+		return
+	}
+	writeNext(cmd,
+		ui.Tip{Command: sessionCommand("send", scope, named) + ` "<message>"`, Does: "Say the next thing"},
+		ui.Tip{Command: sessionCommand("end", scope, named), Does: "End it, and find its transcript"},
+	)
 }
 
 // talk sends action in session rec, compiling the draft first when rule B
