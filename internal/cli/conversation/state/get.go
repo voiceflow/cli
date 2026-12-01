@@ -31,6 +31,7 @@ func initGetCmd(parent *cobra.Command) error {
 		Example: "  vf state get --user-id <id> --project-id <id> --environment-alias <value> --version-param draft",
 		RunE:    runGetCmd,
 	}
+	draftUnlessPublished(getCmdMeta) // version.go: --version-param defaults to draft, as send's does
 	flagutil.RegisterFlags(cmd, getCmdMeta)
 	if err := flagutil.ValidateMeta[operations.StableConversationStateControllerGetRequest](getCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for get: %w", err)
