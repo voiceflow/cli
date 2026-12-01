@@ -7,11 +7,21 @@
 // goes on from its last turn, and --end ends it after the script and finds
 // its transcript, as `vf session end` does: a script run to evaluate needs
 // no second command. `conversation run-script` is left as it was.
+//
+// Round 8 left two things of conversation's in it (fix-verifier N9): its
+// answer named the session userID, where the other session commands say
+// session, and -u's help said a reused ID keeps the variables an earlier
+// conversation left, while `session start -s` starts over. A script is a
+// fresh session, so now a reused ID starts clean as start's does: vf ends
+// the conversation it had going and deletes its state first (sessionstart.go:
+// up to three requests, and only when an ID is given). Its answer, for
+// scripts and agents, says session beside userID.
 
 package conversation
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -28,7 +38,9 @@ const endFlag = "end"
 
 const scriptLong = `Run a list of user messages as one new conversation, and make it the current session.
 
-With the draft, vf compiles it first, so the script runs your latest edits. 'vf session send' goes on from the script's last turn; --end ends the session after the script instead, and finds its transcript, for 'vf evaluation run'.`
+With the draft, vf compiles it first, so the script runs your latest edits. 'vf session send' goes on from the script's last turn; --end ends the session after the script instead, and finds its transcript, for 'vf evaluation run'.
+
+-s reuses a session ID, such as a phone number the agent expects: as with 'vf session start -s', vf ends the conversation it had and clears its state first, so the script starts clean.`
 
 const scriptExample = `  vf session run-script -p <id> -e <alias> --messages '["What are your hours?","Book a table for two"]'
   vf session run-script -p <id> -e <alias> --messages '["Hi","Cancel my order"]' --end`
@@ -46,9 +58,48 @@ func addSessionScript(group *cobra.Command) {
 		cmd.Short = "Run a list of messages as a fresh session"
 		cmd.Long = scriptLong
 		cmd.Example = scriptExample
-		cmd.Flags().StringP(sessionFlag, "s", "", "The session ID to run as: another name for --user-id. Leave both out for a new one.")
+		cmd.Flags().StringP(sessionFlag, "s", "", "The session ID to run as: another name for --user-id. Leave both out for a new one. One used before starts over: vf ends its conversation and clears its state first.")
 		cmd.Flags().Bool(endFlag, false, "End the session after the script, and find its transcript, as 'vf session end' does.")
+		if f := cmd.Flags().Lookup("user-id"); f != nil {
+			f.Usage = strings.Replace(f.Usage, "A reused ID keeps the variables an earlier conversation with it left.", "A reused ID starts over, as with -s.", 1)
+		}
 	}
+}
+
+// inSessionGroup is whether cmd is `vf session run-script`, not
+// conversation's.
+func inSessionGroup(cmd *cobra.Command) bool {
+	return cmd.Parent() != nil && cmd.Parent().Name() == "session"
+}
+
+// startScript starts req's script: the draft compiled first, as
+// autocompile.go says, and, in the session group, a session ID given with
+// -s or -u cleared first, as `vf session start -s` clears one, so the
+// script starts clean. A script with no ID runs as a new user.
+func startScript(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableConversationControllerRunScriptRequest) (*turnWait, error) {
+	wait, err := compileBeforeScript(cmd, s, req)
+	if err != nil || !inSessionGroup(cmd) || req.Body.UserID == nil || *req.Body.UserID == "" {
+		return wait, err
+	}
+	opts, err := output.PrepareCallOpts(cmd)
+	if err != nil {
+		wait.stop()
+		return nil, err
+	}
+	version := "draft"
+	if req.Body.Version != nil {
+		version = string(*req.Body.Version)
+	}
+	scope := sessionScope{ProjectID: req.ProjectID, EnvironmentAlias: req.EnvironmentAlias, Version: version}
+	o := startOptions{id: *req.Body.UserID, given: true, version: version, by: "run-script"}
+	if err := prepareSession(client.WithoutSpinner(cmd.Context()), s, opts, scope, o); err != nil {
+		wait.stop()
+		if canceled(err) {
+			return nil, nothingSent(cmd, err)
+		}
+		return nil, output.Error(cmd, err)
+	}
+	return wait, nil
 }
 
 // sessionAsUserID has -s name the user the script runs as, as -u does.
@@ -62,7 +113,7 @@ func sessionAsUserID(cmd *cobra.Command) {
 // the script's session the current one and, with --end, ends it and finds
 // its transcript.
 func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *operations.StableConversationControllerRunScriptRequest, res *operations.StableConversationControllerRunScriptResponse) error {
-	if cmd.Parent() == nil || cmd.Parent().Name() != "session" || client.IsDryRun(cmd) || res == nil {
+	if !inSessionGroup(cmd) || client.IsDryRun(cmd) || res == nil {
 		return output.Result(cmd, res)
 	}
 	answer := scriptAnswer(res)
@@ -80,7 +131,11 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 	}
 	end, _ := cmd.Flags().GetBool(endFlag)
 	if !end {
-		if err := output.Result(cmd, res); err != nil || !output.ForAPerson(cmd) {
+		if !output.ForAPerson(cmd) {
+			answer["session"] = id // as start, send, get and end name it; userID stays, for scripts that read it
+			return output.Result(cmd, answer)
+		}
+		if err := output.Result(cmd, res); err != nil {
 			return err
 		}
 		sayCurrent(cmd, "Session", id)

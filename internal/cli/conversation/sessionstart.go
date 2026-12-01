@@ -141,6 +141,7 @@ type startOptions struct {
 	version string
 	vars    map[string]any
 	persona string
+	by      string // the command starting it, for the end action's reason: start unless it says
 }
 
 // startSession starts session o.id: it compiles the draft, ends and clears
@@ -192,7 +193,11 @@ func prepareSession(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.
 		}
 		if state := stateOf(answer); hasState(state) {
 			if stack, _ := state["stack"].([]any); len(stack) > 0 {
-				req := sendRequest(scope, o.id, o.version, endAction("Ended by vf session start, to start the session again"))
+				by := o.by
+				if by == "" {
+					by = "start"
+				}
+				req := sendRequest(scope, o.id, o.version, endAction("Ended by vf session "+by+", to start the session again"))
 				if _, err := s.Conversation.Send(ctx, *req, rawAnswer(opts)...); err != nil {
 					return err
 				}
