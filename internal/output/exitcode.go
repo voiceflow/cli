@@ -55,7 +55,7 @@ var ExitCodesHelp = strings.Join([]string{
 func ExitCodeFor(errorType string, status int) int {
 	switch errorType {
 	case "missing_flag", "unknown_flag", "unknown_command", "invalid_flag_value",
-		"invalid_body", "usage_error", "stdin_empty", "stdin_timeout":
+		"invalid_body", "usage_error", "stdin_empty", "stdin_timeout", "nothing_to_update":
 		return ExitUsage
 	case "authentication_error", "auth_session_ended", "auth_session_renew_failed",
 		"auth_login_failed", "auth_signup_failed", "auth_login_interactive":

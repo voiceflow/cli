@@ -15,9 +15,12 @@
 // for an object, and plain text or null for a nullable string. A flag whose
 // field holds text is unchanged.
 //
-// One difference from a JSON flag is kept: buildJSONField reads an empty value
-// as not given, while a string flag set to '' on purpose means empty text. So
-// a nullable string given '' is sent as "", not left out.
+// A string flag set to '' on purpose means empty text, so a nullable string
+// given '' is sent as "", not left out. A JSON flag whose field is a nullable
+// string now does the same (emptyJSONValue): `vf variable update
+// --default-value ""` sent `{}`, so a default couldn't be set to empty text
+// (a variable with no default starts at 0), and the API refused the empty
+// update. A JSON flag for anything else still reads '' as not given.
 
 package flagutil
 
@@ -88,4 +91,33 @@ func setEmptyText(v reflect.Value, m FlagMeta) error {
 	}
 	field.Set(target.Elem())
 	return nil
+}
+
+// emptyJSONValue handles a JSON flag whose value is "". Typed on purpose for
+// a field that holds plain text, it is empty text; anything else is left
+// out, as before: "" is no JSON value of an object, a number or an enum.
+func emptyJSONValue(v reflect.Value, m FlagMeta, changed bool) error {
+	if !changed {
+		return nil
+	}
+	if field, ok := fieldTypeAt(v.Type(), m.FieldPath); ok && holdsPlainText(field) {
+		return setEmptyText(v, m)
+	}
+	return nil
+}
+
+// holdsPlainText reports whether t is a string, seen through pointers and
+// optionalnullable's map[bool]*T. A string enum doesn't count: "" isn't
+// one of its values.
+func holdsPlainText(t reflect.Type) bool {
+	for {
+		switch {
+		case t.Kind() == reflect.Ptr:
+			t = t.Elem()
+		case t.Kind() == reflect.Map && t.Key().Kind() == reflect.Bool:
+			t = t.Elem()
+		default:
+			return t == reflect.TypeOf("")
+		}
+	}
 }

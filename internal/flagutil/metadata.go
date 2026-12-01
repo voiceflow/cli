@@ -785,7 +785,7 @@ func buildJSONField(cmd *cobra.Command, v reflect.Value, m FlagMeta) error {
 	}
 
 	if val == "" {
-		return nil
+		return emptyJSONValue(v, m, changed) // stringflag.go: '' typed for a text field is empty text
 	}
 
 	// Navigate to the target field to get its type
