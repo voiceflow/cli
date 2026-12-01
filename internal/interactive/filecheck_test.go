@@ -92,23 +92,25 @@ func TestAMissingFileIsRefusedBeforeTheFormSayingWhereVFLooked(t *testing.T) {
 	}
 }
 
-// The same file typed into the form's File field: the field says so under
-// it, with the full path, before "Fill in 12 optional field(s)?".
+// The same file typed into the form: the form asks for the text now, and
+// a file's name typed there is refused under it, with the full path vf
+// looked at, before "Fill in optional field(s)?" (createtext_test.go has
+// the rest).
 func TestTheFormRefusesAPathThatNamesNoFile(t *testing.T) {
 	wd := inAFolder(t, "notes.md")
-	asked := interactive.AnswerForm(t, map[string]string{"file": "northwind-faq.txt"}, false)
+	asked := interactive.AnswerForm(t, map[string]string{"text": "northwind-faq.txt"}, false)
 	sent, said, _ := inTheHomePrompt(t, added, "document", "create-text")
-	var file *interactive.Asked
+	var text *interactive.Asked
 	for i, a := range *asked {
 		if a.Flag == "" {
-			t.Errorf("the path should be refused before the form asks %q", a.Title)
+			t.Errorf("the name should be refused before the form asks %q", a.Title)
 		}
-		if a.Flag == "file" {
-			file = &(*asked)[i]
+		if a.Flag == "text" {
+			text = &(*asked)[i]
 		}
 	}
-	if file == nil || !strings.Contains(file.Refused, "there is no file "+filepath.Join(wd, "northwind-faq.txt")) {
-		t.Fatalf("the File field should refuse the path, asked %+v\n%s", *asked, said)
+	if text == nil || !strings.Contains(text.Refused, "there is no file "+filepath.Join(wd, "northwind-faq.txt")) {
+		t.Fatalf("the Text field should refuse the file's name, asked %+v\n%s", *asked, said)
 	}
 	if got := sent.all(); len(got) > 0 {
 		t.Errorf("nothing should be sent, sent %q", got)

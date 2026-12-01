@@ -42,13 +42,24 @@ func AnswerForm(t *testing.T, answers map[string]string, more bool) *[]Asked {
 		case f.binding.strVal != nil:
 			*f.binding.strVal = answer
 		}
-		if input, ok := f.field.(*huh.Input); ok && f.binding.strVal != nil {
-			input.Value(f.binding.strVal)
-			input.Blur() // runs its check, as Enter does
-			if err := input.Error(); err != nil {
-				(*asked)[len(*asked)-1].Refused = err.Error()
-				return fmt.Errorf("interactive prompt: %w", huh.ErrUserAborted)
+		var err error
+		switch field := f.field.(type) {
+		case *huh.Input:
+			if f.binding.strVal != nil {
+				field.Value(f.binding.strVal)
+				field.Blur() // runs its check, as Enter does
+				err = field.Error()
 			}
+		case *huh.Text:
+			if f.binding.strVal != nil {
+				field.Value(f.binding.strVal)
+				field.Blur()
+				err = field.Error()
+			}
+		}
+		if err != nil {
+			(*asked)[len(*asked)-1].Refused = err.Error()
+			return fmt.Errorf("interactive prompt: %w", huh.ErrUserAborted)
 		}
 		return nil
 	}

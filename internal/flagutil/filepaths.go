@@ -21,6 +21,7 @@ package flagutil
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -56,6 +57,42 @@ func markFileFlags(cmd *cobra.Command, meta []FlagMeta) {
 	}
 }
 
+// fromStdinKey annotates a file flag whose - reads the file from stdin.
+const fromStdinKey = "vf:file-from-stdin"
+
+// ReadsFileFromStdin marks file flag name of cmd as taking - for stdin:
+// `document create-text --file -`. Its - is no path to check.
+func ReadsFileFromStdin(cmd *cobra.Command, name string) {
+	if cmd.Flags().Lookup(name) != nil {
+		_ = cmd.Flags().SetAnnotation(name, fromStdinKey, []string{"true"})
+	}
+}
+
+// ReadFileFromStdin is the file piped in for flag name's -.
+func ReadFileFromStdin(cmd *cobra.Command, name string) ([]byte, error) {
+	if !HasStdinInput(cmd) {
+		return nil, fmt.Errorf("--%s - reads the file from stdin, and nothing is piped in", name)
+	}
+	data, err := readStdinBounded(cmd.InOrStdin(), 0)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read stdin for --%s -: %w", name, err)
+	}
+	if len(data) == 0 {
+		return nil, fmt.Errorf("%w, and --%s - reads the file from it", ErrStdinEmpty, name)
+	}
+	return data, nil
+}
+
+// ReadsAtFile is whether text flag f reads @file and - (ReadsText,
+// ReadsSecret), and whether it holds a secret.
+func ReadsAtFile(f *pflag.Flag) (reads, secret bool) {
+	if f == nil {
+		return false, false
+	}
+	v, ok := f.Value.(*textValue)
+	return ok, ok && v.secret
+}
+
 // IsFileFlag is whether f takes a file's path.
 func IsFileFlag(f *pflag.Flag) bool {
 	return f != nil && len(f.Annotations[readsFileKey]) > 0
@@ -65,7 +102,7 @@ func IsFileFlag(f *pflag.Flag) bool {
 // flag that takes several, each, less any ;fileName=.
 func PathsIn(f *pflag.Flag, value string) []string {
 	value = strings.TrimSpace(value)
-	if value == "" {
+	if value == "" || (value == "-" && len(f.Annotations[fromStdinKey]) > 0) {
 		return nil
 	}
 	if a := f.Annotations[readsFileKey]; len(a) == 0 || a[0] != "paths" {

@@ -7,34 +7,51 @@
 // directory" (round-8 sweep, human-newcomer:F2). Now the field of a flag
 // that takes a file's path (flagutil/filepaths.go) says what is wrong under
 // it, with the full path vf looked at, and waits for another; Esc cancels.
+// A text field does the same for @path, and for a file's name typed as the
+// text, since create-text's form now asks for the text itself.
 
 package interactive
 
 import (
 	"errors"
+	"fmt"
+	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/voiceflow/cli/internal/flagutil"
 )
 
 // checksFile is field, for flag m of cmd, refusing a path that names no file
-// vf can read when the flag takes a file's path.
+// vf can read when the flag takes a file's path, and, when it takes text,
+// a file's name given as the text.
 func checksFile(cmd *cobra.Command, field huh.Field, m flagutil.FlagMeta) huh.Field {
 	f := cmd.Flags().Lookup(m.FlagName)
-	input, ok := field.(*huh.Input)
-	if !ok || !flagutil.IsFileFlag(f) {
+	check := textCheck(m)
+	if flagutil.IsFileFlag(f) {
+		check = pathCheck(f, m)
+	} else if reads, secret := flagutil.ReadsAtFile(f); !reads || secret {
 		return field
 	}
-	return input.Validate(func(s string) error {
+	switch field := field.(type) {
+	case *huh.Input:
+		return field.Validate(check)
+	case *huh.Text:
+		return field.Validate(check)
+	}
+	return field
+}
+
+// pathCheck refuses a path for file flag f that names no file vf can read.
+func pathCheck(f *pflag.Flag, m flagutil.FlagMeta) func(string) error {
+	return func(s string) error {
 		paths := flagutil.PathsIn(f, s)
 		if len(paths) == 0 {
-			if m.Required {
-				return errors.New("required")
-			}
-			return nil
+			return required(m)
 		}
 		for _, path := range paths {
 			if err := flagutil.CheckFile(strings.TrimSpace(path), "--"+m.FlagName); err != nil {
@@ -42,5 +59,44 @@ func checksFile(cmd *cobra.Command, field huh.Field, m flagutil.FlagMeta) huh.Fi
 			}
 		}
 		return nil
-	})
+	}
+}
+
+// textCheck refuses, for text flag m, an @path that names no file, and a
+// file's name in place of the text: `document create-text`'s form asks for
+// the text, and a newcomer who had a file typed its name (round-8 sweep,
+// human-newcomer:F2). The name of a file that is there says to write @ before
+// it; one with a document's extension that isn't there gives the full path
+// vf looked at.
+func textCheck(m flagutil.FlagMeta) func(string) error {
+	return func(s string) error {
+		text := strings.TrimSpace(s)
+		path, at := strings.CutPrefix(text, "@")
+		switch {
+		case text == "":
+			return required(m)
+		case at && !strings.HasPrefix(path, "@"): // @@ is a literal @
+			return flagutil.CheckFile(strings.TrimSpace(path), "@ in --"+m.FlagName)
+		case strings.ContainsFunc(text, unicode.IsSpace) || !docExtensions[strings.ToLower(filepath.Ext(text))]:
+			return nil
+		case flagutil.CheckFile(text, "") == nil:
+			return fmt.Errorf("%s is a file here: write @%s to use its text", text, text)
+		}
+		full, _ := flagutil.FullPath(text)
+		return fmt.Errorf("there is no file %s: type the text itself, or @ and the path of a file that is there", full)
+	}
+}
+
+// docExtensions are the extensions of files a person may mean as the text.
+var docExtensions = map[string]bool{
+	".txt": true, ".md": true, ".markdown": true, ".pdf": true, ".doc": true, ".docx": true,
+	".csv": true, ".json": true, ".html": true, ".htm": true, ".rtf": true,
+}
+
+// required refuses an empty answer to required field m.
+func required(m flagutil.FlagMeta) error {
+	if m.Required {
+		return errors.New("required")
+	}
+	return nil
 }
