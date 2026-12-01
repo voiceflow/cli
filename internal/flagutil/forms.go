@@ -48,6 +48,7 @@ func describeForms(t reflect.Type, meta []FlagMeta) {
 		return
 	}
 	markJSONFlags(cmd, t, meta) // jsonexample.go
+	markTrueOrFalse(cmd, meta)  // truefalse.go: a bare --overwrite means true
 	for _, m := range meta {
 		if m.Kind != FlagKindUnion || m.Union == nil || !m.Union.Discriminated || len(m.Union.Variants) == 0 {
 			continue

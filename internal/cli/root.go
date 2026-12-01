@@ -266,6 +266,7 @@ func Execute() error {
 	// Early agent mode detection from env vars (flag parsing hasn't happened yet),
 	// so an error from parsing the flags themselves is already in agent form.
 	output.InitAgentMode(rootCmd)
+	rootCmd.SetArgs(commandLine()) // errors.go: a bare --overwrite means true
 
 	// Bare `vf` no longer opens the explorer: the root command prints the home
 	// banner and opens the home prompt instead (home.go), and the explorer is

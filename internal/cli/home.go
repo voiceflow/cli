@@ -168,6 +168,7 @@ func runLine(ctx context.Context, u *ui.UI, args []string) {
 		return
 	}
 	setPromptHelp(root, u)
+	args = bareMeansTrue(root, args) // truefalse.go: a bare --overwrite means true
 	root.SetArgs(args)
 	if cmd, err := unknownSubcommand(root, args); err != nil {
 		_ = renderError(cmd, err)

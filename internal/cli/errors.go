@@ -418,8 +418,9 @@ func parseFlagsAfterError(cmd *cobra.Command) {
 	}
 }
 
-// commandLine is the arguments Execute runs, which cobra reads from os.Args.
-func commandLine() []string { return os.Args[1:] }
+// commandLine is the arguments Execute runs, from os.Args, with a bare
+// --overwrite written --overwrite=true (truefalse.go).
+func commandLine() []string { return bareMeansTrue(rootCmd, os.Args[1:]) }
 
 type discard struct{}
 
