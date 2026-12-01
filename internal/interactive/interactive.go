@@ -62,7 +62,7 @@ func ShouldPrompt(cmd *cobra.Command, meta []flagutil.FlagMeta) bool {
 // 2. Environment variable (if FlagMeta.EnvVar is set)
 // 3. Config file (if FlagMeta.ConfigKey is set)
 func isValueResolved(cmd *cobra.Command, m flagutil.FlagMeta) bool {
-	if f := cmd.Flags().Lookup(m.FlagName); f != nil && f.Changed {
+	if f := cmd.Flags().Lookup(m.FlagName); (f != nil && f.Changed) || flagutil.GivenAnotherWay(cmd, m.FlagName) { // flagutil/standin.go: --file gives --content, --body-param.function --body-param
 		return true
 	}
 	if m.EnvVar != "" {
@@ -160,10 +160,17 @@ func formTheme() *huh.Theme {
 func fieldsToAsk(cmd *cobra.Command, meta []flagutil.FlagMeta) (required, optional []fieldInfo) {
 	offers := offersOptional(cmd)
 	for _, m := range meta {
-		if isValueResolved(cmd, m) || (!m.Required && !offers) {
+		if isValueResolved(cmd, m) || (!m.Required && (!offers || deprecated(cmd, m))) { // optionalfields.go: a deprecated field isn't offered
 			continue
 		}
 		field, binding := buildFormField(formMeta(cmd, m)) // optionalfields.go: help's words, and what the field takes
+		field = checksFile(cmd, field, m)                  // filefield.go: a path that names no file is refused as it's typed
+		// Enter leaves out any field that isn't required, as its line says
+		// ("enter skips"). m.Optional is whether the API's field is a
+		// pointer, false for a union such as create-text's --max-chunk-size,
+		// so an empty answer was set and failed as JSON, losing the text
+		// typed above it (round-9 sweep, fix-verifier:N1).
+		binding.optional = binding.optional || !m.Required
 		info := fieldInfo{field: field, binding: binding, name: flagDisplayName(m)}
 		if m.Required {
 			required = append(required, info)
@@ -264,6 +271,9 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 	if err != nil {
 		return err
 	}
+	if !announced && len(required) == 0 && givesAll(cmd, meta) { // optionalfields.go: given all it needs, with nothing asked, it runs
+		return nil
+	}
 	if len(required) > 0 || len(optional) > 0 {
 		announce(len(required), len(optional))
 	}
@@ -274,14 +284,8 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 	// Prompt required fields, one form per field
 	if len(required) > 0 {
 		for _, f := range required {
-			form := huh.NewForm(huh.NewGroup(f.field)).
-				WithWidth(width).
-				WithTheme(theme).
-				WithShowHelp(false)
-			form = escCancels(form) // esccancel.go: Esc cancels it, as Ctrl-C does
-
-			if err := form.Run(); err != nil {
-				return fmt.Errorf("interactive prompt: %w", err)
+			if err := askField(f, theme, width); err != nil { // optionalfields.go: its own form, Esc cancels it; a test answers it
+				return err
 			}
 		}
 

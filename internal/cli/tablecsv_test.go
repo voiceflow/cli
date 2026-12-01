@@ -134,7 +134,7 @@ func TestACSVThatIsntATableIsRefused(t *testing.T) {
 		{[]string{"--csv", "quote.csv"}, "quote.csv isn't valid CSV"},
 		{[]string{"--csv", "plans.xlsx"}, "plans.xlsx isn't CSV text: it isn't UTF-8"},
 		{[]string{"--csv", "latin1.csv"}, "latin1.csv isn't CSV text: it isn't UTF-8"},
-		{[]string{"--csv", "missing.csv"}, "there is no file missing.csv to read for --csv"},
+		{[]string{"--csv", "missing.csv"}, "/missing.csv to read for --csv"},
 		{[]string{"--csv", "sheets"}, "sheets is a folder"},
 		{[]string{"--csv", "plans.csv", "--items", `[{"plan":"Pro"}]`}, "--csv and --items both give the table's rows"},
 		// A file name typed as --items, which takes JSON, points at --csv.

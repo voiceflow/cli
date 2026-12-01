@@ -6,6 +6,7 @@
 package prompt
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -159,9 +160,18 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 			}
 		}
 	}
-	out := append(prefix, contains...)
+	// A command the word names as a task comes before one that only has the
+	// word inside its name: "/text" put `context` (con-text) ahead of
+	// `document create-text`, so Enter picked the wrong one (round-9 sweep,
+	// fix-verifier:N7).
+	out := prefix
 	if cmd == root {
 		out = append(out, byIntent(root, p, cmdStart, out)...) // intents.go: "upload", "add", "kb", "faq"
+	}
+	for _, s := range contains {
+		if !slices.ContainsFunc(out, func(o Suggestion) bool { return o.Label == s.Label }) {
+			out = append(out, s)
+		}
 	}
 	out = append(out, addedWith(root, cmd, p, cmdStart, out)...) // intents.go: knowledge-base, then the commands that add documents
 
@@ -334,6 +344,9 @@ func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, fill Fi
 // or is "" when f has no pair, and given says other is on the line.
 func standsIn(cmd *cobra.Command, f *pflag.Flag, used map[string]bool) (other string, given bool) {
 	if stand := flagutil.StandInFor(cmd, f.Name); stand != "" {
+		if !isRequired(f) {
+			return "", used[stand] // --content stays optional, and goes once --file is typed
+		}
 		return stand, used[stand]
 	}
 	for _, name := range f.Annotations[flagutil.StandsFor] {

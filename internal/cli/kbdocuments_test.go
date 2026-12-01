@@ -18,7 +18,7 @@ import (
 func TestKnowledgeBaseHelpSaysHowToAddDocuments(t *testing.T) {
 	for _, name := range []string{"knowledge-base", "kb"} {
 		help, _ := runView(t, "http://127.0.0.1:1", false, name, "--help")
-		for _, want := range []string{"To add documents", "vf document create-text --file", "vf document create-url --url", "vf document create-table", "vf document list"} {
+		for _, want := range []string{"To add documents", "vf document create-text --text", "vf document create-text --file", "vf document create-url --url", "vf document create-table", "vf document list"} {
 			if !strings.Contains(help, want) {
 				t.Errorf("%s --help: missing %q in:\n%s", name, want, help)
 			}
@@ -40,8 +40,8 @@ func TestKnowledgeBaseHelpSaysHowToAddDocuments(t *testing.T) {
 			}
 		}
 	}
-	if lines != 4 {
-		t.Errorf("checked %d lines, want the 4 that add and list documents", lines)
+	if lines != 5 {
+		t.Errorf("checked %d lines, want the 5 that add and list documents", lines)
 	}
 }
 

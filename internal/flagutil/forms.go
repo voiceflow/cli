@@ -50,6 +50,7 @@ func describeForms(t reflect.Type, meta []FlagMeta) {
 	markJSONFlags(cmd, t, meta) // jsonexample.go
 	markTrueOrFalse(cmd, meta)  // truefalse.go: a bare --overwrite means true
 	markBodyFlags(cmd, t, meta) // bodyflags.go: an update that sets none of them is refused
+	markFileFlags(cmd, meta)    // filepaths.go: a file flag's path is checked before anything is asked
 	for _, m := range meta {
 		if m.Kind != FlagKindUnion || m.Union == nil || !m.Union.Discriminated || len(m.Union.Variants) == 0 {
 			continue

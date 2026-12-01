@@ -26,6 +26,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
@@ -225,6 +226,9 @@ type sessionTurn struct {
 	answer map[string]any // nil in a dry run
 	traces []map[string]any
 	stale  bool
+	// ranEdit: the turn compiled the draft first, after an edit, and was no
+	// launch: it runs the edit in a conversation already going.
+	ranEdit bool
 }
 
 // takeTurn sends req with wait's context, ends the wait, and reads the
@@ -344,8 +348,17 @@ func forAPerson(cmd *cobra.Command) bool {
 
 // note prints a muted line for a person, under the turn.
 func note(cmd *cobra.Command, line string) {
-	out := cmd.OutOrStdout()
-	fmt.Fprintln(out, output.UI(cmd, out).Muted(line))
+	sayMuted(cmd, cmd.OutOrStdout(), line)
+}
+
+// sayMuted prints text muted on w, broken between words to fit the
+// terminal, which broke a long line mid-word ("termin" / "al", round 8:
+// fix-verifier N7). A quoted command stays whole (ui/wrap.go).
+func sayMuted(cmd *cobra.Command, w io.Writer, text string) {
+	u := output.UI(cmd, w)
+	for _, line := range strings.Split(u.Fit(text, 0), "\n") {
+		fmt.Fprintln(w, u.Muted(line))
+	}
 }
 
 // writeNext says what to run next, on stderr, as an update's Next does.

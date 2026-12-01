@@ -14,6 +14,8 @@ With the draft, vf compiles it when a conversation starts, and before a turn whe
 
 An edit made elsewhere, in Creator or by another client, can miss a turn. Then vf compiles after it, and warns: the next turn runs the edit. --no-compile runs the draft as last compiled. The published version is never compiled.
 
+Clients outside vf that run the draft, such as the Dialog Manager API with the draft's version ID, run it as last compiled: after an edit, run 'vf environment compile', unless a vf session with the draft has started or taken a turn since. The web chat widget serves the published version by default, so an edit reaches it with 'vf environment publish'.
+
 The agent gets your edits on its next turn, but in a conversation already going its earlier replies can still sway it. To try an edit cleanly, start a new session: 'vf session start'.
 
 ```

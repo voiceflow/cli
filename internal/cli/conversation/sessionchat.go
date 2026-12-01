@@ -11,17 +11,31 @@
 // still going, and one line says how to come back to it. Scripts and
 // agents aren't at a terminal, and get the commands' usual output.
 //
+// While a turn is out, the terminal is the shell's again, so Ctrl-C is a
+// signal, and in a shell it ended vf on the spot: no word that the message
+// had reached the agent, or that the session was still going (round 8:
+// fix-verifier N2). The chat catches it while a line runs: the turn stops,
+// canceled.go says whether the message went out, and the You line comes
+// back, armed, so one more Ctrl-C (or Ctrl-D) leaves with the session going.
+//
 // The line is the home prompt's (internal/prompt), with / and ? typed as
-// text. Each turn compiles as send's does (autocompile.go: rule B).
+// text. Each turn compiles as send's does (autocompile.go: rule B), and one
+// that compiles an edit made since, from this window or another, says so
+// before its reply: the earlier replies can still steer the agent, and /new
+// starts fresh.
 // internal/cli/sessionchat_test.go covers it.
 
 package conversation
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"os"
+	"os/signal"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/interactive"
@@ -53,15 +67,16 @@ const (
 func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, rec sessions.Session) error {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
-	sep := " " + ui.Separator.Symbol() + " "
 	var history []string
+	armed := false // a Ctrl-C stopped the last turn, so one more leaves
 	for {
+		width := ui.TerminalWidth(out)
 		line, ok, err := ReadLine(prompt.Options{
-			UI: u, In: cmd.InOrStdin(), Out: out, Width: ui.TerminalWidth(out), History: history,
+			UI: u, In: cmd.InOrStdin(), Out: out, Width: width, History: history,
 			Text: true, Label: "You", Placeholder: "Say something to the agent",
-			Footer:  endCommand + " ends the session" + sep + newCommand + " starts a fresh one" + sep + "ctrl-d leaves it going",
-			Context: "session " + rec.ID,
+			Footer: chatFooter(width), Context: "session " + rec.ID, Armed: armed,
 		})
+		armed = false
 		if errors.Is(err, prompt.ErrCanceled) {
 			continue
 		}
@@ -76,14 +91,19 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		case said == "":
 			continue
 		case said == endCommand:
+			stop := catchCtrlC(cmd)
+			evals := lookUpEvaluations(cmd, s, opts, scope.ProjectID) // sessionend.go: for the Next line
 			_, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with /end in vf session", "")
+			stop()
 			if err != nil {
 				return err
 			}
-			sayEnded(cmd, scope, rec.ID, transcript)
+			sayEnded(cmd, scope, rec.ID, transcript, evals)
 			return nil
 		case said == newCommand:
+			stop := catchCtrlC(cmd)
 			next, err := startAgain(cmd, s, opts, scope, rec)
+			stop()
 			if err != nil {
 				return err
 			}
@@ -97,11 +117,17 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		} else if pressed != said {
 			note(cmd, "Pressed "+quoted(pressed))
 		}
-		t, compiled, err := talk(cmd, s, opts, scope, rec, action)
+		stop := catchCtrlC(cmd)
+		t, compiled, err := talk(cmd, s, opts, scope, rec, action, newCommand)
 		if err == nil {
+			sayRanEdit(cmd, t, newCommand)
 			writeTurn(cmd, t)
 			rec.Buttons = t.buttons()
 			err = compiled()
+		}
+		if stop() {
+			armed = true // canceled.go has said whether the message went out
+			continue
 		}
 		if err != nil && cmd.Context().Err() != nil {
 			leaveGoing(cmd, scope, rec.ID) // Ctrl-C stopped the turn, and vf
@@ -110,6 +136,25 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		if err != nil && err.Error() != "" {
 			_ = output.Error(cmd, err) // a reported error has printed already
 		}
+	}
+}
+
+// catchCtrlC has a Ctrl-C, until stop, cancel what cmd waits on instead of
+// ending vf, and stop says whether one did. In the home prompt, whose own
+// catch cancels the whole line (cli/home.go), cmd's context ends with it,
+// and stop says false: the chat ends with the line, as it did.
+func catchCtrlC(cmd *cobra.Command) (stop func() (pressed bool)) {
+	parent := cmd.Context()
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := signal.NotifyContext(parent, os.Interrupt)
+	cmd.SetContext(ctx)
+	return func() bool {
+		pressed := ctx.Err() != nil && parent.Err() == nil
+		cancel()
+		cmd.SetContext(parent)
+		return pressed
 	}
 }
 
@@ -171,6 +216,24 @@ func leaveGoing(cmd *cobra.Command, scope sessionScope, id string) {
 	if current, _ := sessions.Current(scope.ProjectID, scope.EnvironmentAlias); current.ID != id {
 		back = sessionCommand("send", scope, id)
 	}
-	w := cmd.ErrOrStderr()
-	fmt.Fprintln(w, output.UI(cmd, w).Muted("Session "+id+" is still going: '"+back+"' at a terminal goes back to it."))
+	sayMuted(cmd, cmd.ErrOrStderr(), "Session "+id+" is still going: '"+back+"' at a terminal goes back to it.")
+}
+
+// chatFooter is the muted line under the chat's empty box: the most of it
+// that fits width columns, after the box's two-space indent. The terminal
+// cut the whole of it at 72 columns: "ctrl-d leaves it goi" (round 8:
+// fix-verifier N7).
+func chatFooter(width int) string {
+	sep := " " + ui.Separator.Symbol() + " "
+	footers := []string{
+		endCommand + " ends the session" + sep + newCommand + " starts a fresh one" + sep + "ctrl-d leaves it going",
+		endCommand + " ends it" + sep + newCommand + " starts over" + sep + "ctrl-d leaves it going",
+		endCommand + " ends" + sep + newCommand + " restarts" + sep + "ctrl-d leaves",
+	}
+	for _, footer := range footers {
+		if width <= 0 || 2+ansi.StringWidth(footer) <= width {
+			return footer
+		}
+	}
+	return footers[len(footers)-1]
 }

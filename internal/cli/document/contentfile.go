@@ -17,6 +17,13 @@
 // either one. The words themselves still go with --body
 // '{"content":"faq/refunds.md"}', which is unambiguous, so no --force flag is
 // needed for a document whose whole text is a path.
+//
+// --file stands in for --content (flagutil/standin.go). At a terminal the
+// form took --file for nothing given, and walked Folder Id, then Content
+// ("The whole new text…"), then Metadata, one at a time; a writer pressed
+// Enter three times not knowing whether that would wipe the file's text.
+// Now the form doesn't ask for Content once --file gives it, and offers the
+// other fields with one question.
 
 package document
 
@@ -45,6 +52,8 @@ const contentFileFlag = "file"
 func addContentFile(cmd *cobra.Command) {
 	flagutil.ReadsText(cmd, "content")
 	cmd.Flags().String(contentFileFlag, "", "A text or Markdown file whose text replaces the document's, as --content does. To replace a PDF or Word document, upload it again: vf document create-text --file <path> --overwrite true.")
+	flagutil.StandIn(cmd, contentFileFlag, "content") // standin.go: a form doesn't ask for the text --file gives
+	flagutil.ReadsFile(cmd, contentFileFlag)          // filepaths.go: a path that names no file fails before any form
 	usage.AddFlags("document update", usage.UsageFlag{Spec: "--" + contentFileFlag + " <path>", Help: cmd.Flags().Lookup(contentFileFlag).Usage})
 	cmd.Example += "\n  vf document update --document-id <id> --project-id <id> --environment-alias <value> --file faq/refunds.md"
 }

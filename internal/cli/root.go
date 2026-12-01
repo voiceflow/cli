@@ -251,6 +251,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
 	explainMentions(rootCmd)      // mentions.go: help says how to mention a tool, and a /name that names one warns
 	refusePlaceholders(rootCmd)   // placeholder.go: a suggested line's <placeholder> is refused, not sent
+	checkFiles(rootCmd)           // filecheck.go: a --file that names no file fails before any form
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
 	summarizeCommands(rootCmd) // summaries.go: a summary says more than the command's name
 	foldGlobalFlags(rootCmd)   // globalflags.go: a command's help names the global flags in one line

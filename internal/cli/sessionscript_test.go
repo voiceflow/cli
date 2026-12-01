@@ -66,7 +66,7 @@ func TestAScriptWithEndGivesItsTranscript(t *testing.T) {
 	if seen, _ := api.requests(); strings.Join(seen, ", ") != "compile, script, end, search" {
 		t.Errorf("sent %q", seen)
 	}
-	if !strings.Contains(out, "Ended session u-api | transcript t-found") || !strings.Contains(errOut, "vf evaluation run -e <evaluation-id> -t t-found -p p1") {
+	if !strings.Contains(out, "Ended session u-api | transcript t-found") || !strings.Contains(errOut, "vf transcript get -t t-found -p p1") {
 		t.Errorf("printed:\n%s%s", out, errOut)
 	}
 	if _, ok := sessions.Current("p1", "main"); ok {
@@ -85,5 +85,67 @@ func TestAScriptWithEndGivesItsTranscript(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(out), &answer); err != nil || answer.Session != "u-api" || answer.TranscriptID != "t-named" || !answer.Ended || len(answer.Turns) != 1 {
 		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// fix-verifier:N9 (R8 #89): `vf session run-script` answered `userID:
+// script-6437ba49-…` where start, send, get and end say `session:`, so an
+// agent that read .session got nothing; and its -u help said "A reused ID
+// keeps the variables an earlier conversation with it left", while `session
+// start -s` starts over. Now the answer says session (userID stays), and a
+// reused ID starts clean, as start's does: the conversation it had is
+// ended, and its state deleted, before the script.
+func TestAScriptIsASessionLikeTheOthers(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	out, errOut, err := api.session(home, true, "run-script", "-m", `["hi"]`)
+	if err != nil || !strings.Contains(out, "session: u-api") {
+		t.Errorf("an agent's answer should name the session: %v\n%s%s", err, out, errOut)
+	}
+	out, _, err = api.session(home, false, "run-script", "-m", `["hi"]`, "-o", "json")
+	var answer map[string]any
+	if err != nil || json.Unmarshal([]byte(out), &answer) != nil || answer["session"] != "u-api" || answer["userID"] != "u-api" {
+		t.Errorf("JSON should say session and userID: %v\n%s", err, out)
+	}
+	api.requests()
+
+	for _, c := range []struct {
+		name, state string
+		args        []string
+		want        string
+	}{
+		{"a conversation going", goingState, []string{"-s", "+15551234567"}, "compile, state get, end, state delete, script"},
+		{"variables left", `{"state":{"stack":[],"storage":{},"variables":{"tier":"silver"}}}`, []string{"-u", "+15551234567"}, "compile, state get, state delete, script"},
+		{"an ID the API hasn't met", noneState, []string{"-s", "+15551234567"}, "compile, state get, script"},
+		{"a new ID", goingState, nil, "compile, script"},
+	} {
+		api.state = c.state
+		if _, errOut, err := api.session(t.TempDir(), false, append([]string{"run-script", "-m", `["hi"]`}, c.args...)...); err != nil {
+			t.Fatalf("%s: %v\n%s", c.name, err, errOut)
+		}
+		seen, users := api.requests()
+		if got := strings.Join(seen, ", "); got != c.want {
+			t.Errorf("%s: sent %q\nwant %q", c.name, got, c.want)
+		}
+		for i, u := range users {
+			if c.args != nil && seen[i] != "compile" && u != "+15551234567" {
+				t.Errorf("%s: %s went to %q", c.name, seen[i], u)
+			}
+		}
+	}
+
+	// conversation run-script is as it was: the API's own reuse.
+	api.state = goingState
+	if _, errOut, err := runInHome(t, t.TempDir(), api.url, false, "conversation", "run-script", "-m", `["hi"]`, "-u", "+15551234567", "-p", "p1", "-e", "main"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if seen, _ := api.requests(); strings.Join(seen, ", ") != "compile, script" {
+		t.Errorf("conversation run-script sent %q", seen)
+	}
+
+	help, _, err := api.session(home, false, "run-script", "--help")
+	flat := strings.Join(strings.Fields(help), " ")
+	if err != nil || strings.Contains(flat, "keeps the variables") || !strings.Contains(flat, "One used before starts over: vf ends its conversation and clears its state first.") || !strings.Contains(flat, "A reused ID starts over, as with -s.") {
+		t.Errorf("run-script's help should say a reused ID starts over: %v\n%s", err, help)
 	}
 }

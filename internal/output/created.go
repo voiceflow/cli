@@ -11,7 +11,7 @@
 //	Next:
 //	  vf agent read-instructions  read its agent's instructions
 //	  vf environment list         its environments
-//	Help bot is now your current project: later commands use it. 'use' changes it.
+//	Help bot is now your current project in this window: later commands use it. 'use' changes it.
 //
 // The lines are status, on stderr, and only for a person reading pretty
 // output: JSON, --jq, agent mode and a pipe get the result alone.
@@ -53,7 +53,7 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 		return afterChange(cmd, res) // updated.go: a ✓ line and Next, as a create has
 	case "create", "clone", "duplicate":
 	default:
-		return noop
+		return afterPatch(cmd, res) // patched.go: a patch's Next, or nothing
 	}
 	group := cmd.Parent().Name()
 	obj := createdObject(extractResultContent(res), group)
@@ -80,7 +80,7 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 			if call == "" {
 				call = id
 			}
-			fmt.Fprintln(os.Stderr, u.Fit(u.Muted(call+" is now your current "+group+": later commands use it. ")+u.Accent("use")+u.Muted(" changes it."), 0)) // ui/wrap.go: breaks between words
+			fmt.Fprintln(os.Stderr, u.Fit(u.Muted(call+" is now your current "+group+" in this window: later commands use it. ")+u.Accent("use")+u.Muted(" changes it."), 0)) // ui/wrap.go: breaks between words
 		}
 	}
 }

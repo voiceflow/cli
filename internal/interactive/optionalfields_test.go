@@ -126,24 +126,53 @@ func TestAnUpdateLeftEmptyAsksNoQuestion(t *testing.T) {
 	}
 }
 
-// A command given something to send still asks first, with No chosen, and
-// a flag that takes true or false is a choice labelled as one, not JSON.
-func TestGivenSomethingTheFormAsksFirst(t *testing.T) {
-	asked := interactive.AnswerForm(t, nil, true)
-	_, said, err := inTheHomePrompt(t, `{"message":"Agent updated."}`, "agent", "update", "--prompt", "You are Northwind's barista.")
-	if err != nil {
-		t.Fatalf("%v\n%s", err, said)
+// Round 8's newcomer gave `agent update --instructions "…"` in the home
+// prompt, with a current project, and was asked "Fill in 15 optional
+// field(s)?" over three header lines that stayed above the result; all six
+// of human-kb's creates, given every required flag, asked the same
+// (human-newcomer:F5, human-kb:F4). Given all it needs, with nothing asked,
+// a write now runs: no header, no question.
+func TestGivenAllItNeedsAWriteRunsWithoutAsking(t *testing.T) {
+	for _, line := range [][]string{
+		{"agent", "update", "--instructions", "Greet the caller by name."},
+		{"document", "create-text", "--file", "optionalfields_test.go"},
+	} {
+		asked := interactive.AnswerForm(t, nil, true)
+		sent, said, _ := inTheHomePrompt(t, `{"message":"Agent updated."}`, line...)
+		if len(*asked) > 0 {
+			t.Errorf("%q: nothing should be asked, asked %+v", line, *asked)
+		}
+		if strings.Contains(said, "optional field(s)") {
+			t.Errorf("%q: the form's header shouldn't show:\n%s", line, said)
+		}
+		if len(sent.all()) != 1 {
+			t.Errorf("%q: want it sent, sent %q", line, sent.all())
+		}
 	}
-	if len(*asked) == 0 || (*asked)[0].Title != "Fill in 15 optional field(s)?" || !strings.HasPrefix((*asked)[0].Description, "Instructions, ") {
-		t.Fatalf("given --prompt, the form should ask first, the instructions first, got %+v", *asked)
-	}
+}
 
-	asked = interactive.AnswerForm(t, nil, true)
-	_, said, _ = inTheHomePrompt(t, `{"document":{"id":"d1","data":{"type":"md","name":"faq.md"},"status":{"type":"SUCCESS"}}}`,
-		"document", "create-text", "--file", "optionalfields_test.go")
+// A form that asked something offers the optional fields after it, with
+// No chosen, leaving out the deprecated ones (five of create-text's twelve);
+// a flag that takes true or false is a choice labelled as one, not JSON.
+func TestAFormThatAskedOffersTheRest(t *testing.T) {
+	asked := interactive.AnswerForm(t, map[string]string{"text": "We are closed on December 25."}, true)
+	_, said, _ := inTheHomePrompt(t, `{"document":{"id":"d1","data":{"type":"md","name":"faq.md"},"status":{"type":"SUCCESS"}}}`,
+		"document", "create-text")
 	labels := map[string]string{}
+	var offer string
 	for _, a := range *asked {
 		labels[a.Flag] = a.Description
+		if a.Flag == "" {
+			offer = a.Title
+		}
+	}
+	if offer != "Fill in 8 optional field(s)?" {
+		t.Errorf("after the text, the 8 optional fields that aren't deprecated should be offered, got %q\n%s", offer, said)
+	}
+	for _, flag := range []string{"llm-based-chunks", "llm-generated-q", "llm-content-summarization", "llm-prepend-context", "markdown-conversion"} {
+		if _, ok := labels[flag]; ok {
+			t.Errorf("deprecated --%s was offered", flag)
+		}
 	}
 	if d := labels["overwrite"]; strings.Contains(d, "JSON") || !strings.Contains(d, "(true or false)") || !strings.Contains(d, "Yes No > Skip") {
 		t.Errorf("--overwrite takes true or false, as a choice: %q\n%s", d, said)

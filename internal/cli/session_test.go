@@ -6,12 +6,15 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -43,11 +46,41 @@ type sessionAPI struct {
 	openRuns   bool
 	// version is the version the last turn asked for.
 	version string
+	// evaluations answers an evaluation list, which a person's end sends
+	// beside the end action: it isn't in seen, whose order it would make
+	// random. evalLists counts them, and evalStatus fails them.
+	evaluations string
+	evalLists   int
+	evalStatus  int
+	// stale has a text turn answer needsRecompile: an edit vf didn't make.
+	stale bool
+	// ctrlC names requests ("compile", "text") during which the person
+	// presses Ctrl-C, once each: the API gets the request, then the process
+	// gets SIGINT, and the answer waits until vf gives up on it.
+	ctrlC map[string]bool
+}
+
+// pressCtrlC is SIGINT to this process during the request r, when the test
+// asked for one during a request of its kind. It reports whether it sent one.
+func (api *sessionAPI) pressCtrlC(kind string, r *http.Request) bool {
+	api.mu.Lock()
+	press := api.ctrlC[kind]
+	delete(api.ctrlC, kind)
+	api.mu.Unlock()
+	if !press {
+		return false
+	}
+	_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+	select {
+	case <-r.Context().Done():
+	case <-time.After(5 * time.Second):
+	}
+	return true
 }
 
 func newSessionAPI(t *testing.T) *sessionAPI {
 	t.Helper()
-	api := &sessionAPI{t: t, state: noneState, searches: []string{`{"transcripts":[],"returned":0,"hasMore":false}`}}
+	api := &sessionAPI{t: t, state: noneState, searches: []string{`{"transcripts":[],"returned":0,"hasMore":false}`}, evaluations: `{"evaluations":[]}`}
 	srv := httptest.NewServer(http.HandlerFunc(api.serve))
 	t.Cleanup(srv.Close)
 	api.url = srv.URL
@@ -81,6 +114,9 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/compile"):
 		say("compile")
+		if api.pressCtrlC("compile", r) {
+			return
+		}
 		io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
 	case strings.HasSuffix(r.URL.Path, "/variables"):
 		var req struct{ Variables json.RawMessage }
@@ -125,7 +161,13 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 			var text string
 			_ = json.Unmarshal(req.Action.Payload, &text)
 			say("text " + text)
-			io.WriteString(w, `{"needsRecompile":false,"traces":[{"type":"text","payload":{"message":"We're open 9 to 5."}}]}`)
+			if api.pressCtrlC("text", r) {
+				return
+			}
+			api.mu.Lock()
+			stale := api.stale
+			api.mu.Unlock()
+			fmt.Fprintf(w, `{"needsRecompile":%v,"traces":[{"type":"text","payload":{"message":"We're open 9 to 5."}}]}`, stale)
 		case typ == "end":
 			say("end")
 			io.WriteString(w, `{"needsRecompile":false,"traces":[{"type":"end"}]}`)
@@ -155,6 +197,17 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(http.StatusCreated)
 		io.WriteString(w, `{"result":{"cost":0.001,"value":true,"reason":"Polite.","transcriptID":"`+req.TranscriptID+`"}}`)
+	case r.URL.Path == "/v2/stable/evaluation" && r.Method == http.MethodGet:
+		api.mu.Lock()
+		api.evalLists++
+		answer, status := api.evaluations, api.evalStatus
+		api.mu.Unlock()
+		if status != 0 {
+			w.WriteHeader(status)
+			io.WriteString(w, `{"message":"Something went wrong"}`)
+			return
+		}
+		io.WriteString(w, answer)
 	case strings.HasPrefix(r.URL.Path, "/v2/stable/transcript/") && r.Method == http.MethodGet:
 		say("transcript get")
 		io.WriteString(w, api.transcript)
@@ -227,7 +280,7 @@ func TestASessionStartsTalksAndEnds(t *testing.T) {
 	if seen, _ := api.requests(); strings.Join(seen, ", ") != "end, search" {
 		t.Errorf("end sent %q", seen)
 	}
-	if !strings.Contains(out, "Ended session "+id+" | transcript t-1") || !strings.Contains(errOut, "vf evaluation run -e <evaluation-id> -t t-1 -p p1") {
+	if !strings.Contains(out, "Ended session "+id+" | transcript t-1") || !strings.Contains(errOut, "vf transcript get -t t-1 -p p1") {
 		t.Errorf("end printed:\n%s%s", out, errOut)
 	}
 
@@ -508,8 +561,9 @@ func TestEverySessionNextLineRuns(t *testing.T) {
 	_, endErr, _ := api.session(home, false, "end", "-s", "x")
 	_, noneErr, _ := api.session(t.TempDir(), false, "get")
 	_, buttonErr, _ := api.session(home, false, "send", "--button", "Nope")
+	_, sendErr, _ := api.session(home, false, "send", "hi")
 	checked := 0
-	for _, text := range []string{startErr, endErr, noneErr, buttonErr} {
+	for _, text := range []string{startErr, endErr, noneErr, buttonErr, sendErr} {
 		for _, line := range append(quotedCommands(text), nextLines(text)...) {
 			checked++
 			for _, problem := range cmdcheck.Check(tree, line, cmdcheck.Options{Keep: []string{"project-id"}, Complete: true}) {

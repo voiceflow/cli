@@ -8,6 +8,8 @@ Run a list of user messages as one new conversation, and make it the current ses
 
 With the draft, vf compiles it first, so the script runs your latest edits. 'vf session send' goes on from the script's last turn; --end ends the session after the script instead, and finds its transcript, for 'vf evaluation run'.
 
+-s reuses a session ID, such as a phone number the agent expects: as with 'vf session start -s', vf ends the conversation it had and clears its state first, so the script starts clean.
+
 ```
 vf session run-script [flags]
 ```
@@ -30,8 +32,8 @@ vf session run-script [flags]
   -m, --messages string            The user messages to send, in order, after the launch. A message is typed text, as a string or { "text": "…" }, or a button press, as { "button": "<label>" }, for a button the reply before offered. The digest shows offered buttons as "[buttons: Yes | No]". JSON: [string | { type?: string, text: string } | { type?: string, button: string }] [required]
       --no-compile                 Run the draft as last compiled. Without it, vf compiles the draft first, so the script runs your latest edits.
   -p, --project-id string          The project's ID: in Creator, under the agent's Settings → General, or from 'vf project list'. [required]
-  -s, --session string             The session ID to run as: another name for --user-id. Leave both out for a new one.
-  -u, --user-id string             The conversation user ID to run as; the agent reads it as the user_id variable. Use it when the agent expects a caller ID of a known shape, such as a phone number, and make one up: never a real customer's ID. Draft version only. Leave it out to run as a new user each time. A reused ID keeps the variables an earlier conversation with it left.
+  -s, --session string             The session ID to run as: another name for --user-id. Leave both out for a new one. One used before starts over: vf ends its conversation and clears its state first.
+  -u, --user-id string             The conversation user ID to run as; the agent reads it as the user_id variable. Use it when the agent expects a caller ID of a known shape, such as a phone number, and make one up: never a real customer's ID. Draft version only. Leave it out to run as a new user each time. A reused ID starts over, as with -s.
       --variables string           Variable values to set before the launch, keyed by variable name, to start as a known caller. Next to messages, not inside launch. JSON: { <key>: any }
       --version-param string       Whether to talk to the draft or the published version of the environment. Draft unless you pass it. (options: draft, published) (default "draft")
 ```

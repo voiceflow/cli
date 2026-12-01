@@ -293,6 +293,8 @@ func (t turn) write(cmd *cobra.Command, out io.Writer, debug bool) {
 		fmt.Fprintln(out, u.Muted("The conversation ended."))
 	}
 	if len(t.hidden) > 0 && !debug {
-		fmt.Fprintln(out, u.Muted(t.hiddenNote()+" "+u.Glyph(ui.Separator)+" --show-debug shows them"))
+		for _, line := range strings.Split(u.Fit(t.hiddenNote()+" "+u.Glyph(ui.Separator)+" --show-debug shows them", 0), "\n") {
+			fmt.Fprintln(out, u.Muted(line))
+		}
 	}
 }

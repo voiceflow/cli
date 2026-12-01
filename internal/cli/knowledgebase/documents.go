@@ -12,6 +12,9 @@
 // knowledge-base add` to nothing (human-kb:F8, human-newcomer:F5). The group
 // now names the commands that add documents (usage.AddedWith): the menu
 // lists them under knowledge-base, and an unknown command points at them.
+//
+// Round 9 gave create-text --text, but this help still offered only a file
+// (round-9 sweep, fix-verifier:N9): it now leads with typed text.
 
 package knowledgebase
 
@@ -25,6 +28,8 @@ import (
 const addingDocuments = `Query the knowledge base: the documents your agent answers from.
 
 To add documents, use vf document:
+  vf document create-text --text "Closed on December 25." -p <id> -e <alias>
+      text you type
   vf document create-text --file faq.md -p <id> -e <alias>
       a file: .txt, .md, .pdf or .docx
   vf document create-url --url https://example.com/faq -p <id> -e <alias>

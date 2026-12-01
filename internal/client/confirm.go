@@ -40,7 +40,7 @@ type confirmClient struct {
 }
 
 func (c *confirmClient) Do(req *http.Request) (*http.Response, error) {
-	if !c.asked && changes(req.Method) {
+	if changes(req.Method) && !c.asked { // a read, which may go beside another request, never touches asked
 		c.asked = true
 		if err := BeforeChange(c.cmd, req, c.inner); err != nil {
 			return nil, err

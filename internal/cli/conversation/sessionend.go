@@ -10,12 +10,22 @@
 // The live check found it at once, 0.47 s after the end; vf looks again for
 // up to 5 s before saying it isn't there yet, and still exits 0, since the
 // session did end.
+//
+// At a terminal, Next led with `vf evaluation run -e <evaluation-id> -t …`,
+// which run as written fails "No evaluation exists with ID
+// <evaluation-id>", and a newcomer with no evaluation didn't know what one
+// was (round 8: human-newcomer F10, fix-verifier N5). Next now leads with
+// reading the transcript. Then, as the end goes out, vf lists the project's
+// evaluations beside it (one GET, at a terminal only, so the end takes no
+// longer): with one, Next runs it on the transcript by its ID; with more,
+// it lists them; with none, it says how to make one.
 
 package conversation
 
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -70,6 +80,7 @@ func runSessionEnd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	evals := lookUpEvaluations(cmd, s, opts, scope.ProjectID)
 	res, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with vf session end", "")
 	if err != nil {
 		return err
@@ -82,7 +93,7 @@ func runSessionEnd(cmd *cobra.Command, args []string) error {
 		ended(result, transcript)
 		return output.Result(cmd, result)
 	}
-	sayEnded(cmd, scope, rec.ID, transcript)
+	sayEnded(cmd, scope, rec.ID, transcript, evals)
 	return nil
 }
 
@@ -125,9 +136,9 @@ func ended(result map[string]any, transcript string) {
 	}
 }
 
-// sayEnded tells a person session id ended, and gives its transcript with
-// the evaluation to run on it.
-func sayEnded(cmd *cobra.Command, scope sessionScope, id, transcript string) {
+// sayEnded tells a person session id ended, and gives its transcript: how
+// to read it, and how to score it with the evaluations evals finds.
+func sayEnded(cmd *cobra.Command, scope sessionScope, id, transcript string, evals evaluations) {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
 	if transcript == "" {
@@ -136,10 +147,78 @@ func sayEnded(cmd *cobra.Command, scope sessionScope, id, transcript string) {
 		return
 	}
 	fmt.Fprintln(out, u.Status(ui.StatusDone, "Ended session "+id+" "+u.Glyph(ui.Separator)+" transcript "+transcript))
-	writeNext(cmd, ui.Tip{
-		Command: "vf evaluation run -e <evaluation-id> -t " + transcript + session.Scope(scope.ProjectID, ""),
-		Does:    "Run an evaluation on it",
-	})
+	project := session.Scope(scope.ProjectID, "")
+	writeNext(cmd,
+		ui.Tip{Command: "vf transcript get -t " + transcript + project, Does: "Read the conversation"},
+		scoreTip(transcript, project, evals),
+	)
+}
+
+// scoreTip is the step that scores transcript with an evaluation: the
+// project's one, by its ID; or, with more or with none, the command that
+// lists them or makes one.
+func scoreTip(transcript, project string, evals evaluations) ui.Tip {
+	list, ok := evals()
+	switch {
+	case ok && len(list) == 1:
+		return ui.Tip{
+			Command: "vf evaluation run -e " + shellWord(list[0].ID) + " -t " + transcript + project,
+			Does:    "Score it with your evaluation " + quoted(list[0].Name),
+		}
+	case ok && len(list) == 0:
+		return ui.Tip{Command: "vf evaluation create --help", Does: "Make an evaluation, to score conversations like this one"}
+	case ok:
+		return ui.Tip{Command: "vf evaluation list" + project, Does: fmt.Sprintf("Pick one of your %d evaluations to score it with", len(list))}
+	}
+	return ui.Tip{Command: "vf evaluation list" + project, Does: "The evaluations you can score it with"}
+}
+
+// evaluations waits for the project's evaluations, as lookUpEvaluations
+// finds them; ok is false when it couldn't.
+type evaluations func() (list []components.StableEvaluationSummary, ok bool)
+
+// evaluationsWait is the longest vf waits for the project's evaluations
+// after a session ends. The list usually comes back before the end and the
+// transcript search do.
+var evaluationsWait = 1500 * time.Millisecond
+
+// lookUpEvaluations starts to list the project's evaluations, for the Next
+// a person reads once the session ended, and returns what waits for them.
+// It goes out beside the end, so it adds no wait of its own; scripts,
+// agents and dry runs print no Next, and send nothing for it.
+func lookUpEvaluations(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, projectID string) evaluations {
+	if client.IsDryRun(cmd) || !output.ForAPerson(cmd) {
+		return func() ([]components.StableEvaluationSummary, bool) { return nil, false }
+	}
+	type found struct {
+		list []components.StableEvaluationSummary
+		ok   bool
+	}
+	done := make(chan found, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(client.WithoutSpinner(cmd.Context()), evaluationsWait)
+		defer cancel()
+		res, err := s.Evaluation.List(ctx, operations.StableEvaluationControllerListV2Request{ProjectID: projectID}, opts...)
+		if err != nil || res == nil {
+			done <- found{}
+			return
+		}
+		answer := res.StableEvaluationListResponseV2
+		if answer == nil {
+			answer = &components.StableEvaluationListResponseV2{}
+			if !output.PeekJSON(res.HTTPMeta.Response, answer) {
+				done <- found{}
+				return
+			}
+		}
+		done <- found{answer.Evaluations, true}
+	}()
+	var once sync.Once
+	var result found
+	return func() ([]components.StableEvaluationSummary, bool) {
+		once.Do(func() { result = <-done })
+		return result.list, result.ok
+	}
 }
 
 // notFoundYet says the transcript wasn't there when vf looked.

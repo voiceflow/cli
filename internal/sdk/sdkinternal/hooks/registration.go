@@ -8,4 +8,6 @@ func initHooks(h *Hooks) {
 	h.registerBeforeRequestHook(&teachHook{})
 
 	h.registerAfterSuccessHook(&editMarkHook{}) // editmark.go: an edit marks the draft to compile before the next turn
+
+	h.registerAfterErrorHook(&projectGoneHook{}) // projectgone.go: a project the API says is gone is forgotten
 }

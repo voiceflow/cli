@@ -338,6 +338,9 @@ func requiredFlags(c *cobra.Command, csv string) (required, stand []flagArg) {
 		if len(others) == 0 || f.Hidden || flagutil.StandInFor(c, others[0]) != f.Name {
 			return
 		}
+		if g := c.Flags().Lookup(others[0]); g == nil || !isRequired(g) {
+			return // `document update --file` gives --content, which is optional
+		}
 		stand = append(stand, flagArg{f.Name, valueFor(f, csv)})
 		standing = append(standing, f.Name)
 	})
