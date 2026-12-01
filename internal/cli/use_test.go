@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
@@ -24,6 +25,9 @@ const (
 	otherProject    = "6b0f090ca7f5577610a344a9"
 )
 
+// workspacesListed counts twoWorkspaces' workspace list requests.
+var workspacesListed atomic.Int32
+
 // twoWorkspaces is a fake API with two workspaces, a project in each named
 // alike, and one more, each with a main and a production environment.
 func twoWorkspaces(t *testing.T) {
@@ -32,12 +36,22 @@ func twoWorkspaces(t *testing.T) {
 		"w1": `{"id":"` + newcomerProject + `","name":"sweep-human-newcomer-1","workspaceID":"w1"},{"id":"6b0f000000000000000000a1","name":"Northwind Coffee","workspaceID":"w1"}`,
 		"w2": `{"id":"` + otherProject + `","name":"Northwind Coffee","workspaceID":"w2"}`,
 	}
+	workspacesListed.Store(0)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		path := r.URL.Path
 		switch {
-		case path == "/v1/stable/workspace":
+		case path == "/v1/stable/workspace" && r.Method == http.MethodGet:
+			workspacesListed.Add(1)
 			io.WriteString(w, `{"workspaces":[{"id":"w1","name":"Sweep","organizationID":"o1"},{"id":"w2","name":"Other","organizationID":"o1"}]}`)
+		case strings.HasPrefix(path, "/v1/stable/workspace/") && r.Method == http.MethodGet:
+			id := strings.TrimPrefix(path, "/v1/stable/workspace/")
+			if name, ok := map[string]string{"w1": "Sweep", "w2": "Other"}[id]; ok {
+				io.WriteString(w, `{"workspace":{"id":"`+id+`","name":"`+name+`","organizationID":"o1"}}`)
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+			io.WriteString(w, `{"message":"Workspace not found"}`)
 		case path == "/v1/stable/project":
 			io.WriteString(w, `{"projects":[`+projects[r.URL.Query().Get("workspaceID")]+`]}`)
 		case strings.HasPrefix(path, "/v1/stable/project/"):
@@ -109,6 +123,12 @@ func TestUseProjectTakesAnIDOrAName(t *testing.T) {
 	}
 	if strings.Contains(said, "use takes") {
 		t.Errorf("the line was refused:\n%s", said)
+	}
+	// The project's own workspace is read by its ID: vf listed every
+	// workspace of the account to print one name (round-9 sweep,
+	// fix-verifier's note), a read of workspaces the line never named.
+	if n := workspacesListed.Load(); n > 0 {
+		t.Errorf("use project <id> listed the workspaces %d time(s)", n)
 	}
 
 	said = inASecondWindow(t, "use project sweep-human-newcomer-1", "use environment production", "use")

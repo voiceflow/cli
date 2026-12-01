@@ -242,18 +242,19 @@ func useListed(ctx context.Context, cmd *cobra.Command, flag, value string) (*ou
 	return x, nil
 }
 
-// workspaceName is workspace's name, or "" when vf can't list it.
+// workspaceName is workspace's name, or "" when vf can't read it. It reads
+// that one workspace: listing every workspace of the account to print one
+// name read workspaces the line never named (round-9 sweep, fix-verifier).
 func workspaceName(ctx context.Context, cmd *cobra.Command, workspace string) string {
-	workspaces, err := listWorkspaces(ctx, cmd, "Loading your workspaces…")
+	s, err := client.NewClient(cmd)
 	if err != nil {
 		return ""
 	}
-	for _, w := range workspaces {
-		if w.ID == workspace {
-			return w.Name
-		}
+	res, err := s.Workspace.Get(client.WithSpinnerMessage(ctx, "Loading the workspace…"), operations.StableWorkspaceControllerGetRequest{WorkspaceID: workspace}, headers(cmd)...)
+	if err != nil || res.StableWorkspaceResponse == nil {
+		return ""
 	}
-	return ""
+	return res.StableWorkspaceResponse.Workspace.Name
 }
 
 // quoteIt is s in double quotes.
