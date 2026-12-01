@@ -11,7 +11,7 @@ func TestACreateNamesItsOwnNextSteps(t *testing.T) {
 	cmd := scoped(t, "folder", "create", map[string]string{"project-id": "p1", "environment-alias": "main"})
 	cmd.Annotations = map[string]string{NextSteps: "vf folder list --folder-id {id}\tits contents\nnot a step"}
 	var got []string
-	for _, tip := range nextSteps(cmd, "folder", "f1") {
+	for _, tip := range nextSteps(cmd, "folder", "f1", nil) {
 		got = append(got, tip.Command+"  "+tip.Does)
 	}
 	want := []string{

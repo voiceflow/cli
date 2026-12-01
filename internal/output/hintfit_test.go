@@ -111,12 +111,37 @@ func TestAReasonOfTheServersOwnIsntContradicted(t *testing.T) {
 func TestNextStepsCarryTheScopeFlags(t *testing.T) {
 	cmd := scoped(t, "event", "create", map[string]string{"project-id": "p1", "environment-alias": "main"})
 	var got []string
-	for _, tip := range nextSteps(cmd, "event", "ev1") {
+	for _, tip := range nextSteps(cmd, "event", "ev1", nil) {
 		got = append(got, tip.Command)
 	}
 	want := []string{
 		"vf event get --event-id ev1 --project-id p1 --environment-alias main",
 		"vf event list --project-id p1 --environment-alias main",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("tips = %q\nwant %q", got, want)
+	}
+}
+
+// round-5 agent-builder and fix-verifier: after `tool create`, Next offered
+// `vf tool get --tool-id …` without --type, and it failed: "vf tool get
+// needs --type". The tips carry each flag their command requires, from
+// what the create answered.
+func TestNextStepsCarryEveryRequiredFlag(t *testing.T) {
+	cmd := scoped(t, "tool", "create", map[string]string{"project-id": "p1", "environment-alias": "main"})
+	get, _, _ := cmd.Root().Find([]string{"tool", "get"})
+	get.Flags().String("type", "", "(options: api, function)")
+	get.Flags().String("folder-id", "", "")
+	for _, name := range []string{"type", "folder-id"} {
+		_ = get.Flags().SetAnnotation(name, "speakeasy:required", []string{"true"})
+	}
+	var got []string
+	for _, tip := range nextSteps(cmd, "tool", "t1", map[string]interface{}{"id": "t1", "type": "function"}) {
+		got = append(got, tip.Command)
+	}
+	want := []string{
+		"vf tool get --tool-id t1 --folder-id <value> --type function --project-id p1 --environment-alias main",
+		"vf tool list --project-id p1 --environment-alias main",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("tips = %q\nwant %q", got, want)
