@@ -40,7 +40,9 @@ import (
 
 const startLong = `Start a fresh conversation with the agent, and make it the current session.
 
-With the draft, vf compiles it first, so the session runs your latest edits. Variables given with --var or --variables are set before the launch, as a known caller's would be. -s reuses a session ID, such as a phone number the agent expects: vf ends the conversation it had and clears its state first, so the session starts clean.`
+With the draft, vf compiles it first, so the session runs your latest edits. Variables given with --var or --variables are set before the launch, as a known caller's would be. -s reuses a session ID, such as a phone number the agent expects: vf ends the conversation it had and clears its state first, so the session starts clean.
+
+At a terminal, start goes on to a chat: each line you enter is a turn, and a button's label presses it. /end ends the session, /new starts a fresh one, and Ctrl-D leaves it going. Scripts and agents get the greeting and the session's ID.`
 
 const startExample = `  vf session start -p <id> -e <alias>
   vf session start -p <id> -e <alias> --var tier=gold --var visits=3
@@ -112,6 +114,12 @@ func runSessionStart(cmd *cobra.Command, args []string) error {
 	}
 	writeTurn(cmd, t)
 	sayCurrent(cmd, "Session", o.id)
+	if Chats(cmd) { // sessionchat.go: at a terminal, talk on
+		if err := compiled(); err != nil {
+			return err
+		}
+		return chat(cmd, s, opts, scope, sessions.Session{ID: o.id, Version: o.version, Buttons: t.buttons()})
+	}
 	writeNext(cmd,
 		ui.Tip{Command: sessionCommand("send", scope, "") + ` "<message>"`, Does: "Say the next thing"},
 		ui.Tip{Command: sessionCommand("end", scope, ""), Does: "End it, and find its transcript"},

@@ -8,6 +8,8 @@ Say the next thing to the agent in the current session: the words after send are
 
 With no session going, vf starts one first, as 'vf session start' does, and says which. -s talks in another session. --action sends an action instead of a message, and --button presses a button the agent's last reply offered.
 
+At a terminal, send with no message opens a chat in the session, as 'vf session start' does.
+
 With the draft, vf compiles it when a conversation starts, and before a turn when vf edited the draft since its last compile, so the turn runs your edits. Other turns don't compile. If the draft won't compile, vf says why and sends nothing.
 
 An edit made elsewhere, in Creator or by another client, can miss a turn. Then vf compiles after it, and warns: the next turn runs the edit. --no-compile runs the draft as last compiled. The published version is never compiled.

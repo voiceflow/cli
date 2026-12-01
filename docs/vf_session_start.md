@@ -8,6 +8,8 @@ Start a fresh conversation with the agent, and make it the current session.
 
 With the draft, vf compiles it first, so the session runs your latest edits. Variables given with --var or --variables are set before the launch, as a known caller's would be. -s reuses a session ID, such as a phone number the agent expects: vf ends the conversation it had and clears its state first, so the session starts clean.
 
+At a terminal, start goes on to a chat: each line you enter is a turn, and a button's label presses it. /end ends the session, /new starts a fresh one, and Ctrl-D leaves it going. Scripts and agents get the greeting and the session's ID.
+
 ```
 vf session start [flags]
 ```

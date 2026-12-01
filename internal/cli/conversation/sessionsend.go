@@ -26,7 +26,9 @@ import (
 
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/sdk"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
+	"github.com/voiceflow/cli/internal/sdk/models/operations"
 	"github.com/voiceflow/cli/internal/sessions"
 	"github.com/voiceflow/cli/internal/usage"
 )
@@ -35,7 +37,9 @@ const buttonFlag = "button"
 
 const sessionSendLong = `Say the next thing to the agent in the current session: the words after send are the message.
 
-With no session going, vf starts one first, as 'vf session start' does, and says which. -s talks in another session. --action sends an action instead of a message, and --button presses a button the agent's last reply offered.`
+With no session going, vf starts one first, as 'vf session start' does, and says which. -s talks in another session. --action sends an action instead of a message, and --button presses a button the agent's last reply offered.
+
+At a terminal, send with no message opens a chat in the session, as 'vf session start' does.`
 
 const sessionSendExample = `  vf session send -p <id> -e <alias> 'What are your hours?'
   vf session send -p <id> -e <alias> --button 'Book a table'
@@ -68,6 +72,9 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	message := strings.Join(args, " ")
+	if message == "" && !flagutil.FlagChanged(cmd, actionFlag) && !flagutil.FlagChanged(cmd, buttonFlag) && Chats(cmd) {
+		return chatFromSend(cmd, scope) // sessionchat.go: at a terminal, a chat
+	}
 	if err := oneThingToSay(cmd, scope, message); err != nil {
 		return err
 	}
@@ -94,19 +101,10 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 		out := cmd.OutOrStdout()
 		fmt.Fprintln(out, output.UI(cmd, out).Bold("You    ")+said)
 	}
-	req := sendRequest(scope, rec.ID, rec.Version, action)
-	giveEndReason(req, "Ended with vf session send") // endaction.go
-	starts := actionType(req.Body.Action) == string(components.LaunchRequestTypeLaunch)
-	wait, err := startTurn(cmd, s, compilesFirst(cmd, rec.Version, starts, scope.ProjectID, scope.EnvironmentAlias), scope.ProjectID, scope.EnvironmentAlias) // autocompile.go: rule B
+	t, compiled, err := talk(cmd, s, opts, scope, rec, action)
 	if err != nil {
 		return err
 	}
-	t, err := takeTurn(cmd, s, opts, wait, req)
-	if err != nil {
-		return err
-	}
-	rememberButtons(cmd, scope, rec.ID, t)
-	compiled := compileAfterStaleTurn(cmd, s, rec.Version, t.stale, scope.ProjectID, scope.EnvironmentAlias) // autocompile.go: an edit the turn missed
 	if forAPerson(cmd) {
 		writeTurn(cmd, t)
 		return compiled()
@@ -119,6 +117,24 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	return compiled()
+}
+
+// talk sends action in session rec, compiling the draft first when rule B
+// says to, and remembers the buttons the reply offers. compiled compiles
+// after a turn that missed an edit, and warns.
+func talk(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, rec sessions.Session, action components.AnyRequest) (t *sessionTurn, compiled func() error, err error) {
+	req := sendRequest(scope, rec.ID, rec.Version, action)
+	giveEndReason(req, "Ended with vf session send") // endaction.go
+	starts := actionType(req.Body.Action) == string(components.LaunchRequestTypeLaunch)
+	wait, err := startTurn(cmd, s, compilesFirst(cmd, rec.Version, starts, scope.ProjectID, scope.EnvironmentAlias), scope.ProjectID, scope.EnvironmentAlias) // autocompile.go: rule B
+	if err != nil {
+		return nil, nil, err
+	}
+	if t, err = takeTurn(cmd, s, opts, wait, req); err != nil {
+		return nil, nil, err
+	}
+	rememberButtons(cmd, scope, rec.ID, t)
+	return t, compileAfterStaleTurn(cmd, s, rec.Version, t.stale, scope.ProjectID, scope.EnvironmentAlias), nil // autocompile.go: an edit the turn missed
 }
 
 // oneThingToSay checks that send was given one thing to say: a message,
@@ -157,11 +173,8 @@ func actionToSend(cmd *cobra.Command, scope sessionScope, rec sessions.Session, 
 	switch {
 	case flagutil.FlagChanged(cmd, buttonFlag):
 		label, _ := cmd.Flags().GetString(buttonFlag)
-		for _, b := range rec.Buttons {
-			var action components.AnyRequest
-			if strings.EqualFold(strings.TrimSpace(b.Name), strings.TrimSpace(label)) && json.Unmarshal(b.Request, &action) == nil {
-				return action, "[" + b.Name + "]", nil
-			}
+		if action, name, ok := buttonNamed(rec, label); ok {
+			return action, "[" + name + "]", nil
 		}
 		return components.AnyRequest{}, "", noSuchButton(cmd, scope, rec, label)
 	case flagutil.FlagChanged(cmd, actionFlag):
@@ -188,6 +201,18 @@ func actionToSend(cmd *cobra.Command, scope sessionScope, rec sessions.Session, 
 	}
 	text := components.TextRequest{Type: components.TextRequestTypeText, Payload: message}
 	return components.CreateAnyRequestTextRequest(text), message, nil
+}
+
+// buttonNamed is the request of the button labelled label that the last
+// reply in rec offered, and its name as the agent gave it.
+func buttonNamed(rec sessions.Session, label string) (components.AnyRequest, string, bool) {
+	for _, b := range rec.Buttons {
+		var action components.AnyRequest
+		if strings.EqualFold(strings.TrimSpace(b.Name), strings.TrimSpace(label)) && json.Unmarshal(b.Request, &action) == nil {
+			return action, b.Name, true
+		}
+	}
+	return components.AnyRequest{}, "", false
 }
 
 // noSuchButton explains a --button the last reply didn't offer.

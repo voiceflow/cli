@@ -547,3 +547,32 @@ func TestFlagsWaitUntilAsked(t *testing.T) {
 		t.Errorf("a required flag: done=%v menu=%v", m.done, m.menuVisible())
 	}
 }
+
+// A chat's line is text (cli/conversation/sessionchat.go): / and ? are
+// typed, not a menu or the shortcuts; the footer is the chat's, and the
+// line and its echo start with the label.
+func TestATextLineTypesSlashAndLabelsItsEcho(t *testing.T) {
+	chat := func() *model {
+		return newModel(Options{
+			UI: ui.New(io.Discard, ui.Options{Decorate: true}), Width: 80,
+			Text: true, Label: "You", Footer: "/end ends the session",
+		})
+	}
+	m := chat()
+	if view := m.View(); !strings.Contains(view, "You ❯") || !strings.Contains(view, "/end ends the session") {
+		t.Errorf("an empty chat line:\n%s", view)
+	}
+	m.press(slash).typed("e").typed("nd") // "end" at once is the End key
+	if m.menuVisible() || m.help || m.input.Value() != "/end" {
+		t.Errorf("/ should be typed: %q, menu %v", m.input.Value(), m.menuVisible())
+	}
+	if view := m.View(); !strings.Contains(view, "enter to send") {
+		t.Errorf("a chat line with text:\n%s", view)
+	}
+	if got := m.press(enter).View(); got != "You ❯ /end\n" {
+		t.Errorf("the echo: %q", got)
+	}
+	if m := chat().press(quest); m.help || m.input.Value() != "?" {
+		t.Errorf("? should be typed: %q, help %v", m.input.Value(), m.help)
+	}
+}
