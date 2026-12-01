@@ -42,6 +42,7 @@ import (
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
 	"github.com/voiceflow/cli/internal/sdk/models/sdkerrors"
+	"github.com/voiceflow/cli/internal/ui"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -246,7 +247,7 @@ func runCreateSuiteAndWait(cmd *cobra.Command, opts suiteWaitOptions) error {
 	resume := target.resume()
 	reportSuite(cmd,
 		fmt.Sprintf("Started suite %s with %d %s. Waiting up to %s for it to finish; if stopped early, keep waiting with: %s",
-			target.bulkID, len(suite.Runs), runs, maxWait, resume),
+			target.bulkID, len(suite.Runs), runs, ui.Duration(maxWait), resume),
 		map[string]any{
 			"status":   "started",
 			"bulkID":   target.bulkID,
@@ -472,7 +473,7 @@ func suiteOutcome(
 	counts := result.Counts
 	if !result.Done {
 		return suiteError(cmd, "test_suite_unfinished",
-			fmt.Sprintf("%d of %d runs in suite %s were still going after %s", counts.Unfinished, counts.Total, target.bulkID, maxWait),
+			fmt.Sprintf("%d of %d runs in suite %s were still going after %s", counts.Unfinished, counts.Total, target.bulkID, ui.Duration(maxWait)),
 			[]string{
 				"Keep waiting: " + target.resume(),
 				fmt.Sprintf("Stop them: vf test run cancel %s --run-ids <id> (the runs still going are listed in the output)", target.flags()),

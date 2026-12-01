@@ -514,16 +514,7 @@ func showProgress(cmd *cobra.Command, ref docRef, maxWait time.Duration) func() 
 
 // readable is d as a person writes it: 5m, not Go's 5m0s ("Waiting up to
 // 30m0s", R6 #64); 1m30s and 2s as they are.
-func readable(d time.Duration) string {
-	s := d.String()
-	if d >= time.Minute && d%time.Minute == 0 {
-		s = strings.TrimSuffix(s, "0s")
-	}
-	if d >= time.Hour && d%time.Hour == 0 {
-		s = strings.TrimSuffix(s, "0m")
-	}
-	return s
-}
+func readable(d time.Duration) string { return ui.Duration(d) }
 
 // outcome says how the wait ended, once the answer is printed, and returns
 // how the command exits: nil when the document is ready.
