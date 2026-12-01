@@ -185,7 +185,7 @@ func nextSteps(cmd *cobra.Command, group, id string) []ui.Tip {
 			{Command: with("vf project get", "--project-id "+id), Does: "see it"},
 		}
 	}
-	var tips []ui.Tip
+	tips := ownSteps(cmd, id) // ownsteps.go: the command's own, such as how to fill a new folder
 	idFlag := group + "-id"
 	for _, sibling := range cmd.Parent().Commands() {
 		switch {
