@@ -159,3 +159,31 @@ func TestAMissingActionNamesText(t *testing.T) {
 		}
 	}
 }
+
+// round-5 human-poweruser: `send -p … --text hello --no-interactive` was told
+// "Pass them: `vf conversation send --action "{\"payload\":\"hello\",…}"
+// --project-id … --text hello …`", and vf refuses --text with --action. The
+// line repeats the flags typed, not the --action vf made of --text.
+// --version-param is left out: it defaults to draft.
+func TestTheCommandLineRepeatsOnlyWhatWasTyped(t *testing.T) {
+	x := runWithStdin(t, "", "conversation", "send", "-p", "p1", "--text", "hello")
+	want := "Pass them: `vf conversation send --project-id p1 --text hello --user-id <value> --environment-alias <value>`"
+	if all := explained(x); !strings.Contains(all, want) || strings.Contains(all, "--action") {
+		t.Errorf("want %q, and no --action, in:\n%s", want, all)
+	}
+}
+
+// A flag left out shows the values it takes, and a true/false one is given
+// with =, since `--flag false` would leave "false" a stray word.
+func TestALeftOutFlagShowsItsChoices(t *testing.T) {
+	cmd := &cobra.Command{Use: "get"}
+	cmd.Flags().String("type", "", "The type of the tool to fetch. (options: api, mcp, function) [required]")
+	cmd.Flags().String("version-param", "", "options: draft, published [required]")
+	cmd.Flags().String("name", "", "Its name (options: are, not given here")
+	cmd.Flags().Bool("enabled", false, "")
+	got := commandLineWith(cmd, []string{"type", "version-param", "name", "enabled"})
+	want := "get --type <api|mcp|function> --version-param <draft|published> --name <value> --enabled=<true|false>"
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

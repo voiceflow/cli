@@ -245,6 +245,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	rejectStrayArgs(rootCmd)   // strayargs.go: a command that takes no arguments says so
 	askFirst(rootCmd)          // confirm.go: deletes and merges ask before they send, at a terminal
 	offerStrict(rootCmd)       // strict.go: --strict fails a write whose {tokens} didn't bind
+	noteTypedFlags(rootCmd)    // typedflags.go: a suggested command repeats the flags typed, not those vf set
 	describeBareFlags(rootCmd) // barehelp.go: a flag the spec left undescribed says what it is
 
 	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
