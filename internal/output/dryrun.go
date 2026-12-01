@@ -16,10 +16,25 @@
 // server reached with --server-url could send, and it must not be able to turn
 // its own error into a silent success. During a dry run nothing is sent, so
 // the stand-in is the only response there can be.
+//
+// Nor is the stand-in an answer to print. A read printed it formatted, and
+// --jq ran on it: `variable list --dry-run --jq '.variables | length'` gave
+// 0 and `project get --dry-run --jq .project.id` gave null, which a
+// pipeline's dry pass reads as real answers. A write, whose stand-in Error
+// drops, printed nothing. Now neither prints the stand-in. With -o json or
+// --jq, which ask for JSON on stdout, stdout gets the request that would
+// have been sent (client/dryrunplan.go), the same for reads and writes and
+// in either mode, and --jq doesn't run on it: an expression written for the
+// answer finds null in the request too. Otherwise stdout stays empty. The
+// preview on stderr is unchanged.
 
 package output
 
 import (
+	"context"
+	"fmt"
+	"net/http"
+
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/flagutil"
@@ -36,4 +51,37 @@ func isAboutDryRunResponse(cmd *cobra.Command, err error) bool {
 		return false
 	}
 	return extractErrorResponseHeaders(err).Get(DryRunResponseHeader) != ""
+}
+
+// dryRunPlanKey keys the request's plan in its context.
+type dryRunPlanKey struct{}
+
+// WithDryRunPlan returns req carrying plan, the request as JSON, for a dry
+// run's stand-in response to give back to Result.
+func WithDryRunPlan(req *http.Request, plan []byte) *http.Request {
+	return req.WithContext(context.WithValue(req.Context(), dryRunPlanKey{}, plan))
+}
+
+// isDryRunStandIn reports whether res is a dry run's stand-in response.
+func isDryRunStandIn(cmd *cobra.Command, res *http.Response) bool {
+	isDryRun, _ := flagutil.GetBoolFlag(cmd, "dry-run")
+	return isDryRun && res != nil && res.Header.Get(DryRunResponseHeader) != ""
+}
+
+// printDryRunPlan prints, in place of a dry run's stand-in res, the request
+// it stands in for: on stdout with -o json or --jq, and nowhere otherwise.
+func printDryRunPlan(cmd *cobra.Command, res *http.Response) error {
+	if !WantsRawJSON(cmd) || res == nil || res.Request == nil {
+		return nil
+	}
+	plan, _ := res.Request.Context().Value(dryRunPlanKey{}).([]byte)
+	if len(plan) == 0 {
+		return nil
+	}
+	if jq, _ := flagutil.GetStringFlag(cmd, "jq"); jq != "" {
+		fmt.Fprintln(cmd.ErrOrStderr(), "[DRY-RUN] Nothing was sent, so --jq has no response to run on. stdout gets the request.")
+	}
+	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
+	printJSON(cmd.OutOrStdout(), plan, ShouldColorize(colorFlag))
+	return nil
 }
