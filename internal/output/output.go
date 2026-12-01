@@ -398,6 +398,9 @@ func Error(cmd *cobra.Command, err error) error {
 	if isAboutDryRunResponse(cmd, err) {
 		return nil
 	}
+	if printed, perr := printUndecoded(cmd, err); printed { // undecoded.go: a read's answer vf's types can't hold prints as sent
+		return perr
+	}
 
 	format := resolveOutputFormat(cmd)
 	jqExpr, _ := flagutil.GetStringFlag(cmd, "jq")

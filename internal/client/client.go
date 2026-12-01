@@ -53,6 +53,7 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	if testClient := testclient.NewTestHTTPClient(); testClient != nil {
 		httpClient = testClient
 	}
+	httpClient = WrapClientToKeepAnswers(httpClient)       // keepanswer.go: a read's answer the SDK can't decode still prints
 	httpClient = WrapClientForTimeout(httpClient, timeout) // timeout.go: --timeout covers reading the response too
 	httpClient = WrapClientForSpinner(cmd, httpClient)     // spinner.go: ✻ while a request is in flight
 	httpClient = WrapClientForDiagnostics(cmd, httpClient)
