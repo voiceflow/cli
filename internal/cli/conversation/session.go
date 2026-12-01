@@ -90,6 +90,7 @@ func addSessionGroup(parent *cobra.Command) {
 	addSessionUpdate(group) // sessionstate.go
 	addSessionGet(group)    // sessionstate.go
 	addSessionEnd(group)    // sessionend.go
+	addSessionScript(group) // sessionscript.go
 	parent.AddCommand(group)
 }
 

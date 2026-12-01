@@ -106,6 +106,7 @@ type turnWait struct {
 	ctx      context.Context
 	sent     func() bool   // the turn's request has started going out (canceled.go)
 	compiled time.Duration // how long the compile took; 0 for none
+	began    time.Time     // when the wait began, before any compile: a transcript the turn makes is no older
 	stopOnce sync.Once
 }
 
@@ -144,7 +145,7 @@ func startTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, compiles bool, projectID
 		message, hint = compilingMessage, compilingHint
 	}
 	quiet := client.WithoutSpinner(cmd.Context())
-	w := &turnWait{cmd: cmd, line: spinLine(cmd, message, hint)}
+	w := &turnWait{cmd: cmd, line: spinLine(cmd, message, hint), began: time.Now()}
 	w.ctx, w.sent = tracingSent(quiet) // canceled.go: a Ctrl-C says whether the turn went out
 	if !compiles {
 		return w, nil

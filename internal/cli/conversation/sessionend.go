@@ -67,41 +67,76 @@ func runSessionEnd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	req := sendRequest(scope, rec.ID, rec.Version, endAction("Ended with vf session end"))
-	res, err := s.Conversation.Send(client.WithSpinnerMessage(cmd.Context(), "Ending the session…"), *req, rawAnswer(opts)...)
+	res, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with vf session end", "")
 	if err != nil {
-		return output.Error(cmd, err)
+		return err
 	}
 	if client.IsDryRun(cmd) {
 		return output.Result(cmd, res)
 	}
+	if !output.ForAPerson(cmd) {
+		result := map[string]any{"session": rec.ID}
+		ended(result, transcript)
+		return output.Result(cmd, result)
+	}
+	sayEnded(cmd, scope, rec.ID, transcript)
+	return nil
+}
+
+// endSession sends session rec's end action, forgets it as the current
+// session, and finds its transcript, unless known names it already. The
+// transcript is "" when the API has none yet. A dry run only shows the
+// end action.
+func endSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, rec sessions.Session, reason, known string) (*operations.StableConversationControllerSendResponse, string, error) {
+	req := sendRequest(scope, rec.ID, rec.Version, endAction(reason))
+	res, err := s.Conversation.Send(client.WithSpinnerMessage(cmd.Context(), "Ending the session…"), *req, rawAnswer(opts)...)
+	if err != nil {
+		return nil, "", output.Error(cmd, err)
+	}
+	if client.IsDryRun(cmd) {
+		return res, "", nil
+	}
 	_ = sessions.End(scope.ProjectID, scope.EnvironmentAlias, rec.ID)
+	if known != "" {
+		return res, known, nil
+	}
 	found, err := FindTranscript(client.WithSpinnerMessage(cmd.Context(), "Finding its transcript…"), s, opts, scope.ProjectID, scope.EnvironmentAlias, rec.ID, rec.StartedAt)
 	if err != nil {
-		return output.Error(cmd, err)
+		return nil, "", output.Error(cmd, err)
 	}
-	result := map[string]any{"session": rec.ID, "ended": true, "transcriptID": nil}
-	if found != nil {
-		result["transcriptID"] = found.ID
+	if found == nil {
+		return res, "", nil
+	}
+	return res, found.ID, nil
+}
+
+// ended says in result that the session ended, and its transcript: its ID,
+// or null and why.
+func ended(result map[string]any, transcript string) {
+	result["ended"] = true
+	result["transcriptID"] = nil
+	if transcript != "" {
+		result["transcriptID"] = transcript
 	} else {
 		result["reason"] = notFoundYet
 	}
-	if !output.ForAPerson(cmd) {
-		return output.Result(cmd, result)
-	}
+}
+
+// sayEnded tells a person session id ended, and gives its transcript with
+// the evaluation to run on it.
+func sayEnded(cmd *cobra.Command, scope sessionScope, id, transcript string) {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
-	if found == nil {
-		fmt.Fprintln(out, u.Status(ui.StatusDone, "Ended session "+rec.ID))
-		warn(cmd, notFoundYet+" `"+transcriptSearch(scope, rec.ID)+"` lists it once it is.")
-		return nil
+	if transcript == "" {
+		fmt.Fprintln(out, u.Status(ui.StatusDone, "Ended session "+id))
+		warn(cmd, notFoundYet+" '"+transcriptSearch(scope, id)+"' lists it once it is.")
+		return
 	}
-	fmt.Fprintln(out, u.Status(ui.StatusDone, "Ended session "+rec.ID+" "+u.Glyph(ui.Separator)+" transcript "+found.ID))
+	fmt.Fprintln(out, u.Status(ui.StatusDone, "Ended session "+id+" "+u.Glyph(ui.Separator)+" transcript "+transcript))
 	writeNext(cmd, ui.Tip{
-		Command: "vf evaluation run -e <evaluation-id> -t " + found.ID + session.Scope(scope.ProjectID, ""),
+		Command: "vf evaluation run -e <evaluation-id> -t " + transcript + session.Scope(scope.ProjectID, ""),
 		Does:    "Run an evaluation on it",
 	})
-	return nil
 }
 
 // notFoundYet says the transcript wasn't there when vf looked.

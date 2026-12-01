@@ -34,6 +34,9 @@ type sessionAPI struct {
 	// searches answers each transcript search in turn, the last again and
 	// again.
 	searches []string
+	// scriptTranscript is the transcript ID a script's answer gives: nil
+	// when the runtime reported none.
+	scriptTranscript any
 }
 
 func newSessionAPI(t *testing.T) *sessionAPI {
@@ -84,6 +87,18 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 	case strings.Contains(r.URL.Path, "/conversation-state/"):
 		say("state get")
 		io.WriteString(w, api.state)
+	case strings.HasSuffix(r.URL.Path, "/conversation/script"):
+		var req struct{ UserID string }
+		_ = json.Unmarshal(body, &req)
+		if user = req.UserID; user == "" {
+			user = "u-api" // the API picks one
+		}
+		say("script")
+		api.mu.Lock()
+		transcript := api.scriptTranscript
+		api.mu.Unlock()
+		json.NewEncoder(w).Encode(map[string]any{"userID": user, "transcriptID": transcript, "needsRecompile": false, "notSent": []any{},
+			"turns": []any{map[string]any{"user": "hi", "agent": []any{"We're open 9 to 5."}}}})
 	case strings.Contains(r.URL.Path, "/conversation/"):
 		var req struct {
 			Action struct {
