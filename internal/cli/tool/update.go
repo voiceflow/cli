@@ -64,7 +64,7 @@ func runUpdateCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := refuseEmptyUpdateCaptures(cmd, s, req); err != nil { // capture.go: a captureResponse entry with no output ID
+	if err := refuseUpdateCaptures(cmd, s, req); err != nil { // capture.go, inputcapture.go: a captureResponse entry with no output ID, a captureInputVariables entry keyed by an input's name
 		return err
 	}
 	sdkOpts, err := output.PrepareCallOpts(cmd)
