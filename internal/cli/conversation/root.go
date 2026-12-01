@@ -34,6 +34,7 @@ func InitConversationRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	addSessionGroup(parent) // session.go: vf session, a conversation at a time
 	parent.AddCommand(ConversationCmd)
 	return nil
 }

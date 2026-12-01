@@ -89,7 +89,7 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	if output.WantsRawJSON(cmd) {
 		sdkOpts = append(sdkOpts, operations.WithSkipDeserialization())
 	}
-	wait, err := compileBeforeSend(cmd, s, req) // autocompile.go: every turn with the draft runs the latest edits
+	wait, err := compileBeforeSend(cmd, s, req) // autocompile.go: rule B compiles the draft first when the turn needs it
 	if err != nil {
 		return err
 	}
