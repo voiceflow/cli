@@ -103,7 +103,9 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 		sayCurrent(cmd, "Started session", rec.ID)
 		writeTurn(cmd, launch)
 		out := cmd.OutOrStdout()
-		fmt.Fprintln(out, output.UI(cmd, out).Bold("You    ")+said)
+		u := output.UI(cmd, out)
+		const label = "You    "
+		fmt.Fprintln(out, u.Bold(label)+u.Fit(said, len(label))) // breaks between words, under itself, as the reply does
 	}
 	t, compiled, err := talk(cmd, s, opts, scope, rec, action, "'"+sessionCommand("start", scope, "")+"'")
 	if err != nil {

@@ -35,6 +35,7 @@ import (
 	"os/signal"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/interactive"
@@ -66,15 +67,14 @@ const (
 func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, rec sessions.Session) error {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
-	sep := " " + ui.Separator.Symbol() + " "
 	var history []string
 	armed := false // a Ctrl-C stopped the last turn, so one more leaves
 	for {
+		width := ui.TerminalWidth(out)
 		line, ok, err := ReadLine(prompt.Options{
-			UI: u, In: cmd.InOrStdin(), Out: out, Width: ui.TerminalWidth(out), History: history,
+			UI: u, In: cmd.InOrStdin(), Out: out, Width: width, History: history,
 			Text: true, Label: "You", Placeholder: "Say something to the agent",
-			Footer:  endCommand + " ends the session" + sep + newCommand + " starts a fresh one" + sep + "ctrl-d leaves it going",
-			Context: "session " + rec.ID, Armed: armed,
+			Footer: chatFooter(width), Context: "session " + rec.ID, Armed: armed,
 		})
 		armed = false
 		if errors.Is(err, prompt.ErrCanceled) {
@@ -216,6 +216,24 @@ func leaveGoing(cmd *cobra.Command, scope sessionScope, id string) {
 	if current, _ := sessions.Current(scope.ProjectID, scope.EnvironmentAlias); current.ID != id {
 		back = sessionCommand("send", scope, id)
 	}
-	w := cmd.ErrOrStderr()
-	fmt.Fprintln(w, output.UI(cmd, w).Muted("Session "+id+" is still going: '"+back+"' at a terminal goes back to it."))
+	sayMuted(cmd, cmd.ErrOrStderr(), "Session "+id+" is still going: '"+back+"' at a terminal goes back to it.")
+}
+
+// chatFooter is the muted line under the chat's empty box: the most of it
+// that fits width columns, after the box's two-space indent. The terminal
+// cut the whole of it at 72 columns: "ctrl-d leaves it goi" (round 8:
+// fix-verifier N7).
+func chatFooter(width int) string {
+	sep := " " + ui.Separator.Symbol() + " "
+	footers := []string{
+		endCommand + " ends the session" + sep + newCommand + " starts a fresh one" + sep + "ctrl-d leaves it going",
+		endCommand + " ends it" + sep + newCommand + " starts over" + sep + "ctrl-d leaves it going",
+		endCommand + " ends" + sep + newCommand + " restarts" + sep + "ctrl-d leaves",
+	}
+	for _, footer := range footers {
+		if width <= 0 || 2+ansi.StringWidth(footer) <= width {
+			return footer
+		}
+	}
+	return footers[len(footers)-1]
 }
