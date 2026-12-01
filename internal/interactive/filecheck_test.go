@@ -109,7 +109,10 @@ func TestTheFormRefusesAPathThatNamesNoFile(t *testing.T) {
 			text = &(*asked)[i]
 		}
 	}
-	if text == nil || !strings.Contains(text.Refused, "there is no file "+filepath.Join(wd, "northwind-faq.txt")) {
+	// The advice first: the form cuts the line at the terminal's width
+	// (round-9 sweep, fix-verifier:N2).
+	if text == nil || !strings.HasPrefix(text.Refused, "type the text itself, or @ and a file's path: ") ||
+		!strings.Contains(text.Refused, "there is no file "+filepath.Join(wd, "northwind-faq.txt")) {
 		t.Fatalf("the Text field should refuse the file's name, asked %+v\n%s", *asked, said)
 	}
 	if got := sent.all(); len(got) > 0 {

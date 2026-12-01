@@ -24,6 +24,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/voiceflow/cli/internal/flagutil"
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 // checksFile is field, for flag m of cmd, refusing a path that names no file
@@ -82,8 +83,12 @@ func textCheck(m flagutil.FlagMeta) func(string) error {
 		case flagutil.CheckFile(text, "") == nil:
 			return fmt.Errorf("%s is a file here: write @%s to use its text", text, text)
 		}
+		// The form shows a field's error on one line, cut at the terminal's
+		// width: the advice comes first, and a path under home is ~/…, so
+		// a long path no longer cuts the advice off (round-9 sweep,
+		// fix-verifier:N2).
 		full, _ := flagutil.FullPath(text)
-		return fmt.Errorf("there is no file %s: type the text itself, or @ and the path of a file that is there", full)
+		return fmt.Errorf("type the text itself, or @ and a file's path: there is no file %s", ui.ShortPath(full))
 	}
 }
 
