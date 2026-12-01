@@ -103,4 +103,9 @@ func TestTextFindsCreateTextBesideANameWithTheWord(t *testing.T) {
 			t.Errorf("%q: got %q, want document create-text among them", line, got)
 		}
 	}
+	// And first: Enter on "/text" picked `context`, which only has the
+	// word inside its name (round-9 sweep, fix-verifier:N7).
+	if got := labels(complete("/text")); len(got) == 0 || got[0] != "document create-text" {
+		t.Errorf(`"/text": got %q, want document create-text first`, got)
+	}
 }
