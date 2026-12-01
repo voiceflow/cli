@@ -43,6 +43,22 @@ const TextHelp = "@file reads the text from a file, and - from stdin."
 // SecretHelp is what a flag that holds a secret says about reading it.
 const SecretHelp = "@file reads the value from a file, and - from stdin, which keeps it off the command line."
 
+// takesText marks a JSON flag whose field holds text: the generator types
+// --instructions as JSON because its field may be null, yet it takes text
+// (jsonexample.go marks it).
+const takesText = "vf:takes-text"
+
+// TakesText is whether f takes plain text: it reads @file and - (ReadsText,
+// ReadsSecret), or it is a JSON flag whose field holds a string. A form
+// labels such a field text, not JSON.
+func TakesText(f *pflag.Flag) bool {
+	if f == nil {
+		return false
+	}
+	_, reads := f.Value.(*textValue)
+	return reads || len(f.Annotations[takesText]) > 0
+}
+
 // textValue is a flag's value that reads @path and - before it is set.
 type textValue struct {
 	pflag.Value
