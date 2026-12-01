@@ -143,9 +143,11 @@ func servesOldVersion(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias 
 
 // publishWarning is msg with the publish that fixes it as Next.
 func publishWarning(projectID, alias, msg string) flagutil.Warning {
-	publish := "vf environment publish"
-	if !session.Active() {
-		publish += " -p " + projectID + " -e " + alias
+	// Less the project the home prompt holds. Publishing asks which
+	// environment even with one current, so -e stays.
+	publish := "vf environment publish" + session.Scope(projectID, alias)
+	if !strings.Contains(publish, " -e ") {
+		publish += " -e " + alias
 	}
 	return flagutil.Warning{
 		Type:    "widget_serves_old_version",

@@ -42,6 +42,34 @@ func TestChangingALevelClearsTheNarrowerOnes(t *testing.T) {
 	}
 }
 
+// A line vf suggests carries what the context doesn't hold: a -p typed on
+// the line, and the -e that goes with it.
+func TestScopeIsWhatTheContextDoesNotHold(t *testing.T) {
+	Stop()
+	if got := Scope("p1", "main"); got != " -p p1 -e main" {
+		t.Errorf("outside the home prompt a line carries both, got %q", got)
+	}
+	Start()
+	t.Cleanup(Stop)
+	if got := Scope("p1", "main"); got != " -p p1 -e main" {
+		t.Errorf("with nothing current, got %q", got)
+	}
+	Set("project-id", "p1", "Help bot")
+	Set("environment-alias", "main", "Main")
+	if got := Scope("p1", "main"); got != "" {
+		t.Errorf("with both current, got %q", got)
+	}
+	if got := Scope("p1", "development"); got != " -e development" {
+		t.Errorf("another environment of the current project, got %q", got)
+	}
+	if got := Scope("p2", "main"); got != " -p p2 -e main" {
+		t.Errorf("another project: the current environment is p1's, got %q", got)
+	}
+	if got := Unheld(map[string]string{"environment-id": "e1"}); !got["environment-id"] {
+		t.Error("the context never holds --environment-id")
+	}
+}
+
 func TestOrganizationShowsOnlyAlone(t *testing.T) {
 	Start()
 	t.Cleanup(Stop)

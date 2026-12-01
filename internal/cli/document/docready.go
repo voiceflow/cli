@@ -133,17 +133,19 @@ func (d docRef) call() string {
 }
 
 // get is the command that shows the document, with --wait when wait is set.
-// Inside the home prompt the project and environment are left out, since the
-// prompt fills them.
+// Inside the home prompt the project and environment are left out when the
+// prompt's context holds them; a -p typed on the line, it doesn't.
 func (d docRef) get(wait bool) string {
 	c := "vf document get --document-id " + d.id
 	if wait {
 		c += " --wait"
 	}
-	if !session.Active() {
-		c += " -p " + d.projectID + " -e " + d.alias
-	}
-	return c
+	return c + d.scope()
+}
+
+// scope is " -p … -e …", less what the home prompt's context fills in.
+func (d docRef) scope() string {
+	return session.Scope(d.projectID, d.alias)
 }
 
 // createdDocument is the answer of create-text, create-url and create-table.
@@ -363,13 +365,9 @@ func announceAdded(cmd *cobra.Command, ref docRef, status components.KBDocumentS
 		return
 	}
 	fmt.Fprintln(w, u.Status(ui.StatusDone, what+" · processing ("+string(status.Type)+"), usually for under a minute"))
-	list := "vf document list -o table"
-	if !session.Active() {
-		list += " -p " + ref.projectID + " -e " + ref.alias
-	}
 	nextSteps(cmd, []ui.Tip{
 		{Command: ref.get(true), Does: "wait until it's ready"},
-		{Command: list, Does: "every document's status"},
+		{Command: "vf document list -o table" + ref.scope(), Does: "every document's status"},
 	})
 }
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
+	"github.com/voiceflow/cli/internal/session"
 )
 
 func atATerminal(t *testing.T) {
@@ -51,6 +52,37 @@ func TestACreateSaysTheDocumentIsProcessingAndHowToCheck(t *testing.T) {
 	announceAdded(cmd, ref, components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusSuccess})
 	if got := stderr.String(); !strings.Contains(got, "Replaced billing.md (d1) · ready") || strings.Contains(got, "Next:") {
 		t.Errorf("a document that's ready needs no next step:\n%s", got)
+	}
+}
+
+// Round 6's newcomer, in the home prompt with no current project, ran
+// `document create-url -p 6b0e… --url …`. Next said `vf document list -o
+// table`, which opened a picker. The -p typed on the line isn't the
+// context's, so the Next lines keep it, and its -e; the ones the context
+// holds, they leave out.
+func TestInTheHomePromptNextKeepsATypedProject(t *testing.T) {
+	atATerminal(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	cmd := &cobra.Command{Use: "create-url"}
+	var stderr bytes.Buffer
+	cmd.SetErr(&stderr)
+	ref := docRef{id: "d1", name: "Cold_brew_coffee", projectID: "6b0e33e3", alias: "main"}
+	pending := components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusPending}
+
+	announceAdded(cmd, ref, pending)
+	for _, want := range []string{"vf document get --document-id d1 --wait -p 6b0e33e3 -e main", "vf document list -o table -p 6b0e33e3 -e main"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("with no project current, missing %q in:\n%s", want, stderr.String())
+		}
+	}
+
+	session.Set("project-id", "6b0e33e3", "Cold brew bot")
+	session.Set("environment-alias", "main", "Main")
+	stderr.Reset()
+	announceAdded(cmd, ref, pending)
+	if got := stderr.String(); !strings.Contains(got, "vf document list -o table") || strings.Contains(got, " -p ") || strings.Contains(got, " -e ") {
+		t.Errorf("with the project and environment current, the lines need neither:\n%s", got)
 	}
 }
 

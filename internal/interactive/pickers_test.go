@@ -461,6 +461,50 @@ func TestTheMainEnvironmentIsTheDefault(t *testing.T) {
 	}
 }
 
+// Round 6's newcomer typed -p with no project current: the environment
+// picked for it became current, and the prompt's border read "environment
+// Main", no project. An environment picked under a typed -p stays on the
+// line, and a current one isn't taken for another project typed on it.
+func TestAPickUnderATypedProjectIsNotMadeCurrent(t *testing.T) {
+	isolatePicks(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	envs := (&fakePicker{choices: []Choice{{Value: "main", Name: "Main", Default: true}}}).register("environment-alias", "environment", "project-id")
+
+	s := newSession("list", "environment-alias", "project-id")
+	_ = s.cmd.Flags().Set("project-id", "p9")
+	if _, err := s.fill(fields("environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if flag(s, "environment-alias") != "main" || session.Label() != "" {
+		t.Errorf("picked %q, and the context became %q", flag(s, "environment-alias"), session.Label())
+	}
+
+	session.Set("project-id", "p1", "Bot A")
+	session.Set("environment-alias", "development", "Dev")
+	s = newSession("list", "environment-alias", "project-id")
+	_ = s.cmd.Flags().Set("project-id", "p9")
+	if _, err := s.fill(fields("environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if flag(s, "environment-alias") != "main" || len(envs.calls) != 2 || envs.calls[1]["project-id"] != "p9" {
+		t.Errorf("p1's current environment was used for p9: flag %q, lists %v", flag(s, "environment-alias"), envs.calls)
+	}
+	if got := session.Label(); got != "project Bot A › environment Dev" {
+		t.Errorf("the context should stay as it was, got %q", got)
+	}
+
+	// The current project typed on the line is still the current one.
+	s = newSession("list", "environment-alias", "project-id")
+	_ = s.cmd.Flags().Set("project-id", "p1")
+	if _, err := s.fill(fields("environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if flag(s, "environment-alias") != "development" || len(envs.calls) != 2 {
+		t.Errorf("with -p naming the current project, its environment should be used: flag %q", flag(s, "environment-alias"))
+	}
+}
+
 // The home prompt's menu says what fills a flag you leave out.
 func TestFillNoteSaysWhatFillsAFlag(t *testing.T) {
 	isolatePicks(t)

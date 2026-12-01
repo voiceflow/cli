@@ -51,6 +51,48 @@ func Get(flag string) (Item, bool) {
 	return it, ok && active
 }
 
+// Holds is whether value is flag's current value.
+func Holds(flag, value string) bool {
+	it, ok := Get(flag)
+	return ok && value != "" && it.Value == value
+}
+
+// Unheld is which of given, scope flags and the values a command line had,
+// the context doesn't hold: a line vf suggests must carry them to run as
+// written. A -p typed on a line is for that line, and the context doesn't
+// fill it in for the next one. Once a level isn't held, the narrower ones
+// aren't either: the current environment is the current project's, not one
+// typed on the line. Outside a home prompt it is every flag given.
+func Unheld(given map[string]string) map[string]bool {
+	out := map[string]bool{}
+	broader := false
+	for _, f := range Levels {
+		if v := given[f]; v != "" && (broader || !Holds(f, v)) {
+			out[f], broader = true, true
+		}
+	}
+	for f, v := range given {
+		if v != "" && level(f) < 0 {
+			out[f] = true // --environment-id, which the context never holds
+		}
+	}
+	return out
+}
+
+// Scope is " -p projectID -e alias", less what the context holds: what a
+// line vf suggests for a project's environment adds to run as written.
+func Scope(projectID, alias string) string {
+	unheld := Unheld(map[string]string{"project-id": projectID, "environment-alias": alias})
+	var s string
+	if unheld["project-id"] {
+		s += " -p " + projectID
+	}
+	if unheld["environment-alias"] {
+		s += " -e " + alias
+	}
+	return s
+}
+
 // Set makes value current for flag, and clears the narrower levels when it
 // changes. name may be "", which keeps a name already known for value.
 // Nothing happens outside a home prompt.
