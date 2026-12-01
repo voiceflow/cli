@@ -290,6 +290,9 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		if writeDone(cmd, out, content) { // done.go: an update's or a delete's message, as a ✓ line
 			return nil
 		}
+		if writePatched(cmd, out, content) { // patched.go: a patch's answer, as a ✓ line and the lines it changed
+			return nil
+		}
 		if writeListTable(cmd, out, content) { // listtable.go: document list at a terminal, a line per document
 			return nil
 		}

@@ -53,7 +53,7 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 		return afterChange(cmd, res) // updated.go: a ✓ line and Next, as a create has
 	case "create", "clone", "duplicate":
 	default:
-		return noop
+		return afterPatch(cmd, res) // patched.go: a patch's Next, or nothing
 	}
 	group := cmd.Parent().Name()
 	obj := createdObject(extractResultContent(res), group)
