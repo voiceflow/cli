@@ -48,6 +48,18 @@ func StoodInFor(cmd *cobra.Command, names []string, name string) bool {
 	return false
 }
 
+// GivenAnotherWay is whether flags given on cmd's line give name's value,
+// though name itself wasn't given: one that stands in for it (`document
+// update --file` gives --content), or one of its forms or fields
+// (--body-param.function gives --body-param). A form doesn't ask for it.
+func GivenAnotherWay(cmd *cobra.Command, name string) bool {
+	given := false
+	cmd.Flags().Visit(func(f *pflag.Flag) {
+		given = given || slices.Contains(f.Annotations[StandsFor], name) || strings.HasPrefix(f.Name, name+".")
+	})
+	return given
+}
+
 // StandInFor is the flag that stands in for name on cmd, the first StandIn
 // named when several do, or "" when none does.
 func StandInFor(cmd *cobra.Command, name string) string {

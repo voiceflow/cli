@@ -62,7 +62,7 @@ func ShouldPrompt(cmd *cobra.Command, meta []flagutil.FlagMeta) bool {
 // 2. Environment variable (if FlagMeta.EnvVar is set)
 // 3. Config file (if FlagMeta.ConfigKey is set)
 func isValueResolved(cmd *cobra.Command, m flagutil.FlagMeta) bool {
-	if f := cmd.Flags().Lookup(m.FlagName); f != nil && f.Changed {
+	if f := cmd.Flags().Lookup(m.FlagName); (f != nil && f.Changed) || flagutil.GivenAnotherWay(cmd, m.FlagName) { // flagutil/standin.go: --file gives --content, --body-param.function --body-param
 		return true
 	}
 	if m.EnvVar != "" {

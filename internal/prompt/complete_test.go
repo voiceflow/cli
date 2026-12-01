@@ -4,7 +4,9 @@ package prompt
 
 import (
 	"reflect"
+	"slices"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -307,6 +309,32 @@ func TestAStandInLeadsTheFlagsItGives(t *testing.T) {
 	}
 	if got := labels(complete(`send --action '{"type":"launch"}' --`)); !reflect.DeepEqual(got, rest) {
 		t.Errorf("with --action given: %v, want %v", got, rest)
+	}
+}
+
+// `document update --file` stands in for --content, which is optional: both
+// stay plain optional flags, neither marked required nor leading, and once
+// --file is typed --content isn't offered.
+func TestAnOptionalFlagStoodInForStaysOptional(t *testing.T) {
+	root := tree()
+	update := &cobra.Command{Use: "update", Run: func(*cobra.Command, []string) {}}
+	update.Flags().String("content", "", "The whole new text")
+	update.Flags().String("file", "", "A file whose text replaces it")
+	flagutil.StandIn(update, "file", "content")
+	root.AddCommand(update)
+	complete := Commands(root, nil)
+
+	got := complete("update ")
+	if want := []string{"--content", "--file"}; !reflect.DeepEqual(labels(got), want) {
+		t.Fatalf("got %v, want %v", labels(got), want)
+	}
+	for _, s := range got {
+		if s.Required || strings.HasPrefix(s.Detail, "or --") {
+			t.Errorf("%s is optional: %+v", s.Label, s)
+		}
+	}
+	if got := labels(complete("update --file faq.md --")); slices.Contains(got, "--content") {
+		t.Errorf("with --file given, --content is still offered: %v", got)
 	}
 }
 

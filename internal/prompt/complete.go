@@ -334,6 +334,9 @@ func flagsWhere(cmd *cobra.Command, partial token, used map[string]bool, fill Fi
 // or is "" when f has no pair, and given says other is on the line.
 func standsIn(cmd *cobra.Command, f *pflag.Flag, used map[string]bool) (other string, given bool) {
 	if stand := flagutil.StandInFor(cmd, f.Name); stand != "" {
+		if !isRequired(f) {
+			return "", used[stand] // --content stays optional, and goes once --file is typed
+		}
 		return stand, used[stand]
 	}
 	for _, name := range f.Annotations[flagutil.StandsFor] {

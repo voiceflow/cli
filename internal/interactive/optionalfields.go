@@ -135,7 +135,10 @@ func inOrder(cmd *cobra.Command, optional []fieldInfo) [][]fieldInfo {
 
 // changesNothingYet is whether cmd is an update that nothing on its line, or
 // in its required fields, gives a value to change: answering No to its
-// optional fields could only send an empty update.
+// optional fields could only send an empty update. A flag that stands in for
+// a field gives it (isValueResolved): `document update --file` gives the
+// new text, and walking the fields from Content on, as round 8's human-kb
+// tester was, read as if vf had ignored the file.
 func changesNothingYet(cmd *cobra.Command, meta []flagutil.FlagMeta) bool {
 	if cmd.Name() != "update" && !strings.HasPrefix(cmd.Name(), "update-") {
 		return false
