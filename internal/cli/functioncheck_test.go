@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/voiceflow/cli/internal/cmdcheck"
 	"github.com/voiceflow/cli/internal/output"
 )
 
@@ -113,6 +114,74 @@ func TestAFunctionCheckThatPassedExits0(t *testing.T) {
 		if err != nil {
 			t.Errorf("%s: %v\n%s", answer, err, out)
 		}
+	}
+}
+
+// R6 #71: "2 of 2 cases ran; 0 failed; 1 of 2 matched what you
+// expected." sat above "✗ 1 of 2 cases didn't pass": the API's "failed"
+// counts the cases that threw. vf prints it as "threw", and -o json keeps
+// the answer as sent.
+func TestAFunctionCheckCountsWhatThrewAsThrew(t *testing.T) {
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	answer := `{"checked":true,"functionID":"f1","summary":"2 of 2 cases ran; 0 failed; 1 of 2 matched what you expected.","cases":[` +
+		checkCase("shipped", true, true, "true", "") + "," + checkCase("deliberately wrong", true, true, "false", "") + `]}`
+	for _, mode := range [][]string{{"--agent-mode=false"}, {"--agent-mode=true"}, {"--agent-mode=false", "-o", "json"}} {
+		out, _ := runLineIn(t, "", append([]string{"function", "check", "-p", "p1", "-e", "main", "-f", "f1",
+			"--cases", `[{"name":"x","inputs":{}}]`, "--server-url", checkServer(t, answer), "--no-interactive"}, mode...)...)
+		want, not := "2 of 2 cases ran; 0 threw; 1 of 2 matched", "0 failed"
+		if len(mode) > 1 {
+			want, not = "0 failed", "0 threw"
+		}
+		if !strings.Contains(out, want) || strings.Contains(out, not) || !strings.Contains(out, "1 of 2 cases didn't pass") {
+			t.Errorf("%v: want %q, not %q:\n%s", mode, want, not, out)
+		}
+	}
+}
+
+// R6 #71: a check that refused to run said so three times: "Not checked:
+// none of the 2 cases ran. Nothing was run." from the API, then "No case
+// ran, so nothing was checked.", under "The check didn't run", with
+// "hints": []. The title says it once, the rest of the reason follows, and
+// an input the function doesn't declare gets the command that declares it.
+func TestAFunctionCheckThatDidntRunSaysSoOnce(t *testing.T) {
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	answer := `{"checked":false,"reason":"Not checked: none of the 2 cases ran. Nothing was run. Unknown inputs: order_number. The function declares no inputs."}`
+	declare := "vf function variable create --project-id p1 --environment-alias main --function-id f1 --type input --name order_number"
+	tree := testRoot(t)
+	for _, mode := range [][]string{{"--agent-mode=false"}, {"--agent-mode=true"}, {"--agent-mode=false", "-o", "json"}} {
+		out, err := runLineIn(t, "", append([]string{"function", "check", "-p", "p1", "-e", "main", "-f", "f1",
+			"--cases", `[{"name":"x","inputs":{"order_number":"SC-1"}}]`, "--server-url", checkServer(t, answer), "--no-interactive"}, mode...)...)
+		if code := output.ExitCode(err); code != output.ExitNotPassed {
+			t.Errorf("%v: exit %d, want %d", mode, code, output.ExitNotPassed)
+		}
+		said := out
+		if len(mode) > 1 && !strings.HasPrefix(out, `{"checked":false`) {
+			t.Errorf("-o json should print the answer as sent:\n%s", out)
+		}
+		if mode[0] == "--agent-mode=true" || len(mode) > 1 { // the envelope's error, explanation and hints
+			var envelope struct {
+				Error, Explanation string
+				Hints              []string
+			}
+			if i := strings.LastIndex(out, "{\n"); i < 0 || json.Unmarshal([]byte(out[i:]), &envelope) != nil {
+				t.Fatalf("%v: want the JSON envelope last:\n%s", mode, out)
+			}
+			said = strings.Join(append([]string{envelope.Error, envelope.Explanation}, envelope.Hints...), "\n")
+		}
+		lower := strings.ToLower(said)
+		if n := strings.Count(lower, "didn't run") + strings.Count(lower, " ran") + strings.Count(lower, "was run") + strings.Count(lower, "not checked"); n != 1 {
+			t.Errorf("%v: says %d times that nothing ran:\n%s", mode, n, said)
+		}
+		for _, want := range []string{"The check didn't run", "Unknown inputs: order_number. The function declares no inputs.", "To declare order_number as an input of the function", declare} {
+			if !strings.Contains(said, want) {
+				t.Errorf("%v: want %q in:\n%s", mode, want, said)
+			}
+		}
+	}
+	if problems := cmdcheck.Check(tree, declare, cmdcheck.Options{Complete: true}); len(problems) > 0 {
+		t.Errorf("%s: %v", declare, problems)
 	}
 }
 
