@@ -84,9 +84,9 @@ func runUpdateCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return output.Error(cmd, err)
 	}
-	processed := whenReprocessed(cmd, req) // docready.go: with --wait, polls until new text is processed
+	shown, processed := whenReprocessed(cmd, req, res) // docready.go: with --wait, polls until new text is processed
 
-	if err := output.Result(cmd, res); err != nil {
+	if err := output.Result(cmd, shown); err != nil { // docready.go: after --wait, the final status, not the stale PENDING message
 		return err
 	}
 	return processed() // docready.go: whether it's ready, and how to check

@@ -5,6 +5,8 @@ package document
 
 import (
 	"bytes"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -61,15 +63,53 @@ func TestAnUpdateOfTheTextSaysHowToWait(t *testing.T) {
 	cmd.SetErr(&stderr)
 	text := "new text"
 	req := updateRequest("d1", &text)
-	if err := whenReprocessed(cmd, req)(); err != nil {
-		t.Fatal(err)
+	if _, after := whenReprocessed(cmd, req, nil); after() != nil {
+		t.Fatal("an update without --wait can't fail after the fact")
 	}
 	if got := stderr.String(); !strings.Contains(got, "vf document get --document-id d1 --wait -p p1 -e main") {
 		t.Errorf("got:\n%s", got)
 	}
 	stderr.Reset()
-	if err := whenReprocessed(cmd, updateRequest("d1", nil))(); err != nil || stderr.Len() != 0 {
+	if _, after := whenReprocessed(cmd, updateRequest("d1", nil), nil); after() != nil || stderr.Len() != 0 {
 		t.Errorf("a move isn't processed again, so says nothing, got %q", stderr.String())
+	}
+}
+
+// After update --wait a person at a terminal sees only how the wait ended:
+// the API's message, which says the document shows PENDING, isn't printed
+// (R5 #27). Anywhere else the message prints with the final status.
+func TestAnUpdateWaitShowsTheOutcomeNotTheStaleMessage(t *testing.T) {
+	res := &operations.StableDocumentControllerUpdateV2Response{
+		StableUpdateResponse: &components.StableUpdateResponse{Message: "Document d1 now holds the new content. It shows status PENDING until it is searchable."},
+	}
+	ready := waited{status: components.KBDocumentStatus{Type: components.KnowledgeBaseDocumentStatusSuccess}}
+	cmd := &cobra.Command{Use: "update"}
+
+	shown, ok := finalStatus(cmd, res, ready).(*updatedDocumentResponse)
+	if !ok || shown.Result == nil || shown.Result.Status.Type != components.KnowledgeBaseDocumentStatusSuccess || shown.Result.Message != res.StableUpdateResponse.Message {
+		t.Errorf("off a terminal the answer should carry the message and the final status, got %#v", shown)
+	}
+
+	atATerminal(t)
+	if shown, ok := finalStatus(cmd, res, ready).(*updatedDocumentResponse); !ok || shown.Result != nil {
+		t.Errorf("at a terminal nothing but the outcome line should print, got %#v", shown)
+	}
+}
+
+// A field added to a raw answer goes last; every other byte stays.
+func TestAddFieldKeepsEveryOtherByte(t *testing.T) {
+	for raw, want := range map[string]string{
+		`{"message":"x"}`:       `{"message":"x","status":{"type":"SUCCESS"}}`,
+		"{\"message\":\"x\"}\n": `{"message":"x","status":{"type":"SUCCESS"}}`,
+		`{}`:                    `{"status":{"type":"SUCCESS"}}`,
+		`["x"]`:                 `["x"]`,
+	} {
+		res := &http.Response{Body: io.NopCloser(strings.NewReader(raw))}
+		addField(res, "status", []byte(`{"type":"SUCCESS"}`))
+		got, _ := io.ReadAll(res.Body)
+		if string(got) != want {
+			t.Errorf("addField(%q) = %s, want %s", raw, got, want)
+		}
 	}
 }
 

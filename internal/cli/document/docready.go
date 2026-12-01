@@ -202,17 +202,24 @@ func whenProcessed(cmd *cobra.Command, projectID, alias string, res createdDocum
 
 // whenReprocessed is whenProcessed for `document update`, whose answer is
 // only a message. New text is processed again; a move or new metadata is not.
-func whenReprocessed(cmd *cobra.Command, req *operations.StableDocumentControllerUpdateV2Request) func() error {
+// It returns the answer to print, and what runs once it is printed.
+//
+// The API's message says the document "shows status PENDING until it is
+// searchable", which a wait has made stale by the time it prints. So with
+// --wait a person at a terminal sees only how the wait ended, and JSON,
+// YAML, TOON, --jq and agent mode get the message with the final status
+// beside it, as a create's answer carries it (finalStatus).
+func whenReprocessed(cmd *cobra.Command, req *operations.StableDocumentControllerUpdateV2Request, res *operations.StableDocumentControllerUpdateV2Response) (any, func() error) {
 	none := func() error { return nil }
 	if req == nil || client.IsDryRun(cmd) {
-		return none
+		return res, none
 	}
 	ref := docRef{id: req.DocumentID, projectID: req.ProjectID, alias: req.EnvironmentAlias}
 	if !waits(cmd) {
 		if req.Body.Content == nil {
-			return none
+			return res, none
 		}
-		return func() error {
+		return res, func() error {
 			if announces(cmd) {
 				nextSteps(cmd, []ui.Tip{{Command: ref.get(true), Does: "wait until the new text is searchable"}})
 			}
@@ -220,7 +227,73 @@ func whenReprocessed(cmd *cobra.Command, req *operations.StableDocumentControlle
 		}
 	}
 	w := pollDocument(cmd, &ref)
-	return func() error { return w.outcome(cmd, ref, "Updated") }
+	return finalStatus(cmd, res, w), func() error { return w.outcome(cmd, ref, "Updated") }
+}
+
+// updatedDocument is an update's answer after --wait: the API's message and
+// the status the wait ended on.
+type updatedDocument struct {
+	Message string                      `json:"message"`
+	Status  components.KBDocumentStatus `json:"status"`
+}
+
+// updatedDocumentResponse carries an updatedDocument where output.Result
+// looks for a response. A nil Result prints nothing.
+type updatedDocumentResponse struct {
+	HTTPMeta components.HTTPMetadata `json:"-"`
+	Result   *updatedDocument
+}
+
+// finalStatus is the update's answer as it prints after a wait: nothing for
+// a person at a terminal, since the outcome line says it all, and otherwise
+// the message with the final status under "status", in the typed answer and
+// in the raw one -o json and --jq print. A wait that couldn't read the
+// status leaves the answer as it came.
+func finalStatus(cmd *cobra.Command, res *operations.StableDocumentControllerUpdateV2Response, w waited) any {
+	if res == nil {
+		return res
+	}
+	if announces(cmd) {
+		return &updatedDocumentResponse{HTTPMeta: res.HTTPMeta}
+	}
+	if w.err != nil {
+		return res
+	}
+	if value, err := json.Marshal(w.status); err == nil {
+		addField(res.HTTPMeta.Response, "status", value)
+	}
+	if typed := res.StableUpdateResponse; typed != nil {
+		return &updatedDocumentResponse{HTTPMeta: res.HTTPMeta, Result: &updatedDocument{Message: typed.Message, Status: w.status}}
+	}
+	return res
+}
+
+// addField puts key last in the JSON object a raw answer holds, leaving
+// every other byte as it was. An answer that isn't an object stays as it is.
+func addField(httpRes *http.Response, key string, value []byte) {
+	if httpRes == nil || httpRes.Body == nil {
+		return
+	}
+	raw, err := io.ReadAll(httpRes.Body)
+	httpRes.Body.Close()
+	httpRes.Body = io.NopCloser(bytes.NewReader(raw))
+	if err != nil {
+		return
+	}
+	trimmed := bytes.TrimRight(raw, " \t\r\n")
+	if len(trimmed) < 2 || trimmed[0] != '{' || trimmed[len(trimmed)-1] != '}' || !json.Valid(trimmed) {
+		return
+	}
+	name, _ := json.Marshal(key)
+	head := bytes.TrimRight(trimmed[:len(trimmed)-1], " \t\r\n")
+	patched := append([]byte{}, head...)
+	if !bytes.HasSuffix(head, []byte("{")) {
+		patched = append(patched, ',')
+	}
+	patched = append(append(append(append(patched, name...), ':'), value...), '}')
+	if json.Valid(patched) {
+		httpRes.Body = io.NopCloser(bytes.NewReader(patched))
+	}
 }
 
 // waitBeforeGet makes `document get --wait` poll the document until it is

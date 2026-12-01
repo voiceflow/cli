@@ -201,6 +201,21 @@ func TestUpdateAndGetWait(t *testing.T) {
 		t.Errorf("update: requests = %q", got)
 	}
 
+	// The answer carries the status the wait ended on, beside the API's
+	// message, which said PENDING (R5 #27): in agent mode, and in -o json
+	// as the API sent it plus the status.
+	update := []string{"update", "--document-id", "d1", "-p", "p1", "-e", "main", "--content", "Refunds take 5 days.", "--wait"}
+	url, _ = documentServer(t, pending, success)
+	agentOut, _, err := runDocument(t, url, true, update...)
+	if err != nil || !strings.Contains(agentOut, "message:") || !strings.Contains(agentOut, "status:") || !strings.Contains(agentOut, "SUCCESS") {
+		t.Errorf("agent mode should get the message and the final status (%v):\n%s", err, agentOut)
+	}
+	url, _ = documentServer(t, pending, success)
+	jsonOut, _, err := runDocument(t, url, false, append(update, "-o", "json")...)
+	if want := `{"message":"Document d1 now holds the new content.","status":{"type":"SUCCESS"}}`; err != nil || strings.TrimSpace(jsonOut) != want {
+		t.Errorf("-o json: got %s (%v), want %s", strings.TrimSpace(jsonOut), err, want)
+	}
+
 	url, requests = documentServer(t, pending, success)
 	stdout, stderr, err := runDocument(t, url, false, "get", "--document-id", "d1", "-p", "p1", "-e", "main", "--wait")
 	if err != nil {
