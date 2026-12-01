@@ -66,32 +66,40 @@ func TestANarrowTableKeepsWhatSaysWhatARowIs(t *testing.T) {
 		{"events", 100, "ID|NAME|REQUEST NAME|GOES TO|DESCRIPTION|IS SYSTEM", "CREATED AT"},
 		{"events", 72, "ID|NAME|REQUEST NAME|GOES TO", "DESCRIPTION|IS SYSTEM|CREATED AT"},
 	} {
-		out, err := tableAt(t, decoded(t, narrowTables[c.table]), c.width)
-		if err != nil {
-			t.Fatal(err)
-		}
-		lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
-		if got, want := sorted(columnsOf(lines[0])), sorted(strings.Split(c.header, "|")); got != want {
-			t.Errorf("%s at %d: columns %s, want %s:\n%s", c.table, c.width, got, want, out)
-		}
-		lead := "(Left out to fit " + strconv.Itoa(c.width) + " columns: "
-		note := strings.ReplaceAll(out[max(0, strings.Index(out, lead)):], "\n", " ")
-		note, _, _ = strings.Cut(strings.TrimPrefix(note, lead), ".")
-		if got, want := sorted(strings.Split(note, ", ")), sorted(strings.Split(c.left, "|")); got != want {
-			t.Errorf("%s at %d: the note names %s, want %s:\n%s", c.table, c.width, got, want, out)
-		}
-		for _, line := range lines {
-			if n := len([]rune(line)); n > c.width {
-				t.Errorf("%s at %d: a line is %d wide:\n%s", c.table, c.width, n, out)
-			}
-		}
-		if strings.Contains(lines[0], "CREATED AT") && !strings.Contains(out, "2026-12-01T00:39:35.000Z") {
-			t.Errorf("%s at %d: a time should be whole or left out:\n%s", c.table, c.width, out)
-		}
+		checkFit(t, narrowTables, c.table, c.width, c.header, c.left)
 	}
 	out, _ := tableAt(t, decoded(t, narrowTables["secrets"]), 72)
 	if !strings.Contains(out, "SALESFORCE_OAUTH_CLIENT_SECRET") || !strings.Contains(out, "6b0e17470369ea7ad5c777f6") {
 		t.Errorf("the name and the ID should be whole:\n%s", out)
+	}
+}
+
+// checkFit checks the table named table, of tables, at width: it has the
+// columns header names, the note under it names the columns left names, no
+// line is wider than width, and a time is whole or left out.
+func checkFit(t *testing.T, tables map[string]string, table string, width int, header, left string) {
+	t.Helper()
+	out, err := tableAt(t, decoded(t, tables[table]), width)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	if got, want := sorted(columnsOf(lines[0])), sorted(strings.Split(header, "|")); got != want {
+		t.Errorf("%s at %d: columns %s, want %s:\n%s", table, width, got, want, out)
+	}
+	lead := "(Left out to fit " + strconv.Itoa(width) + " columns: "
+	note := strings.ReplaceAll(out[max(0, strings.Index(out, lead)):], "\n", " ")
+	note, _, _ = strings.Cut(strings.TrimPrefix(note, lead), ".")
+	if got, want := sorted(strings.Split(note, ", ")), sorted(strings.Split(left, "|")); got != want {
+		t.Errorf("%s at %d: the note names %s, want %s:\n%s", table, width, got, want, out)
+	}
+	for _, line := range lines {
+		if n := len([]rune(line)); n > width {
+			t.Errorf("%s at %d: a line is %d wide:\n%s", table, width, n, out)
+		}
+	}
+	if strings.Contains(lines[0], "CREATED AT") && !strings.Contains(out, "2026-12-01T00:39:35.000Z") {
+		t.Errorf("%s at %d: a time should be whole or left out:\n%s", table, width, out)
 	}
 }
 
@@ -104,5 +112,59 @@ func TestATableCutsTheNameOnlyWhenItMust(t *testing.T) {
 	}
 	if !strings.Contains(out, "6b0e17470369ea7ad5c777f6  SALESFORCE_OAUTH_CLIENT…\n") {
 		t.Errorf("at 50 the name should be cut to fit beside the whole ID:\n%s", out)
+	}
+}
+
+// human-poweruser:F6's lists, as the API sent them.
+var shortColumnTables = map[string]string{
+	"secrets": `{"secrets":[
+		{"id":"6b0e3448d0b0ddfb3be722d9","name":"STRIPE_RESTRICTED_LONG_SECRET_NAME_FOR_WRAPPING_TEST","visibility":"masked","hasValue":true,"createdAt":` + ts + `,"updatedAt":` + ts + `},
+		{"id":"6b0e3448d0b0ddfb3be722da","name":"API_KEY","visibility":"visible","hasValue":false,"createdAt":` + ts + `,"updatedAt":` + ts + `}]}`,
+	"evaluations": `{"evaluations":[
+		{"id":"6b0e33f25a668e4188917c89","name":"Resolution rate","type":"option","prompt":"Determines whether the agent resolved the user's issue without a handoff","default":true,"enabled":true,"projectID":"p1","createdAt":` + ts + `,"updatedAt":` + ts + `},
+		{"id":"6b0e33f25a668e4188917c8a","name":"Sentiment","type":"option","prompt":"How the user felt by the end of the conversation","default":true,"enabled":false,"projectID":"p1","createdAt":` + ts + `,"updatedAt":` + ts + `}]}`,
+	"transcripts": `{"transcripts":[
+		{"id":"6b0e365feaf3f7d1bca93088","sessionID":"pu-2","createdAt":` + ts + `,"endedAt":` + ts + `,"durationSeconds":42,"environmentAlias":"main","properties":[],"evaluations":[],"creatorURL":"https://creator.voiceflow.com/project/6b0e33e3e464c9bb0d1e0a16/transcripts/6b0e365feaf3f7d1bca93088"},
+		{"id":"6b0e365feaf3f7d1bca93089","sessionID":"6b0e1c2f-4d1e-4b3a-9f1e-2a7c9d8e1f00","createdAt":` + ts + `,"endedAt":null,"durationSeconds":null,"environmentAlias":"main","properties":[],"evaluations":[],"creatorURL":"https://creator.voiceflow.com/project/6b0e33e3e464c9bb0d1e0a16/transcripts/6b0e365feaf3f7d1bca93089"}],"returned":2,"hasMore":false}`,
+}
+
+// At 72 columns a secret with a 52-character name was cut and lost
+// VISIBILITY and HAS VALUE; `evaluation list` cut its prompt to
+// "Determines whethe…" and lost DEFAULT and ENABLED; `transcript search`
+// cut its Creator URL, which then opened nothing, and lost CREATED AT,
+// which tells one transcript from the next. Now short columns stay, by
+// cutting a name that is cut anyway or in place of long text; a URL is
+// whole or left out; and a transcript's time stays, as a name does.
+func TestANarrowTableKeepsShortColumns(t *testing.T) {
+	for _, c := range []struct {
+		table  string
+		width  int
+		header string
+		left   string
+	}{
+		{"secrets", 72, "ID|NAME|VISIBILITY|HAS VALUE", "CREATED AT|UPDATED AT"},
+		{"evaluations", 72, "ID|NAME|TYPE|DEFAULT|ENABLED", "PROMPT|CREATED AT|UPDATED AT"},
+		{"evaluations", 100, "ID|NAME|TYPE|DEFAULT|ENABLED|PROMPT", "CREATED AT|UPDATED AT"},
+		{"transcripts", 72, "ID|CREATED AT|DURATION SECONDS", "SESSION ID|ENDED AT|CREATOR URL"},
+		{"transcripts", 100, "ID|CREATED AT|DURATION SECONDS|ENDED AT", "SESSION ID|CREATOR URL"},
+	} {
+		checkFit(t, shortColumnTables, c.table, c.width, c.header, c.left)
+	}
+	out, _ := tableAt(t, decoded(t, shortColumnTables["secrets"]), 72)
+	if !strings.Contains(out, "6b0e3448d0b0ddfb3be722d9  STRIPE_RESTRICTED_LONG") || !strings.Contains(out, "…") {
+		t.Errorf("at 72 the name should be cut, beside the whole ID:\n%s", out)
+	}
+	url := "https://creator.voiceflow.com/project/6b0e33e3e464c9bb0d1e0a16/transcripts/6b0e365feaf3f7d1bca93088"
+	for _, width := range []int{72, 100, 160, 200} {
+		out, err := tableAt(t, decoded(t, shortColumnTables["transcripts"]), width)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out, "https://") != strings.Contains(out, url) {
+			t.Errorf("at %d the URL should be whole or left out:\n%s", width, out)
+		}
+		if width == 200 && !strings.Contains(out, url) {
+			t.Errorf("at 200 the URL fits, whole:\n%s", out)
+		}
 	}
 }
