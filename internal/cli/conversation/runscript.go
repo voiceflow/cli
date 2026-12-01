@@ -85,7 +85,7 @@ func runRunScriptCmd(cmd *cobra.Command, args []string) error {
 	res, err := s.Conversation.RunScript(wait.ctx, *req, sdkOpts...)
 	wait.stop() // autocompile.go: the spinner line goes before anything prints
 	if err != nil {
-		return output.Error(cmd, err)
+		return scriptFailed(cmd, wait, req, err) // canceled.go: a Ctrl-C says whether the script went out
 	}
 
 	if err := output.Result(cmd, res); err != nil {

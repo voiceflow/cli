@@ -61,11 +61,13 @@ import (
 
 const noCompileFlag = "no-compile"
 
-// What the spinner line says while a turn waits.
+// What the spinner line says while a turn waits. Once the turn has gone
+// out, ctrl-c can't take it back (canceled.go).
 const (
 	compilingMessage = "Compiling the draft…"
 	waitingMessage   = "Waiting for the agent…"
-	cancelHint       = "ctrl-c to cancel"
+	compilingHint    = "ctrl-c to cancel"
+	waitingHint      = "ctrl-c stops waiting, not the turn"
 )
 
 // slowCompile is how long a compile takes before vf says how long, once the
@@ -99,6 +101,7 @@ type turnWait struct {
 	cmd      *cobra.Command
 	line     *ui.Spinner
 	ctx      context.Context
+	sent     func() bool   // the turn's request has started going out (canceled.go)
 	compiled time.Duration // how long the compile took; 0 for none
 	stopOnce sync.Once
 }
@@ -121,21 +124,23 @@ func compileBeforeScript(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operation
 // reported.
 func startTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, draft bool, projectID, alias string) (*turnWait, error) {
 	compiles := draft && !skipCompile(cmd)
-	message := waitingMessage
+	message, hint := waitingMessage, waitingHint
 	if compiles {
-		message = compilingMessage
+		message, hint = compilingMessage, compilingHint
 	}
-	w := &turnWait{cmd: cmd, line: spinLine(cmd, message), ctx: client.WithoutSpinner(cmd.Context())}
+	quiet := client.WithoutSpinner(cmd.Context())
+	w := &turnWait{cmd: cmd, line: spinLine(cmd, message, hint)}
+	w.ctx, w.sent = tracingSent(quiet) // canceled.go: a Ctrl-C says whether the turn went out
 	if !compiles {
 		return w, nil
 	}
 	start := time.Now()
-	if err := compile(w.ctx, s, projectID, alias); err != nil {
+	if err := compile(quiet, s, projectID, alias); err != nil {
 		w.stop()
 		return nil, compileFailed(cmd, err)
 	}
 	w.compiled = time.Since(start)
-	w.line.Say(waitingMessage, cancelHint)
+	w.line.Say(waitingMessage, waitingHint)
 	return w, nil
 }
 
@@ -197,6 +202,9 @@ func compile(ctx context.Context, s *sdk.VoiceflowSDK, projectID, alias string) 
 // error_type compile_failed, exit 1. A 401 or 404 keeps its own type and
 // exit code (3, 4), since the fix is the same as for any other command.
 func compileFailed(cmd *cobra.Command, err error) error {
+	if canceled(err) {
+		return nothingSent(cmd, err) // canceled.go: a Ctrl-C during the compile sent nothing
+	}
 	x := output.ExplainError(cmd, err)
 	title := "Couldn't compile the draft, so nothing was sent"
 	if _, status, ok := strings.Cut(x.Title, " · "); ok {

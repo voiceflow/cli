@@ -96,7 +96,7 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	res, err := s.Conversation.Send(wait.ctx, *req, sdkOpts...)
 	wait.stop() // autocompile.go: the spinner line goes before anything prints
 	if err != nil {
-		return output.Error(cmd, narrowActionError(req, err)) // endaction.go: only the complaints of the form the action meant
+		return sendFailed(cmd, wait, req, err) // canceled.go: a Ctrl-C says whether the message went out
 	}
 
 	compiled := compileAfterStaleSend(cmd, s, req, res) // autocompile.go: a stale turn compiles the draft for the next

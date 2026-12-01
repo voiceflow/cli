@@ -70,8 +70,8 @@ func sendAtATerminal(t *testing.T, compileTime time.Duration, args ...string) (d
 
 	var out screen
 	saved := spinLine
-	spinLine = func(_ *cobra.Command, msg string) *ui.Spinner {
-		return ui.New(&out, ui.Options{Decorate: true}).Spin(&out, msg, "ctrl-c to cancel")
+	spinLine = func(_ *cobra.Command, msg, hint string) *ui.Spinner {
+		return ui.New(&out, ui.Options{Decorate: true}).Spin(&out, msg, hint)
 	}
 	t.Cleanup(func() { spinLine = saved })
 
@@ -103,13 +103,10 @@ func TestATurnSaysEachPhaseOnOneSpinnerLine(t *testing.T) {
 	if got := strings.Join(requests, " "); got != "compile conversation" {
 		t.Errorf("requests = %q", got)
 	}
-	compiling := strings.Index(drawn, "Compiling the draft… ")
-	waiting := strings.Index(drawn, "Waiting for the agent… ")
+	compiling := strings.Index(drawn, "Compiling the draft… 0s · ctrl-c to cancel")
+	waiting := strings.Index(drawn, "Waiting for the agent… 0s · ctrl-c stops waiting, not the turn")
 	if compiling < 0 || waiting < compiling {
 		t.Errorf("want Compiling the draft… then Waiting for the agent…:\n%q", drawn)
-	}
-	if !strings.Contains(drawn, "ctrl-c to cancel") {
-		t.Errorf("no way to stop it:\n%q", drawn)
 	}
 	// One line, redrawn in place, and nothing left once the turn is back.
 	if strings.Contains(drawn, "\n") || !strings.HasSuffix(drawn, "\r\x1b[2K") {
@@ -123,7 +120,7 @@ func TestATurnWithNoCompileOnlyWaits(t *testing.T) {
 	if got := strings.Join(requests, " "); got != "conversation" {
 		t.Errorf("requests = %q", got)
 	}
-	if strings.Contains(drawn, "Compiling") || !strings.Contains(drawn, "Waiting for the agent…") {
+	if strings.Contains(drawn, "Compiling") || strings.Contains(drawn, "cancel") || !strings.Contains(drawn, "Waiting for the agent… 0s · ctrl-c stops waiting, not the turn") {
 		t.Errorf("drawn:\n%q", drawn)
 	}
 }
