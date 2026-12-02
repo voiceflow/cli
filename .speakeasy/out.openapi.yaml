@@ -10052,7 +10052,7 @@ paths:
           required: false
           in: query
           schema:
-            description: Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
+            description: Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000; a fractional size is rounded down. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
             anyOf:
               - type: string
               - type: number
@@ -10211,7 +10211,7 @@ paths:
           required: false
           in: query
           schema:
-            description: Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
+            description: Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000; a fractional size is rounded down. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
             anyOf:
               - type: string
               - type: number
@@ -10393,7 +10393,7 @@ paths:
           required: false
           in: query
           schema:
-            description: Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
+            description: Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000; a fractional size is rounded down. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
             anyOf:
               - type: string
               - type: number
