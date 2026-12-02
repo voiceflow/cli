@@ -8,35 +8,53 @@ import (
 	"time"
 )
 
-// AutoTopUp - Auto top-ups buy more credits when the organization runs out. Changed on the Voiceflow billing page.
-type AutoTopUp struct {
+// StableBillingCreditsAutoTopUp - Auto top-ups buy more credits, charged to the payment method on file, when the organization runs out.
+type StableBillingCreditsAutoTopUp struct {
 	// Whether the plan allows auto top-ups. False when the organization has no subscription.
 	Allowed bool `json:"allowed"`
 	// Whether the organization has turned auto top-ups on.
 	Enabled bool `json:"enabled"`
 	// Credits each auto top-up buys. Null when the organization has never set an amount.
 	CreditAmount *int64 `json:"creditAmount"`
+	// What each auto top-up costs, at the plan's rate of credits per dollar. Null when no amount is set. In US cents.
+	Amount *int64 `json:"amount"`
+	// How many credits one US dollar buys on this plan. An auto top-up of N credits costs N / creditsPerDollar dollars; with no amount set, turning auto top-ups on sets 4000 credits.
+	CreditsPerDollar float64 `json:"creditsPerDollar"`
 }
 
-func (a *AutoTopUp) GetAllowed() bool {
-	if a == nil {
+func (s *StableBillingCreditsAutoTopUp) GetAllowed() bool {
+	if s == nil {
 		return false
 	}
-	return a.Allowed
+	return s.Allowed
 }
 
-func (a *AutoTopUp) GetEnabled() bool {
-	if a == nil {
+func (s *StableBillingCreditsAutoTopUp) GetEnabled() bool {
+	if s == nil {
 		return false
 	}
-	return a.Enabled
+	return s.Enabled
 }
 
-func (a *AutoTopUp) GetCreditAmount() *int64 {
-	if a == nil {
+func (s *StableBillingCreditsAutoTopUp) GetCreditAmount() *int64 {
+	if s == nil {
 		return nil
 	}
-	return a.CreditAmount
+	return s.CreditAmount
+}
+
+func (s *StableBillingCreditsAutoTopUp) GetAmount() *int64 {
+	if s == nil {
+		return nil
+	}
+	return s.Amount
+}
+
+func (s *StableBillingCreditsAutoTopUp) GetCreditsPerDollar() float64 {
+	if s == nil {
+		return 0.0
+	}
+	return s.CreditsPerDollar
 }
 
 type StableBillingCredits struct {
@@ -50,8 +68,8 @@ type StableBillingCredits struct {
 	PeriodStart *time.Time `json:"periodStart"`
 	// When the billing period ends and the credits reset. Null when the organization has no subscription.
 	PeriodEnd *time.Time `json:"periodEnd"`
-	// Auto top-ups buy more credits when the organization runs out. Changed on the Voiceflow billing page.
-	AutoTopUp AutoTopUp `json:"autoTopUp"`
+	// Auto top-ups buy more credits, charged to the payment method on file, when the organization runs out.
+	AutoTopUp StableBillingCreditsAutoTopUp `json:"autoTopUp"`
 	// When this data was read.
 	ReadAt time.Time `json:"readAt"`
 }
@@ -102,9 +120,9 @@ func (s *StableBillingCredits) GetPeriodEnd() *time.Time {
 	return s.PeriodEnd
 }
 
-func (s *StableBillingCredits) GetAutoTopUp() AutoTopUp {
+func (s *StableBillingCredits) GetAutoTopUp() StableBillingCreditsAutoTopUp {
 	if s == nil {
-		return AutoTopUp{}
+		return StableBillingCreditsAutoTopUp{}
 	}
 	return s.AutoTopUp
 }
