@@ -25,6 +25,14 @@ func InitSubscriptionRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initUpdateCmd(SubscriptionCmd); err != nil {
+		return err
+	}
+
+	if err := initEstimateCmd(SubscriptionCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(SubscriptionCmd)
 	return nil
 }

@@ -11,23 +11,23 @@ import (
 	"time"
 )
 
-// Plan - The plan the organization is on.
-type Plan string
+// StableBillingSubscriptionPlan - The plan the organization is on.
+type StableBillingSubscriptionPlan string
 
 const (
-	PlanStarter    Plan = "starter"
-	PlanPro        Plan = "pro"
-	PlanTeam       Plan = "team"
-	PlanEnterprise Plan = "enterprise"
-	PlanTrial      Plan = "trial"
+	StableBillingSubscriptionPlanStarter    StableBillingSubscriptionPlan = "starter"
+	StableBillingSubscriptionPlanPro        StableBillingSubscriptionPlan = "pro"
+	StableBillingSubscriptionPlanTeam       StableBillingSubscriptionPlan = "team"
+	StableBillingSubscriptionPlanEnterprise StableBillingSubscriptionPlan = "enterprise"
+	StableBillingSubscriptionPlanTrial      StableBillingSubscriptionPlan = "trial"
 )
 
-func (e Plan) ToPointer() *Plan {
+func (e StableBillingSubscriptionPlan) ToPointer() *StableBillingSubscriptionPlan {
 	return &e
 }
 
 // IsExact returns true if the value matches a known enum value, false otherwise.
-func (e *Plan) IsExact() bool {
+func (e *StableBillingSubscriptionPlan) IsExact() bool {
 	if e != nil {
 		switch *e {
 		case "starter", "pro", "team", "enterprise", "trial":
@@ -88,8 +88,8 @@ func (e *Unit) IsExact() bool {
 	return false
 }
 
-// BillingPeriod - The billing period the subscription is in.
-type BillingPeriod struct {
+// StableBillingSubscriptionBillingPeriod - The billing period the subscription is in.
+type StableBillingSubscriptionBillingPeriod struct {
 	// Whether the subscription is billed monthly or yearly.
 	Unit Unit `json:"unit"`
 	// When the current billing period started.
@@ -98,36 +98,36 @@ type BillingPeriod struct {
 	CurrentPeriodEnd *time.Time `json:"currentPeriodEnd"`
 }
 
-func (b BillingPeriod) MarshalJSON() ([]byte, error) {
-	return utils.MarshalJSON(b, "", false)
+func (s StableBillingSubscriptionBillingPeriod) MarshalJSON() ([]byte, error) {
+	return utils.MarshalJSON(s, "", false)
 }
 
-func (b *BillingPeriod) UnmarshalJSON(data []byte) error {
-	if err := utils.UnmarshalJSON(data, &b, "", false, nil); err != nil {
+func (s *StableBillingSubscriptionBillingPeriod) UnmarshalJSON(data []byte) error {
+	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
 		return err
 	}
 	return nil
 }
 
-func (b *BillingPeriod) GetUnit() Unit {
-	if b == nil {
+func (s *StableBillingSubscriptionBillingPeriod) GetUnit() Unit {
+	if s == nil {
 		return Unit("")
 	}
-	return b.Unit
+	return s.Unit
 }
 
-func (b *BillingPeriod) GetCurrentPeriodStart() *time.Time {
-	if b == nil {
+func (s *StableBillingSubscriptionBillingPeriod) GetCurrentPeriodStart() *time.Time {
+	if s == nil {
 		return nil
 	}
-	return b.CurrentPeriodStart
+	return s.CurrentPeriodStart
 }
 
-func (b *BillingPeriod) GetCurrentPeriodEnd() *time.Time {
-	if b == nil {
+func (s *StableBillingSubscriptionBillingPeriod) GetCurrentPeriodEnd() *time.Time {
+	if s == nil {
 		return nil
 	}
-	return b.CurrentPeriodEnd
+	return s.CurrentPeriodEnd
 }
 
 type IncludedEnum string
@@ -291,8 +291,8 @@ func (s *StableBillingSubscriptionEditorSeats) GetPurchased() int64 {
 	return s.Purchased
 }
 
-// Addons - Add-ons bought on top of the plan, as quantities. Zero or false when not bought.
-type Addons struct {
+// StableBillingSubscriptionAddons - Add-ons bought on top of the plan, as quantities. Zero or false when not bought.
+type StableBillingSubscriptionAddons struct {
 	// Extra editor seats bought.
 	Seats int64 `json:"seats"`
 	// Extra phone numbers bought.
@@ -305,39 +305,39 @@ type Addons struct {
 	PiiRedaction bool `json:"piiRedaction"`
 }
 
-func (a *Addons) GetSeats() int64 {
-	if a == nil {
+func (s *StableBillingSubscriptionAddons) GetSeats() int64 {
+	if s == nil {
 		return 0
 	}
-	return a.Seats
+	return s.Seats
 }
 
-func (a *Addons) GetPhoneNumbers() int64 {
-	if a == nil {
+func (s *StableBillingSubscriptionAddons) GetPhoneNumbers() int64 {
+	if s == nil {
 		return 0
 	}
-	return a.PhoneNumbers
+	return s.PhoneNumbers
 }
 
-func (a *Addons) GetCallConcurrency() int64 {
-	if a == nil {
+func (s *StableBillingSubscriptionAddons) GetCallConcurrency() int64 {
+	if s == nil {
 		return 0
 	}
-	return a.CallConcurrency
+	return s.CallConcurrency
 }
 
-func (a *Addons) GetCredits() int64 {
-	if a == nil {
+func (s *StableBillingSubscriptionAddons) GetCredits() int64 {
+	if s == nil {
 		return 0
 	}
-	return a.Credits
+	return s.Credits
 }
 
-func (a *Addons) GetPiiRedaction() bool {
-	if a == nil {
+func (s *StableBillingSubscriptionAddons) GetPiiRedaction() bool {
+	if s == nil {
 		return false
 	}
-	return a.PiiRedaction
+	return s.PiiRedaction
 }
 
 type ProjectsEnum string
@@ -2268,23 +2268,319 @@ func (l *Limits) GetToolTimeoutMs() *ToolTimeoutMs {
 	return l.ToolTimeoutMs
 }
 
+// StableBillingSubscriptionType - How the organization pays. `other` is a payment method this API does not describe.
+type StableBillingSubscriptionType string
+
+const (
+	StableBillingSubscriptionTypeCard   StableBillingSubscriptionType = "card"
+	StableBillingSubscriptionTypePaypal StableBillingSubscriptionType = "paypal"
+	StableBillingSubscriptionTypeOther  StableBillingSubscriptionType = "other"
+)
+
+func (e StableBillingSubscriptionType) ToPointer() *StableBillingSubscriptionType {
+	return &e
+}
+
+// IsExact returns true if the value matches a known enum value, false otherwise.
+func (e *StableBillingSubscriptionType) IsExact() bool {
+	if e != nil {
+		switch *e {
+		case "card", "paypal", "other":
+			return true
+		}
+	}
+	return false
+}
+
+// StableBillingSubscriptionCard - The card on file. Null when the payment method is not a card.
+type StableBillingSubscriptionCard struct {
+	// The card brand, such as `visa` or `mastercard`.
+	Brand string `json:"brand"`
+	// The last four digits of the card number.
+	Last4 string `json:"last4"`
+	// The month the card expires, 1 to 12.
+	ExpiryMonth int64 `json:"expiryMonth"`
+	// The year the card expires.
+	ExpiryYear int64 `json:"expiryYear"`
+}
+
+func (s *StableBillingSubscriptionCard) GetBrand() string {
+	if s == nil {
+		return ""
+	}
+	return s.Brand
+}
+
+func (s *StableBillingSubscriptionCard) GetLast4() string {
+	if s == nil {
+		return ""
+	}
+	return s.Last4
+}
+
+func (s *StableBillingSubscriptionCard) GetExpiryMonth() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.ExpiryMonth
+}
+
+func (s *StableBillingSubscriptionCard) GetExpiryYear() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.ExpiryYear
+}
+
+// PaymentMethodStatus - The state of the payment method. Only a `valid` one can be charged for a change.
+type PaymentMethodStatus string
+
+const (
+	PaymentMethodStatusValid               PaymentMethodStatus = "valid"
+	PaymentMethodStatusExpiring            PaymentMethodStatus = "expiring"
+	PaymentMethodStatusExpired             PaymentMethodStatus = "expired"
+	PaymentMethodStatusInvalid             PaymentMethodStatus = "invalid"
+	PaymentMethodStatusPendingVerification PaymentMethodStatus = "pending_verification"
+)
+
+func (e PaymentMethodStatus) ToPointer() *PaymentMethodStatus {
+	return &e
+}
+
+// IsExact returns true if the value matches a known enum value, false otherwise.
+func (e *PaymentMethodStatus) IsExact() bool {
+	if e != nil {
+		switch *e {
+		case "valid", "expiring", "expired", "invalid", "pending_verification":
+			return true
+		}
+	}
+	return false
+}
+
+// PaymentMethod - The payment method changes are charged to. Null when the organization has none on file, or when the caller cannot change billing (`vf.billing:UPDATE`).
+type PaymentMethod struct {
+	// How the organization pays. `other` is a payment method this API does not describe.
+	Type StableBillingSubscriptionType `json:"type"`
+	// The card on file. Null when the payment method is not a card.
+	Card *StableBillingSubscriptionCard `json:"card"`
+	// The state of the payment method. Only a `valid` one can be charged for a change.
+	Status PaymentMethodStatus `json:"status"`
+	// True when the payment method is expiring, expired or invalid and the user should replace it.
+	Failed bool `json:"failed"`
+	// Changes whenever the payment method is replaced. Compare it before and after the user updates their card on the billing page to tell when the update has finished.
+	ReferenceID *string `json:"referenceID"`
+}
+
+func (p *PaymentMethod) GetType() StableBillingSubscriptionType {
+	if p == nil {
+		return StableBillingSubscriptionType("")
+	}
+	return p.Type
+}
+
+func (p *PaymentMethod) GetCard() *StableBillingSubscriptionCard {
+	if p == nil {
+		return nil
+	}
+	return p.Card
+}
+
+func (p *PaymentMethod) GetStatus() PaymentMethodStatus {
+	if p == nil {
+		return PaymentMethodStatus("")
+	}
+	return p.Status
+}
+
+func (p *PaymentMethod) GetFailed() bool {
+	if p == nil {
+		return false
+	}
+	return p.Failed
+}
+
+func (p *PaymentMethod) GetReferenceID() *string {
+	if p == nil {
+		return nil
+	}
+	return p.ReferenceID
+}
+
+// ScheduledChangesPlan - The plan the subscription moves to.
+type ScheduledChangesPlan string
+
+const (
+	ScheduledChangesPlanStarter    ScheduledChangesPlan = "starter"
+	ScheduledChangesPlanPro        ScheduledChangesPlan = "pro"
+	ScheduledChangesPlanTeam       ScheduledChangesPlan = "team"
+	ScheduledChangesPlanEnterprise ScheduledChangesPlan = "enterprise"
+	ScheduledChangesPlanTrial      ScheduledChangesPlan = "trial"
+)
+
+func (e ScheduledChangesPlan) ToPointer() *ScheduledChangesPlan {
+	return &e
+}
+
+// IsExact returns true if the value matches a known enum value, false otherwise.
+func (e *ScheduledChangesPlan) IsExact() bool {
+	if e != nil {
+		switch *e {
+		case "starter", "pro", "team", "enterprise", "trial":
+			return true
+		}
+	}
+	return false
+}
+
+// ScheduledChangesBillingPeriod - The billing period the subscription moves to.
+type ScheduledChangesBillingPeriod string
+
+const (
+	ScheduledChangesBillingPeriodMonth ScheduledChangesBillingPeriod = "month"
+	ScheduledChangesBillingPeriodYear  ScheduledChangesBillingPeriod = "year"
+)
+
+func (e ScheduledChangesBillingPeriod) ToPointer() *ScheduledChangesBillingPeriod {
+	return &e
+}
+
+// IsExact returns true if the value matches a known enum value, false otherwise.
+func (e *ScheduledChangesBillingPeriod) IsExact() bool {
+	if e != nil {
+		switch *e {
+		case "month", "year":
+			return true
+		}
+	}
+	return false
+}
+
+// ScheduledChangesAddons - The add-ons the subscription will have.
+type ScheduledChangesAddons struct {
+	// Extra editor seats bought.
+	Seats int64 `json:"seats"`
+	// Extra phone numbers bought.
+	PhoneNumbers int64 `json:"phoneNumbers"`
+	// Extra concurrent calls bought.
+	CallConcurrency int64 `json:"callConcurrency"`
+	// Credit add-on packs bought.
+	Credits int64 `json:"credits"`
+	// Whether the PII redaction add-on is on.
+	PiiRedaction bool `json:"piiRedaction"`
+}
+
+func (s *ScheduledChangesAddons) GetSeats() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.Seats
+}
+
+func (s *ScheduledChangesAddons) GetPhoneNumbers() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.PhoneNumbers
+}
+
+func (s *ScheduledChangesAddons) GetCallConcurrency() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.CallConcurrency
+}
+
+func (s *ScheduledChangesAddons) GetCredits() int64 {
+	if s == nil {
+		return 0
+	}
+	return s.Credits
+}
+
+func (s *ScheduledChangesAddons) GetPiiRedaction() bool {
+	if s == nil {
+		return false
+	}
+	return s.PiiRedaction
+}
+
+// ScheduledChanges - A plan change, such as a downgrade, that takes effect at the end of the current period. Null when nothing is scheduled.
+type ScheduledChanges struct {
+	// The plan the subscription moves to.
+	Plan ScheduledChangesPlan `json:"plan"`
+	// The billing period the subscription moves to.
+	BillingPeriod ScheduledChangesBillingPeriod `json:"billingPeriod"`
+	// The add-ons the subscription will have.
+	Addons ScheduledChangesAddons `json:"addons"`
+	// When the change takes effect, at the end of the current period.
+	EffectiveAt *time.Time `json:"effectiveAt"`
+}
+
+func (s ScheduledChanges) MarshalJSON() ([]byte, error) {
+	return utils.MarshalJSON(s, "", false)
+}
+
+func (s *ScheduledChanges) UnmarshalJSON(data []byte) error {
+	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *ScheduledChanges) GetPlan() ScheduledChangesPlan {
+	if s == nil {
+		return ScheduledChangesPlan("")
+	}
+	return s.Plan
+}
+
+func (s *ScheduledChanges) GetBillingPeriod() ScheduledChangesBillingPeriod {
+	if s == nil {
+		return ScheduledChangesBillingPeriod("")
+	}
+	return s.BillingPeriod
+}
+
+func (s *ScheduledChanges) GetAddons() ScheduledChangesAddons {
+	if s == nil {
+		return ScheduledChangesAddons{}
+	}
+	return s.Addons
+}
+
+func (s *ScheduledChanges) GetEffectiveAt() *time.Time {
+	if s == nil {
+		return nil
+	}
+	return s.EffectiveAt
+}
+
 type StableBillingSubscription struct {
 	// The organization this subscription bills.
 	OrganizationID string `json:"organizationID"`
 	// The plan the organization is on.
-	Plan Plan `json:"plan"`
+	Plan StableBillingSubscriptionPlan `json:"plan"`
 	// The subscription status. `non_renewing` ends at the end of the current period, and `cancelled` has already ended.
 	Status StableBillingSubscriptionStatus `json:"status"`
 	// The billing period the subscription is in.
-	BillingPeriod BillingPeriod `json:"billingPeriod"`
+	BillingPeriod StableBillingSubscriptionBillingPeriod `json:"billingPeriod"`
 	// When the trial ends. Null when the subscription is not in a trial.
 	TrialEndsAt *time.Time `json:"trialEndsAt"`
 	// Editor seats. The organization can have `included` + `purchased` editors.
 	EditorSeats StableBillingSubscriptionEditorSeats `json:"editorSeats"`
 	// Add-ons bought on top of the plan, as quantities. Zero or false when not bought.
-	Addons Addons `json:"addons"`
+	Addons StableBillingSubscriptionAddons `json:"addons"`
 	// The plan limits, including what add-ons raise them to.
 	Limits Limits `json:"limits"`
+	// The payment method changes are charged to. Null when the organization has none on file, or when the caller cannot change billing (`vf.billing:UPDATE`).
+	PaymentMethod *PaymentMethod `json:"paymentMethod"`
+	// A plan change, such as a downgrade, that takes effect at the end of the current period. Null when nothing is scheduled.
+	ScheduledChanges *ScheduledChanges `json:"scheduledChanges"`
+	// True when the subscription is cancelled and ends at the end of the current period.
+	CancelAtPeriodEnd bool `json:"cancelAtPeriodEnd"`
+	// Where invoices and billing notices are sent. Null when none is set, or when the caller cannot change billing (`vf.billing:UPDATE`).
+	BillingEmail *string `json:"billingEmail"`
 	// When this data was read. Billing data can be up to a minute old.
 	ReadAt time.Time `json:"readAt"`
 }
@@ -2307,9 +2603,9 @@ func (s *StableBillingSubscription) GetOrganizationID() string {
 	return s.OrganizationID
 }
 
-func (s *StableBillingSubscription) GetPlan() Plan {
+func (s *StableBillingSubscription) GetPlan() StableBillingSubscriptionPlan {
 	if s == nil {
-		return Plan("")
+		return StableBillingSubscriptionPlan("")
 	}
 	return s.Plan
 }
@@ -2321,9 +2617,9 @@ func (s *StableBillingSubscription) GetStatus() StableBillingSubscriptionStatus 
 	return s.Status
 }
 
-func (s *StableBillingSubscription) GetBillingPeriod() BillingPeriod {
+func (s *StableBillingSubscription) GetBillingPeriod() StableBillingSubscriptionBillingPeriod {
 	if s == nil {
-		return BillingPeriod{}
+		return StableBillingSubscriptionBillingPeriod{}
 	}
 	return s.BillingPeriod
 }
@@ -2342,9 +2638,9 @@ func (s *StableBillingSubscription) GetEditorSeats() StableBillingSubscriptionEd
 	return s.EditorSeats
 }
 
-func (s *StableBillingSubscription) GetAddons() Addons {
+func (s *StableBillingSubscription) GetAddons() StableBillingSubscriptionAddons {
 	if s == nil {
-		return Addons{}
+		return StableBillingSubscriptionAddons{}
 	}
 	return s.Addons
 }
@@ -2354,6 +2650,34 @@ func (s *StableBillingSubscription) GetLimits() Limits {
 		return Limits{}
 	}
 	return s.Limits
+}
+
+func (s *StableBillingSubscription) GetPaymentMethod() *PaymentMethod {
+	if s == nil {
+		return nil
+	}
+	return s.PaymentMethod
+}
+
+func (s *StableBillingSubscription) GetScheduledChanges() *ScheduledChanges {
+	if s == nil {
+		return nil
+	}
+	return s.ScheduledChanges
+}
+
+func (s *StableBillingSubscription) GetCancelAtPeriodEnd() bool {
+	if s == nil {
+		return false
+	}
+	return s.CancelAtPeriodEnd
+}
+
+func (s *StableBillingSubscription) GetBillingEmail() *string {
+	if s == nil {
+		return nil
+	}
+	return s.BillingEmail
 }
 
 func (s *StableBillingSubscription) GetReadAt() time.Time {
