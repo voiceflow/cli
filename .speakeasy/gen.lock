@@ -1,16 +1,16 @@
 lockVersion: 2.0.0
 id: dc2c0508-b612-415b-b8a2-ee24d48dde4f
 management:
-  docChecksum: 93fcd641446017baaaf7bb3ea6aaca59
+  docChecksum: a3aa1c01b4ee9aacd8b39cfef3fe11f1
   docVersion: 1.0.0
   speakeasyVersion: 1.796.2
   generationVersion: 2.933.0
-  releaseVersion: 0.2.357
-  configChecksum: 0129875ecabb3b156a41ef03272fdfea
+  releaseVersion: 0.2.358
+  configChecksum: c899016764adbd25c9b49d3eec9d9139
 persistentEdits:
-  generation_id: 8e1f4094-a0d2-4ea2-96f7-d045297a2629
-  pristine_commit_hash: eadd7513ff07432ad864ad2f8c17760f3140d7cf
-  pristine_tree_hash: f1b42a8a5a7b6845b868ad9ad9f4869af84701c5
+  generation_id: 6d13eeb7-3109-473b-b3a6-7320e1c8dc42
+  pristine_commit_hash: 5b6dd5b6fb7d67051f991e361aec93ef37bebe5c
+  pristine_tree_hash: 934928a39483911ecf481352d545c16016706bb6
 features:
   cli:
     additionalProperties: 0.0.1
@@ -986,8 +986,8 @@ trackedFiles:
     pristine_git_object: 624ea17b2a88548461a54eb8d550fdf0806b7968
   internal/cli/prompt/updatesettings.go:
     id: 56ea4e376237
-    last_write_checksum: sha1:61bf779e9c9a761508cc84072e13b41e3d2a3537
-    pristine_git_object: 9b632ab70b94b9d1b03c6d57bf8c1ed0f801adf6
+    last_write_checksum: sha1:13d85268f609dd7bf1f1788f2c2b1c00ed2b2f23
+    pristine_git_object: a8a9ee14b45510735edeca89d5920ce6ac530fb1
   internal/cli/root.go:
     id: 239d55a0d6be
     last_write_checksum: sha1:e2a9971514339f5ab434014e6a5217c23512929b
@@ -1238,8 +1238,8 @@ trackedFiles:
     pristine_git_object: aefea088fc77bc8bbc656dadbd6c3d01e56a6520
   internal/cli/version.go:
     id: 7b0665492f72
-    last_write_checksum: sha1:249634576e6d4e0947d13d95cc43f3293d6832c0
-    pristine_git_object: 84c413842484e276852db0364ab76063f78e700f
+    last_write_checksum: sha1:3b5c87fee2ad6bcea7624e22400ae57476fa7c8c
+    pristine_git_object: 664aa1e76df38df4b4db0a2c993c75f9a039f1cd
   internal/cli/whoami.go:
     id: c1787f2298ec
     last_write_checksum: sha1:4707bf9d69e980ce47c18e77b2f8d93b95ae700b
@@ -1610,8 +1610,8 @@ trackedFiles:
     pristine_git_object: 13362be649a86fe1eb795170c8814ee36cf6bc79
   internal/sdk/models/components/aimodel.go:
     id: 02d6acd0097d
-    last_write_checksum: sha1:373682224285be5ed113ddd2cb58badaea62ee97
-    pristine_git_object: 3667bc1bbfd315871707d1ab326a94ebf0bb265a
+    last_write_checksum: sha1:419eab07f3671d1ed1ff60f808282a8fb33563fc
+    pristine_git_object: 0842904cc01650a2173fb78a8747ce157fa8e8ad
   internal/sdk/models/components/aiparamsservicetier.go:
     id: 3dd3932adc92
     last_write_checksum: sha1:2f155bc8875b44d0cbdf5861576e62c947d854ce
@@ -3118,12 +3118,12 @@ trackedFiles:
     pristine_git_object: 1bb263d5257f67230f5a611c6430458900df7b05
   internal/sdk/models/components/stableknowledgebasequeryresponse.go:
     id: d2731b87835d
-    last_write_checksum: sha1:db70fdab6c7070727737d9d8a059b1ac2df12235
-    pristine_git_object: ea5f977b7a46f6c5f25ab964673a9ab9aeda4ddd
+    last_write_checksum: sha1:955658652a5919a360a57a72eaae3e3ac2618f77
+    pristine_git_object: 188f85edccd9c1b2641423de4f6ff7d7014c77e0
   internal/sdk/models/components/stableknowledgebasequerysettings.go:
     id: 2834642351bc
-    last_write_checksum: sha1:3aaf39e817ffc38ceda17d57026ee507c9845469
-    pristine_git_object: 0e842d979f2a3162031ed0b27b4881d1f23b8650
+    last_write_checksum: sha1:9a9a12ef98a8526450d71920386e252797b13e11
+    pristine_git_object: 8af6870d472ae2b3b93175addf0420ee22cc8611
   internal/sdk/models/components/stablelogcounts.go:
     id: 98ef3897e05d
     last_write_checksum: sha1:c85a027a145b4ac33bd05872165481b648842cc0
@@ -6022,8 +6022,8 @@ trackedFiles:
     pristine_git_object: 7e1f465c87ec82286f5efb5c1be95501ba0a1cc8
   internal/usage/schema.go:
     id: 0f40f4612437
-    last_write_checksum: sha1:b7fc324b720d2a4195efde107540e429804d94c7
-    pristine_git_object: 427dab94e2d0e322935d708fd0d6ccb77962ddae
+    last_write_checksum: sha1:6a9360074bd1f5ad0813f6c369bbd5ad32fe3d15
+    pristine_git_object: d7968a1c2bb662ea33793273e52e00a62af084ed
   scripts/install.ps1:
     id: fee0853709e9
     last_write_checksum: sha1:b3d96744de86a1ec1c475e6d58a5c4adc52d3edc
