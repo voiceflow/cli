@@ -1,16 +1,16 @@
 lockVersion: 2.0.0
 id: dc2c0508-b612-415b-b8a2-ee24d48dde4f
 management:
-  docChecksum: ea79e8771d7eddad37259115ebfce9db
+  docChecksum: 93fcd641446017baaaf7bb3ea6aaca59
   docVersion: 1.0.0
   speakeasyVersion: 1.796.2
   generationVersion: 2.933.0
-  releaseVersion: 0.2.356
-  configChecksum: 41c152af6ee17f3ffbf365eae3da32cc
+  releaseVersion: 0.2.357
+  configChecksum: 0129875ecabb3b156a41ef03272fdfea
 persistentEdits:
-  generation_id: 7c5778af-791d-4c6c-b0cd-ce59482e5122
-  pristine_commit_hash: 921f7bae52893073d9a2fd79b52a60e75f393e96
-  pristine_tree_hash: 6a5c1e092c511f5be048bf8d54c261907ac8a389
+  generation_id: 8e1f4094-a0d2-4ea2-96f7-d045297a2629
+  pristine_commit_hash: eadd7513ff07432ad864ad2f8c17760f3140d7cf
+  pristine_tree_hash: f1b42a8a5a7b6845b868ad9ad9f4869af84701c5
 features:
   cli:
     additionalProperties: 0.0.1
@@ -332,14 +332,22 @@ trackedFiles:
     id: e4d7cba42048
     last_write_checksum: sha1:b492ab27c5bd659bd0865c28af849f7979b5a03f
     pristine_git_object: b680ca4590e2cc8ad6932f93596fd4525f3949fb
+  internal/cli/billing/subscription/estimate.go:
+    id: 0d8ed821a350
+    last_write_checksum: sha1:c32bd4e41fc3af4562697142a35b7cb8c691e5fc
+    pristine_git_object: 1cdcf73f7b74d04102ff316efce6d885ad86a2bd
   internal/cli/billing/subscription/get.go:
     id: d70e59d1c0e8
-    last_write_checksum: sha1:3a234129355394eca1e95ebda24cefa4c718a586
-    pristine_git_object: 7a0e5e3cd6def383da05c64302b97bfd954bff43
+    last_write_checksum: sha1:68a86891847c94d7cbb52787605335ee86c83df9
+    pristine_git_object: 0829473bf9998ac4a0cf01714d214b4af53e8115
   internal/cli/billing/subscription/root.go:
     id: dacc616033c0
-    last_write_checksum: sha1:d7bfdc1a2f4dc59461a1255e500eee516020a95d
-    pristine_git_object: 898813ba4ddda268f03a056f88f053a1dc9708ab
+    last_write_checksum: sha1:8db5ed828b96f7b590c5ff5222829ca04c4ff45e
+    pristine_git_object: 4d77ce2bc760b8846d3036aebd4bde5b433fa03a
+  internal/cli/billing/subscription/update.go:
+    id: 3ddd3c185ff1
+    last_write_checksum: sha1:fb5351a1c7dc07c53d88fe82f48a550cb7e6e124
+    pristine_git_object: 3bdf0ff38008ab0186e24f3d83ccdb13d430bd03
   internal/cli/configure.go:
     id: 36d400bc4372
     last_write_checksum: sha1:c93a77b5c049453e4a5ef9cd014940431cf163bc
@@ -1230,8 +1238,8 @@ trackedFiles:
     pristine_git_object: aefea088fc77bc8bbc656dadbd6c3d01e56a6520
   internal/cli/version.go:
     id: 7b0665492f72
-    last_write_checksum: sha1:adbe626cf1c0c12b5bcd235c1ae4261f0aafe143
-    pristine_git_object: ed8ac3f5ba9118ac45b63cb9bb7640ca08c3fe09
+    last_write_checksum: sha1:249634576e6d4e0947d13d95cc43f3293d6832c0
+    pristine_git_object: 84c413842484e276852db0364ab76063f78e700f
   internal/cli/whoami.go:
     id: c1787f2298ec
     last_write_checksum: sha1:4707bf9d69e980ce47c18e77b2f8d93b95ae700b
@@ -2582,12 +2590,28 @@ trackedFiles:
     pristine_git_object: ff9abfd12be29e99fa74ecc36e1bd442fdb550e8
   internal/sdk/models/components/stablebillingsubscription.go:
     id: ef52deb2fe63
-    last_write_checksum: sha1:a78b760c653537df7c8450105cc4754bd4e80550
-    pristine_git_object: 81c5691a1729a080ad1b41d2284166f153d56323
+    last_write_checksum: sha1:37dfeed903e3d55245d023d4eedecbb08be50e3d
+    pristine_git_object: 869ef8ccb895668125fa88e1bb6e14a53f1dab0d
+  internal/sdk/models/components/stablebillingsubscriptionestimate.go:
+    id: 6e1026f97a11
+    last_write_checksum: sha1:73ed989efca229ccf971e2fc127e5aa41caaae18
+    pristine_git_object: 55d891a5dbc6a1074ed9b089e64cd6934bc08ae0
+  internal/sdk/models/components/stablebillingsubscriptionestimaterequest.go:
+    id: 4aa703b8969d
+    last_write_checksum: sha1:dda0740ae495692b7e112e6275dbc41f8511f2cc
+    pristine_git_object: 34e0509f1e5e932a79b09e3873fba1ecf515fb77
+  internal/sdk/models/components/stablebillingsubscriptionestimateresponse.go:
+    id: 7931b9e4ff47
+    last_write_checksum: sha1:45ad7020e7e9bb9ea2a6510c002eb9a0c5ae9399
+    pristine_git_object: ee545c2a1230ecededbc40b03385cc99b0717b0e
   internal/sdk/models/components/stablebillingsubscriptionresponse.go:
     id: ab8fa105bdf4
     last_write_checksum: sha1:ebb5a1d908ebce04cb7432ead97c38cf9fb2c5a3
     pristine_git_object: d803b69968f9790e288b5a7b74792f2ecdc37dbb
+  internal/sdk/models/components/stablebillingsubscriptionupdaterequest.go:
+    id: ba52af6c17f5
+    last_write_checksum: sha1:971f610468f112f3b0a1bb75870572543fec9b7d
+    pristine_git_object: c67c6c3fdb9f995711c4c45d88b849b40a36317e
   internal/sdk/models/components/stablebillingworkspacelimitusage.go:
     id: 1e665c28b862
     last_write_checksum: sha1:cd21f0640a988046ca165b1049fb34b6fdc97fb9
@@ -4876,6 +4900,10 @@ trackedFiles:
     id: 89d1458c2221
     last_write_checksum: sha1:11b55eac15da8e8514bf614a2290315f94912841
     pristine_git_object: e3d83a23b6f2d76de429dc14264fc29754183b39
+  internal/sdk/models/operations/stablebillingcontrollerestimatesubscriptionchange.go:
+    id: 043e4b12be6b
+    last_write_checksum: sha1:523b649183d9c3b2a68db7203eeadb4f124736d3
+    pristine_git_object: 35423210849db6cef968fd4809308a85e194310a
   internal/sdk/models/operations/stablebillingcontrollergetcredits.go:
     id: a6feefcc8c36
     last_write_checksum: sha1:8db35fbfdcebc1d3af03c2b0589b47cdc7d072a5
@@ -4888,6 +4916,10 @@ trackedFiles:
     id: 95f0a5cb7471
     last_write_checksum: sha1:adeeea9e6ef18b36d6dea7355515e64f1af5db8b
     pristine_git_object: b3353675f5a73edaa63c249606c7221db4265c4f
+  internal/sdk/models/operations/stablebillingcontrollerupdatesubscription.go:
+    id: 7236b08bd001
+    last_write_checksum: sha1:569a048f48a6d75aafc4e83853721db44f515484
+    pristine_git_object: b9405d875181d509065970ac66e246597346172d
   internal/sdk/models/operations/stableconversationcontrollerrunscript.go:
     id: be8f2acd80f7
     last_write_checksum: sha1:7e94776a405e239659e1b64336bf241a12b1ccea
@@ -5922,8 +5954,8 @@ trackedFiles:
     pristine_git_object: 3bb11429f4195fe65696622869b3cd937ec449aa
   internal/sdk/subscription.go:
     id: 85529e85747f
-    last_write_checksum: sha1:935f3873d797c753e02b7fcf4e3320dd53211e88
-    pristine_git_object: 0f49af1ed87e098c60b1e9e2616d98586c6f08b6
+    last_write_checksum: sha1:3e9fb8d5276b2bc86f547333c42d243abb542023
+    pristine_git_object: 481d10d6b73e69f6b19a08d0f56849f66e784cf6
   internal/sdk/test.go:
     id: 33def2c19565
     last_write_checksum: sha1:76b4007acc3b1c95c486d910f1b4e09a9eae70d4
@@ -5990,8 +6022,8 @@ trackedFiles:
     pristine_git_object: 7e1f465c87ec82286f5efb5c1be95501ba0a1cc8
   internal/usage/schema.go:
     id: 0f40f4612437
-    last_write_checksum: sha1:2dea4dc12583933e9990498a80d1de7fdce25d6b
-    pristine_git_object: a3a3188be5e8bce31282a3a2c44bf97600a10601
+    last_write_checksum: sha1:b7fc324b720d2a4195efde107540e429804d94c7
+    pristine_git_object: 427dab94e2d0e322935d708fd0d6ccb77962ddae
   scripts/install.ps1:
     id: fee0853709e9
     last_write_checksum: sha1:b3d96744de86a1ec1c475e6d58a5c4adc52d3edc
@@ -9587,7 +9619,7 @@ examples:
           organizationID: "<id>"
       responses:
         "200":
-          application/json: {"subscription": {"organizationID": "<id>", "plan": "trial", "status": "paused", "billingPeriod": {"unit": "month", "currentPeriodStart": "2025-07-26T07:17:38.445Z", "currentPeriodEnd": "2026-02-14T17:49:29.211Z"}, "trialEndsAt": "2025-11-10T16:08:40.864Z", "editorSeats": {"included": 176286, "purchased": 622610}, "addons": {"seats": 125583, "phoneNumbers": 559767, "callConcurrency": 802156, "credits": 540638, "piiRedaction": false}, "limits": {"projects": "unlimited", "workspaces": null, "environments": "unlimited", "personas": 821260, "knowledgeBaseSources": "unlimited", "phoneNumbers": "unlimited", "sipConnections": 669256, "callConcurrency": 920490, "prototypeCallConcurrency": 13767, "credits": 676513, "versionHistoryDays": 782846, "transcriptHistoryDays": "unlimited", "toolTimeoutMs": 650340}, "readAt": "2024-06-10T13:21:48.882Z"}}
+          application/json: {"subscription": {"organizationID": "<id>", "plan": "trial", "status": "paused", "billingPeriod": {"unit": "month", "currentPeriodStart": "2025-07-26T07:17:38.445Z", "currentPeriodEnd": "2026-02-14T17:49:29.211Z"}, "trialEndsAt": "2025-11-10T16:08:40.864Z", "editorSeats": {"included": 176286, "purchased": 622610}, "addons": {"seats": 125583, "phoneNumbers": 559767, "callConcurrency": 802156, "credits": 540638, "piiRedaction": false}, "limits": {"projects": "unlimited", "workspaces": null, "environments": "unlimited", "personas": 821260, "knowledgeBaseSources": "unlimited", "phoneNumbers": "unlimited", "sipConnections": 669256, "callConcurrency": 920490, "prototypeCallConcurrency": 13767, "credits": 676513, "versionHistoryDays": 782846, "transcriptHistoryDays": "unlimited", "toolTimeoutMs": 650340}, "paymentMethod": {"type": "paypal", "card": {"brand": "<value>", "last4": "<value>", "expiryMonth": 427672, "expiryYear": 522175}, "status": "invalid", "failed": false, "referenceID": "<id>"}, "scheduledChanges": {"plan": "team", "billingPeriod": "month", "addons": {"seats": 622610, "phoneNumbers": 125583, "callConcurrency": 559767, "credits": 802156, "piiRedaction": false}, "effectiveAt": "2026-11-17T16:54:30.804Z"}, "cancelAtPeriodEnd": true, "billingEmail": "<value>", "readAt": "2024-06-10T13:21:48.882Z"}}
   StableBillingController_getCredits:
     speakeasy-default-stable-billing-controller-get-credits:
       parameters:
@@ -9814,4 +9846,24 @@ examples:
       responses:
         "200":
           application/json: {"message": "<value>"}
+  StableBillingController_updateSubscription:
+    speakeasy-default-stable-billing-controller-update-subscription:
+      parameters:
+        query:
+          organizationID: "<id>"
+      requestBody:
+        application/json: {}
+      responses:
+        "200":
+          application/json: {"message": "<value>"}
+  StableBillingController_estimateSubscriptionChange:
+    speakeasy-default-stable-billing-controller-estimate-subscription-change:
+      parameters:
+        query:
+          organizationID: "<id>"
+      requestBody:
+        application/json: {}
+      responses:
+        "200":
+          application/json: {"estimate": {"appliesAt": "now", "chargedNow": 394809, "nextBillingAt": "2026-09-02T02:13:26.335Z", "nextBillingAmount": 838265, "plan": {"from": {"plan": "team", "billingPeriod": "year", "amount": 613858}, "to": {"plan": "team", "billingPeriod": "month", "amount": 93890}}, "addons": {"seats": {"from": 692046, "to": 16873}, "phoneNumbers": {"from": 30016, "to": 999391}, "callConcurrency": {"from": 137257, "to": 587554}, "piiRedaction": {"from": true, "to": true}}}}
 examplesVersion: 1.0.2

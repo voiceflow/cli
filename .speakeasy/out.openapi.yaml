@@ -16485,13 +16485,13 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read an organization's billing: its subscription plan, status, billing period, seats, add-ons and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. These operations only read; changing a plan or buying add-ons happens in the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
-            Successor: compare the plan limits with what the organization uses, or tell the user what their plan includes.
+            Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: get_subscription
           operationDescription: |-
-            WHAT — Read the organization's subscription: its plan and status, the current billing period, editor seats, add-ons and plan limits.
-            USE WHEN — The user asks what plan they are on, when they renew, how many seats or phone numbers they have, or whether their plan allows more of something.
+            WHAT — Read the organization's subscription: its plan and status, the current billing period, editor seats, add-ons and plan limits, the payment method on file, any plan change or cancellation scheduled for the end of the period, and the billing email. The payment method and billing email are shown only to callers who can change billing; for other members they are null.
+            USE WHEN — The user asks what plan they are on, when they renew, how many seats or phone numbers they have, whether their plan allows more of something, which card they pay with, or whether a plan change or cancellation is pending.
             BEFORE — voiceflow_workspace.get or voiceflow_workspace.list for the organizationID if you do not have it.
             DO NOT — Treat a null limit as unlimited. Null means the subscription does not set that limit; only `"unlimited"` means there is no cap.
         cli:
@@ -16499,7 +16499,7 @@ paths:
       x-speakeasy-group: billing.subscription
       x-speakeasy-name-override: get
       summary: Get subscription
-      description: 'Get an organization''s subscription: plan, status, billing period, seats, add-ons and limits.'
+      description: 'Get an organization''s subscription: plan, status, billing period, seats, add-ons, limits, payment method, scheduled changes and billing email.'
       parameters:
         - name: organizationID
           required: true
@@ -16507,7 +16507,7 @@ paths:
           schema:
             type: string
             minLength: 1
-            description: The organization to read billing for.
+            description: The organization whose billing to read or change.
       responses:
         "200":
           description: ""
@@ -16519,6 +16519,105 @@ paths:
         - Billing
       security:
         - token: []
+    patch:
+      operationId: StableBillingController_updateSubscription
+      x-vf:
+        mcp:
+          tool: voiceflow_billing
+          toolDescription: |-
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
+            Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
+          operation: update_subscription
+          operationDescription: |-
+            WHAT — Change the organization's plan, billing period, credit add-on, add-on quantities or billing email. Omitted fields keep their current value. A change that costs money is charged to the payment method on file; the estimate's `appliesAt` says whether it applies now or at the end of the period. Sending the current plan, period and credits undoes a scheduled change or cancellation. Add-ons need a paid plan outside a trial. Cancelling, or moving to the free Starter plan, happens on the Voiceflow billing page.
+            USE WHEN — The user asks to change their plan, billing period, credits, add-ons or billing email, or to undo a scheduled change or cancellation.
+            BEFORE — Call voiceflow_billing.estimate_subscription_change with the same fields first, except to undo a scheduled plan change or cancellation. If it charges anything now or raises the next bill, tell the user the price and when it applies, and wait for them to agree.
+            AFTER — voiceflow_billing.get_subscription to see the subscription after the change.
+            DO NOT — Make a change that costs money before the user has agreed to its price. Asking for the change is not agreeing to the price: tell them what it costs, then wait for their yes. The charge happens as soon as this call succeeds.
+            DO NOT — Change the plan and the add-ons in one call. Make one change, then the other.
+            DO NOT — Retry after a 503 without reading the subscription first. The change may already have been made.
+        cli:
+          command: billing subscription update
+      x-speakeasy-group: billing.subscription
+      x-speakeasy-name-override: update
+      summary: Update subscription
+      description: Change an organization's plan, billing period, credit add-on, add-ons or billing email. Changes are charged to the payment method on file.
+      parameters:
+        - name: organizationID
+          required: true
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            description: The organization whose billing to read or change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableBillingSubscriptionUpdateRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableUpdateResponse'
+        "402":
+          description: The payment method on file cannot be charged. Nothing was changed.
+      tags:
+        - Billing
+      security:
+        - token: []
+  /v1/stable/billing/subscription/estimate:
+    post:
+      operationId: StableBillingController_estimateSubscriptionChange
+      x-vf:
+        mcp:
+          tool: voiceflow_billing
+          toolDescription: |-
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
+            Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
+          operation: estimate_subscription_change
+          operationDescription: |-
+            WHAT — Price a change to the organization's plan, billing period, credit add-on or add-ons without making it: what would be charged now, when the change applies, and what the next regular charge would be.
+            USE WHEN — Before voiceflow_billing.update_subscription, to tell the user what a change will cost so they can agree to it.
+            BEFORE — voiceflow_billing.get_subscription for the current plan and add-ons.
+            AFTER — voiceflow_billing.update_subscription with the same fields, once the user has agreed to the price.
+            DO NOT — Change the plan and the add-ons in one call. Estimate them one at a time.
+        cli:
+          command: billing subscription estimate
+      x-speakeasy-group: billing.subscription
+      x-speakeasy-name-override: estimate
+      summary: Estimate subscription change
+      description: Estimate what a plan or add-on change would cost, without changing anything.
+      parameters:
+        - name: organizationID
+          required: true
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            description: The organization whose billing to read or change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableBillingSubscriptionEstimateRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableBillingSubscriptionEstimateResponse'
+      tags:
+        - Billing
+      security:
+        - token: []
   /v1/stable/billing/credits:
     get:
       operationId: StableBillingController_getCredits
@@ -16526,9 +16625,9 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read an organization's billing: its subscription plan, status, billing period, seats, add-ons and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. These operations only read; changing a plan or buying add-ons happens in the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
-            Successor: compare the plan limits with what the organization uses, or tell the user what their plan includes.
+            Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: get_credits
           operationDescription: |-
             WHAT — Read the organization's credit balance for the current billing period: credits consumed, the plan allotment, and when the period starts and ends.
@@ -16548,7 +16647,7 @@ paths:
           schema:
             type: string
             minLength: 1
-            description: The organization to read billing for.
+            description: The organization whose billing to read or change.
       responses:
         "200":
           description: ""
@@ -16567,9 +16666,9 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read an organization's billing: its subscription plan, status, billing period, seats, add-ons and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. These operations only read; changing a plan or buying add-ons happens in the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
-            Successor: compare the plan limits with what the organization uses, or tell the user what their plan includes.
+            Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: get_limits
           operationDescription: |-
             WHAT — Read each plan limit next to how much of it the organization uses now. Organization-wide limits carry one `used` count; per-workspace and per-project limits carry a `usage` list with one count per workspace or project. Those lists cover only the workspaces the caller belongs to, unless the caller is an organization admin or a service account.
@@ -16590,7 +16689,7 @@ paths:
           schema:
             type: string
             minLength: 1
-            description: The organization to read billing for.
+            description: The organization whose billing to read or change.
       responses:
         "200":
           description: ""
@@ -35657,6 +35756,23 @@ components:
             - transcriptHistoryDays
             - toolTimeoutMs
           description: The plan limits, including what add-ons raise them to.
+        paymentMethod:
+          nullable: true
+          description: The payment method changes are charged to. Null when the organization has none on file, or when the caller cannot change billing (`vf.billing:UPDATE`).
+          allOf:
+            - $ref: '#/components/schemas/StableBillingPaymentMethod'
+        scheduledChanges:
+          nullable: true
+          description: A plan change, such as a downgrade, that takes effect at the end of the current period. Null when nothing is scheduled.
+          allOf:
+            - $ref: '#/components/schemas/StableBillingScheduledChanges'
+        cancelAtPeriodEnd:
+          type: boolean
+          description: True when the subscription is cancelled and ends at the end of the current period.
+        billingEmail:
+          nullable: true
+          description: Where invoices and billing notices are sent. Null when none is set, or when the caller cannot change billing (`vf.billing:UPDATE`).
+          type: string
         readAt:
           type: string
           format: date-time
@@ -35671,7 +35787,150 @@ components:
         - editorSeats
         - addons
         - limits
+        - paymentMethod
+        - scheduledChanges
+        - cancelAtPeriodEnd
+        - billingEmail
         - readAt
+    StableBillingPaymentMethod:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+            - card
+            - paypal
+            - other
+          description: How the organization pays. `other` is a payment method this API does not describe.
+          x-enumNames:
+            - CARD
+            - PAYPAL
+            - OTHER
+        card:
+          nullable: true
+          description: The card on file. Null when the payment method is not a card.
+          type: object
+          properties:
+            brand:
+              type: string
+              description: The card brand, such as `visa` or `mastercard`.
+            last4:
+              type: string
+              description: The last four digits of the card number.
+            expiryMonth:
+              type: integer
+              minimum: -9.007199254740991e+15
+              maximum: 9.007199254740991e+15
+              description: The month the card expires, 1 to 12.
+            expiryYear:
+              type: integer
+              minimum: -9.007199254740991e+15
+              maximum: 9.007199254740991e+15
+              description: The year the card expires.
+          required:
+            - brand
+            - last4
+            - expiryMonth
+            - expiryYear
+        status:
+          type: string
+          enum:
+            - valid
+            - expiring
+            - expired
+            - invalid
+            - pending_verification
+          description: The state of the payment method. Only a `valid` one can be charged for a change.
+          x-enumNames:
+            - VALID
+            - EXPIRING
+            - EXPIRED
+            - INVALID
+            - PENDING_VERIFICATION
+        failed:
+          type: boolean
+          description: True when the payment method is expiring, expired or invalid and the user should replace it.
+        referenceID:
+          nullable: true
+          description: Changes whenever the payment method is replaced. Compare it before and after the user updates their card on the billing page to tell when the update has finished.
+          type: string
+      required:
+        - type
+        - card
+        - status
+        - failed
+        - referenceID
+    StableBillingScheduledChanges:
+      type: object
+      properties:
+        plan:
+          type: string
+          enum:
+            - starter
+            - pro
+            - team
+            - enterprise
+            - trial
+          description: The plan the subscription moves to.
+          x-enumNames:
+            - STARTER
+            - PRO
+            - TEAM
+            - ENTERPRISE
+            - TRIAL
+        billingPeriod:
+          type: string
+          enum:
+            - month
+            - year
+          description: The billing period the subscription moves to.
+          x-enumNames:
+            - MONTH
+            - YEAR
+        addons:
+          type: object
+          properties:
+            seats:
+              type: integer
+              minimum: 0
+              maximum: 9.007199254740991e+15
+              description: Extra editor seats bought.
+            phoneNumbers:
+              type: integer
+              minimum: 0
+              maximum: 9.007199254740991e+15
+              description: Extra phone numbers bought.
+            callConcurrency:
+              type: integer
+              minimum: 0
+              maximum: 9.007199254740991e+15
+              description: Extra concurrent calls bought.
+            credits:
+              type: integer
+              minimum: 0
+              maximum: 9.007199254740991e+15
+              description: Credit add-on packs bought.
+            piiRedaction:
+              type: boolean
+              description: Whether the PII redaction add-on is on.
+          required:
+            - seats
+            - phoneNumbers
+            - callConcurrency
+            - credits
+            - piiRedaction
+          description: The add-ons the subscription will have.
+        effectiveAt:
+          nullable: true
+          description: When the change takes effect, at the end of the current period.
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+      required:
+        - plan
+        - billingPeriod
+        - addons
+        - effectiveAt
     StableBillingSubscriptionResponse:
       type: object
       properties:
@@ -35679,6 +35938,302 @@ components:
           $ref: '#/components/schemas/StableBillingSubscription'
       required:
         - subscription
+    StableBillingSubscriptionEstimate:
+      type: object
+      properties:
+        appliesAt:
+          type: string
+          enum:
+            - now
+            - period_end
+          description: '`now` when the change takes effect and is charged straight away. `period_end` when it is scheduled for the end of the current period, as a plan or credit change that costs no more than the current subscription is.'
+          x-enumNames:
+            - NOW
+            - PERIOD_END
+        chargedNow:
+          type: integer
+          minimum: 0
+          maximum: 9.007199254740991e+15
+          description: What the card on file would be charged straight away, after proration. A charge under 50 cents is added to the next regular charge instead. In US cents.
+        nextBillingAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+          description: When the next regular charge happens after the change.
+        nextBillingAmount:
+          type: integer
+          minimum: 0
+          maximum: 9.007199254740991e+15
+          description: What the next regular charge would be after the change. In US cents.
+        plan:
+          type: object
+          properties:
+            from:
+              type: object
+              properties:
+                plan:
+                  type: string
+                  enum:
+                    - starter
+                    - pro
+                    - team
+                    - enterprise
+                    - trial
+                  x-enumNames:
+                    - STARTER
+                    - PRO
+                    - TEAM
+                    - ENTERPRISE
+                    - TRIAL
+                billingPeriod:
+                  type: string
+                  enum:
+                    - month
+                    - year
+                  x-enumNames:
+                    - MONTH
+                    - YEAR
+                amount:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: What the plan costs each billing period, credits included. In US cents.
+              required:
+                - plan
+                - billingPeriod
+                - amount
+              description: Before the change.
+            to:
+              type: object
+              properties:
+                plan:
+                  type: string
+                  enum:
+                    - starter
+                    - pro
+                    - team
+                    - enterprise
+                    - trial
+                  x-enumNames:
+                    - STARTER
+                    - PRO
+                    - TEAM
+                    - ENTERPRISE
+                    - TRIAL
+                billingPeriod:
+                  type: string
+                  enum:
+                    - month
+                    - year
+                  x-enumNames:
+                    - MONTH
+                    - YEAR
+                amount:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: What the plan costs each billing period, credits included. In US cents.
+              required:
+                - plan
+                - billingPeriod
+                - amount
+              description: After the change.
+          required:
+            - from
+            - to
+          description: The plan before and after the change.
+        addons:
+          type: object
+          properties:
+            seats:
+              type: object
+              properties:
+                from:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: Before the change.
+                to:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: After the change.
+              required:
+                - from
+                - to
+              description: Extra editor seats.
+            phoneNumbers:
+              type: object
+              properties:
+                from:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: Before the change.
+                to:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: After the change.
+              required:
+                - from
+                - to
+              description: Extra phone numbers.
+            callConcurrency:
+              type: object
+              properties:
+                from:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: Before the change.
+                to:
+                  type: integer
+                  minimum: 0
+                  maximum: 9.007199254740991e+15
+                  description: After the change.
+              required:
+                - from
+                - to
+              description: Extra concurrent calls.
+            piiRedaction:
+              type: object
+              properties:
+                from:
+                  type: boolean
+                  description: Before the change.
+                to:
+                  type: boolean
+                  description: After the change.
+              required:
+                - from
+                - to
+              description: Whether the PII redaction add-on is on.
+          required:
+            - seats
+            - phoneNumbers
+            - callConcurrency
+            - piiRedaction
+          description: The add-on quantities before and after the change.
+      required:
+        - appliesAt
+        - chargedNow
+        - nextBillingAt
+        - nextBillingAmount
+        - plan
+        - addons
+    StableBillingSubscriptionEstimateResponse:
+      type: object
+      properties:
+        estimate:
+          $ref: '#/components/schemas/StableBillingSubscriptionEstimate'
+      required:
+        - estimate
+    StableBillingSubscriptionEstimateRequest:
+      type: object
+      properties:
+        plan:
+          description: The paid plan to move to. Omit it to keep the current plan. The current plan, with the current period and credits, undoes a scheduled plan or period change or a scheduled cancellation. Moving to the free Starter plan means cancelling, which the user does on the Voiceflow billing page.
+          type: string
+          enum:
+            - pro
+            - team
+          x-enumNames:
+            - PRO
+            - TEAM
+        period:
+          description: The billing period to move to. Omit it to keep the current period.
+          type: string
+          enum:
+            - month
+            - year
+          x-enumNames:
+            - MONTH
+            - YEAR
+        additionalCredits:
+          description: 'Credits to buy each billing period on top of the plan''s own, counted for the period the subscription ends up on: a yearly amount is twelve times the monthly one. It must be one of the plan''s credit tiers, minus the credits the plan includes. 0 removes the credit add-on. Omit it to keep the current credits, converted to the new period. The current amount undoes a scheduled credit change.'
+          type: integer
+          minimum: 0
+          maximum: 9.007199254740991e+15
+        addons:
+          description: 'Add-on quantities to have after the change. Each is the total, not an amount to add. An omitted add-on keeps its current quantity. Only a paid plan outside a trial can have add-ons, and not while a plan downgrade or cancellation is scheduled: undo that first by sending the current plan.'
+          type: object
+          properties:
+            seats:
+              description: Extra editor seats to have in total. Between 0 and 100.
+              type: integer
+              minimum: 0
+              maximum: 100
+            phoneNumbers:
+              description: Extra phone numbers to have in total. Between 0 and 100.
+              type: integer
+              minimum: 0
+              maximum: 100
+            callConcurrency:
+              description: Extra concurrent calls to have in total. Between 0 and 50.
+              type: integer
+              minimum: 0
+              maximum: 50
+            piiRedaction:
+              description: Whether the PII redaction add-on is on.
+              type: boolean
+          additionalProperties: false
+      additionalProperties: false
+    StableBillingSubscriptionUpdateRequest:
+      type: object
+      properties:
+        plan:
+          description: The paid plan to move to. Omit it to keep the current plan. The current plan, with the current period and credits, undoes a scheduled plan or period change or a scheduled cancellation. Moving to the free Starter plan means cancelling, which the user does on the Voiceflow billing page.
+          type: string
+          enum:
+            - pro
+            - team
+          x-enumNames:
+            - PRO
+            - TEAM
+        period:
+          description: The billing period to move to. Omit it to keep the current period.
+          type: string
+          enum:
+            - month
+            - year
+          x-enumNames:
+            - MONTH
+            - YEAR
+        additionalCredits:
+          description: 'Credits to buy each billing period on top of the plan''s own, counted for the period the subscription ends up on: a yearly amount is twelve times the monthly one. It must be one of the plan''s credit tiers, minus the credits the plan includes. 0 removes the credit add-on. Omit it to keep the current credits, converted to the new period. The current amount undoes a scheduled credit change.'
+          type: integer
+          minimum: 0
+          maximum: 9.007199254740991e+15
+        addons:
+          description: 'Add-on quantities to have after the change. Each is the total, not an amount to add. An omitted add-on keeps its current quantity. Only a paid plan outside a trial can have add-ons, and not while a plan downgrade or cancellation is scheduled: undo that first by sending the current plan.'
+          type: object
+          properties:
+            seats:
+              description: Extra editor seats to have in total. Between 0 and 100.
+              type: integer
+              minimum: 0
+              maximum: 100
+            phoneNumbers:
+              description: Extra phone numbers to have in total. Between 0 and 100.
+              type: integer
+              minimum: 0
+              maximum: 100
+            callConcurrency:
+              description: Extra concurrent calls to have in total. Between 0 and 50.
+              type: integer
+              minimum: 0
+              maximum: 50
+            piiRedaction:
+              description: Whether the PII redaction add-on is on.
+              type: boolean
+          additionalProperties: false
+        billingEmail:
+          description: Where invoices and billing notices should be sent.
+          type: string
+          format: email
+          pattern: ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+      additionalProperties: false
     StableBillingCredits:
       type: object
       properties:

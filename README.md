@@ -749,6 +749,8 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 ### [subscription](docs/vf_billing_subscription.md)
 
 * [`get`](docs/vf_billing_subscription_get.md) - Get subscription
+* [`update`](docs/vf_billing_subscription_update.md) - Update subscription
+* [`estimate`](docs/vf_billing_subscription_estimate.md) - Estimate subscription change
 
 ### [billing-credits](docs/vf_billing_billing-credits.md)
 
