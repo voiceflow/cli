@@ -1,16 +1,16 @@
 lockVersion: 2.0.0
 id: dc2c0508-b612-415b-b8a2-ee24d48dde4f
 management:
-  docChecksum: afdc6bbf5089b9d11c569e1b29110598
+  docChecksum: a6fadd2822015338f88331b11ad62cec
   docVersion: 1.0.0
   speakeasyVersion: 1.796.2
   generationVersion: 2.933.0
-  releaseVersion: 0.2.359
-  configChecksum: bbd4a081b793c133f32a55ce5895d03e
+  releaseVersion: 0.2.360
+  configChecksum: 7d756ff48b3149a8bf98b9660e29f194
 persistentEdits:
-  generation_id: 7a1b419d-f611-4a23-b710-9c8838641b7b
-  pristine_commit_hash: 73ec7d1b64009a53a76298614a4b54469d5be2b0
-  pristine_tree_hash: 698f2e4e89e6519a599d7780061c83aa9ecfea21
+  generation_id: cfb25168-c5db-44d0-85fa-691698e0a2a6
+  pristine_commit_hash: 14e9bf9604a1eeb06c604e7408f28425fa3bbe3d
+  pristine_tree_hash: ee9332f054381f600a438f0110d1cca42db57456
 features:
   cli:
     additionalProperties: 0.0.1
@@ -318,8 +318,12 @@ trackedFiles:
     pristine_git_object: 5ae603a77ccf423149094fb82e925b9c9dc654c4
   internal/cli/billing/billingcredits/root.go:
     id: dcc8de7409da
-    last_write_checksum: sha1:f155e885b9fa7c57c074af2b66d6a275f204051b
-    pristine_git_object: 887b99f84440be033ed21277191572e751cf7fc0
+    last_write_checksum: sha1:b770a8b45decd035db0618e2a70f9becb59a611d
+    pristine_git_object: 3e512b4ac5b12ed03e6e5032de3ce3380c9aa18b
+  internal/cli/billing/billingcredits/update.go:
+    id: 66979cbfd982
+    last_write_checksum: sha1:b75d56cccaeb131f641d9106e61ed03273a64b5e
+    pristine_git_object: 3181c54333562ddc970753ca0414a574a9f4f83c
   internal/cli/billing/limits/get.go:
     id: 18c7485bb841
     last_write_checksum: sha1:83ea1d547808bd4594c0a68adb809359426b4114
@@ -1238,8 +1242,8 @@ trackedFiles:
     pristine_git_object: aefea088fc77bc8bbc656dadbd6c3d01e56a6520
   internal/cli/version.go:
     id: 7b0665492f72
-    last_write_checksum: sha1:f5ce850e7bf8a17c610f41bad9c9121f71159c4f
-    pristine_git_object: eb0eda332fc5f7d40e6ecf2808cbe11333fce0eb
+    last_write_checksum: sha1:a7e1c616bc70fc026b99c4e49b5c5901e8593c99
+    pristine_git_object: b96d3505dbb8ab0164fbea1c59cb5bc498aa202d
   internal/cli/whoami.go:
     id: c1787f2298ec
     last_write_checksum: sha1:4707bf9d69e980ce47c18e77b2f8d93b95ae700b
@@ -1518,8 +1522,8 @@ trackedFiles:
     pristine_git_object: 8fc91c1b9bf0daa8ed61ead6efec8568a450b906
   internal/sdk/billingcredits.go:
     id: ab1da47e3f95
-    last_write_checksum: sha1:7654ae636cb5603b0e793541041b6d3c4ff5b5cd
-    pristine_git_object: a443f6eaeb308ddf8f6dc79ee9f67c8e2074d330
+    last_write_checksum: sha1:1ccc77a88807f213a084ede9d1f67cb417ff1749
+    pristine_git_object: 933142b21ed1bc9d328536f3fc337b4c7ac0e5be
   internal/sdk/check.go:
     id: 3e5991daf9a9
     last_write_checksum: sha1:c69377b6df7cd6335c72e8fa181fc7d1c7dce246
@@ -2570,12 +2574,16 @@ trackedFiles:
     pristine_git_object: c6a8f983af70351e78224e2ac11889a07243465a
   internal/sdk/models/components/stablebillingcredits.go:
     id: 576eccbebdac
-    last_write_checksum: sha1:ebe15096659f400ffe8145314fb676f357d22ba8
-    pristine_git_object: 660e77c1bd34cd49b89406826fecaa098a77e987
+    last_write_checksum: sha1:57b23a684fc169bb65d2401cdb3e6ccdcaf13dc4
+    pristine_git_object: 79531a2bcf1114acff247e93bf8657ff6caa2851
   internal/sdk/models/components/stablebillingcreditsresponse.go:
     id: 5696471c3c70
     last_write_checksum: sha1:a123a7986e31a10f6e9857e6cedc84acce894582
     pristine_git_object: 53e7ed9489b2caf984497cded2bc90186ef81602
+  internal/sdk/models/components/stablebillingcreditsupdaterequest.go:
+    id: cc6c1a06e09e
+    last_write_checksum: sha1:236ad6da69b538241b4371c8837494c7d82ad14e
+    pristine_git_object: 6ce6863993378e8f65154a16e31268b961fb8507
   internal/sdk/models/components/stablebillinglimits.go:
     id: e2790639b26e
     last_write_checksum: sha1:4330d15523ab839efdc2350ebc84adafadef6c84
@@ -4916,6 +4924,10 @@ trackedFiles:
     id: 95f0a5cb7471
     last_write_checksum: sha1:adeeea9e6ef18b36d6dea7355515e64f1af5db8b
     pristine_git_object: b3353675f5a73edaa63c249606c7221db4265c4f
+  internal/sdk/models/operations/stablebillingcontrollerupdatecredits.go:
+    id: f37880778e3b
+    last_write_checksum: sha1:61f9a25a55df05f010fea8bc6a754b3774d20a4f
+    pristine_git_object: babcb520251e2f842d8cdf742e11ba3c6dd4eff6
   internal/sdk/models/operations/stablebillingcontrollerupdatesubscription.go:
     id: 7236b08bd001
     last_write_checksum: sha1:569a048f48a6d75aafc4e83853721db44f515484
@@ -6022,8 +6034,8 @@ trackedFiles:
     pristine_git_object: 7e1f465c87ec82286f5efb5c1be95501ba0a1cc8
   internal/usage/schema.go:
     id: 0f40f4612437
-    last_write_checksum: sha1:3ba322fd0b42f929f159658d95fb7b1ab36717d5
-    pristine_git_object: 36856ba7c5bf5d98762168e3e4b019df2da3f44c
+    last_write_checksum: sha1:a4a1e735c8e671c192bb263ddea22b2bf8d8712a
+    pristine_git_object: 7fbd5e35b4332b36c5d020b5a8a8699873a04a0b
   scripts/install.ps1:
     id: fee0853709e9
     last_write_checksum: sha1:b3d96744de86a1ec1c475e6d58a5c4adc52d3edc
@@ -9627,7 +9639,7 @@ examples:
           organizationID: "<id>"
       responses:
         "200":
-          application/json: {"credits": {"organizationID": "<id>", "consumed": 2510.5, "allotment": 4393.83, "periodStart": "2025-04-22T00:54:25.034Z", "periodEnd": "2025-11-28T20:37:29.533Z", "autoTopUp": {"allowed": true, "enabled": true, "creditAmount": 502512}, "readAt": "2025-11-30T14:48:45.296Z"}}
+          application/json: {"credits": {"organizationID": "<id>", "consumed": 2510.5, "allotment": 4393.83, "periodStart": "2025-04-22T00:54:25.034Z", "periodEnd": "2025-11-28T20:37:29.533Z", "autoTopUp": {"allowed": true, "enabled": true, "creditAmount": 502512, "amount": 439383, "creditsPerDollar": 4699.49}, "readAt": "2025-11-30T14:48:45.296Z"}}
   StableBillingController_getLimits:
     speakeasy-default-stable-billing-controller-get-limits:
       parameters:
@@ -9866,4 +9878,14 @@ examples:
       responses:
         "200":
           application/json: {"estimate": {"appliesAt": "now", "chargedNow": 394809, "nextBillingAt": "2026-09-02T02:13:26.335Z", "nextBillingAmount": 838265, "plan": {"from": {"plan": "team", "billingPeriod": "year", "amount": 613858}, "to": {"plan": "team", "billingPeriod": "month", "amount": 93890}}, "addons": {"seats": {"from": 692046, "to": 16873}, "phoneNumbers": {"from": 30016, "to": 999391}, "callConcurrency": {"from": 137257, "to": 587554}, "piiRedaction": {"from": true, "to": true}}}}
+  StableBillingController_updateCredits:
+    speakeasy-default-stable-billing-controller-update-credits:
+      parameters:
+        query:
+          organizationID: "<id>"
+      requestBody:
+        application/json: {"autoTopUp": {}}
+      responses:
+        "200":
+          application/json: {"message": "<value>"}
 examplesVersion: 1.0.2

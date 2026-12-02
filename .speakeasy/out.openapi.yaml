@@ -16659,6 +16659,56 @@ paths:
         - Billing
       security:
         - token: []
+    patch:
+      operationId: StableBillingController_updateCredits
+      x-vf:
+        mcp:
+          tool: voiceflow_billing
+          toolDescription: |-
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
+            Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
+          operation: update_credits
+          operationDescription: |-
+            WHAT — Turn the organization's auto top-ups on or off, or change how many credits each auto top-up buys. Omitted fields keep their current value. Each auto top-up is charged to the payment method on file when the organization runs out of credits. If it has already run out, turning auto top-ups on buys one straight away.
+            USE WHEN — The user asks to turn auto top-ups on or off, or to change how many credits an auto top-up buys.
+            BEFORE — voiceflow_billing.get_credits to see whether the plan allows auto top-ups, the current settings, and the plan's `creditsPerDollar`. Before turning auto top-ups on or raising the amount, tell the user what each auto top-up will cost (its credits divided by `creditsPerDollar`, with 4000 credits when no amount is set or sent) and wait for them to agree.
+            AFTER — voiceflow_billing.get_credits to see the settings after the change.
+            DO NOT — Turn auto top-ups on, or raise the amount, before the user has agreed to what each top-up costs. Asking to turn them on is not agreeing to the price.
+            DO NOT — Turn auto top-ups on when `autoTopUp.allowed` is false. The plan does not allow them; changing the plan is voiceflow_billing.update_subscription.
+        cli:
+          command: billing credits update
+      x-speakeasy-group: billing.credits
+      x-speakeasy-name-override: update
+      summary: Update credits
+      description: Turn an organization's auto top-ups on or off, or change how many credits each one buys.
+      parameters:
+        - name: organizationID
+          required: true
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            description: The organization whose billing to read or change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableBillingCreditsUpdateRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableUpdateResponse'
+        "402":
+          description: Turning auto top-ups on needs a payment method that can be charged. Nothing was changed.
+      tags:
+        - Billing
+      security:
+        - token: []
   /v1/stable/billing/limits:
     get:
       operationId: StableBillingController_getLimits
@@ -36277,11 +36327,24 @@ components:
               type: integer
               minimum: 0
               maximum: 9.007199254740991e+15
+            amount:
+              nullable: true
+              type: integer
+              minimum: 0
+              maximum: 9.007199254740991e+15
+              description: What each auto top-up costs, at the plan's rate of credits per dollar. Null when no amount is set. In US cents.
+            creditsPerDollar:
+              type: number
+              minimum: 0
+              exclusiveMinimum: true
+              description: How many credits one US dollar buys on this plan. An auto top-up of N credits costs N / creditsPerDollar dollars; with no amount set, turning auto top-ups on sets 4000 credits.
           required:
             - allowed
             - enabled
             - creditAmount
-          description: Auto top-ups buy more credits when the organization runs out. Changed on the Voiceflow billing page.
+            - amount
+            - creditsPerDollar
+          description: Auto top-ups buy more credits, charged to the payment method on file, when the organization runs out.
         readAt:
           type: string
           format: date-time
@@ -36302,6 +36365,24 @@ components:
           $ref: '#/components/schemas/StableBillingCredits'
       required:
         - credits
+    StableBillingCreditsUpdateRequest:
+      type: object
+      properties:
+        autoTopUp:
+          type: object
+          properties:
+            enabled:
+              description: Turn auto top-ups on or off. Turning them on needs a plan that allows them and a payment method that can be charged. Turning them on without an amount saved or sent sets 4000 credits.
+              type: boolean
+            creditAmount:
+              description: Credits each auto top-up buys, from 2000 to 2000000.
+              type: integer
+              minimum: 2000
+              maximum: 2e+06
+          additionalProperties: false
+      required:
+        - autoTopUp
+      additionalProperties: false
     StableBillingLimits:
       type: object
       properties:

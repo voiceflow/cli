@@ -25,6 +25,10 @@ func InitBillingCreditsRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initUpdateCmd(BillingCreditsCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(BillingCreditsCmd)
 	return nil
 }

@@ -755,6 +755,7 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 ### [billing-credits](docs/vf_billing_billing-credits.md)
 
 * [`get`](docs/vf_billing_billing-credits_get.md) - Get credits
+* [`update`](docs/vf_billing_billing-credits_update.md) - Update credits
 
 ### [limits](docs/vf_billing_limits.md)
 
