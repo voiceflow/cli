@@ -16485,7 +16485,7 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A plan, add-on or auto top-up change is charged straight away to the payment method on file, so a change that costs money needs the user's agreement to its price first. Buying credits once returns a checkout link the user opens and pays. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
             Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: get_subscription
@@ -16525,7 +16525,7 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A plan, add-on or auto top-up change is charged straight away to the payment method on file, so a change that costs money needs the user's agreement to its price first. Buying credits once returns a checkout link the user opens and pays. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
             Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: update_subscription
@@ -16577,7 +16577,7 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A plan, add-on or auto top-up change is charged straight away to the payment method on file, so a change that costs money needs the user's agreement to its price first. Buying credits once returns a checkout link the user opens and pays. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
             Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: estimate_subscription_change
@@ -16625,12 +16625,12 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A plan, add-on or auto top-up change is charged straight away to the payment method on file, so a change that costs money needs the user's agreement to its price first. Buying credits once returns a checkout link the user opens and pays. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
             Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: get_credits
           operationDescription: |-
-            WHAT — Read the organization's credit balance for the current billing period: credits consumed, the plan allotment, and when the period starts and ends.
+            WHAT — Read the organization's credit balance for the current billing period: credits consumed, the plan allotment, the total including credits bought this period, and when the period starts and ends.
             USE WHEN — The user asks how many credits they have used this billing period, what their plan allots, or when their credits reset.
             BEFORE — voiceflow_workspace.get or voiceflow_workspace.list for the organizationID if you do not have it.
             DO NOT — Use this to check whether an agent can still run a test conversation; voiceflow_credits.get answers that for one project.
@@ -16665,7 +16665,7 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A plan, add-on or auto top-up change is charged straight away to the payment method on file, so a change that costs money needs the user's agreement to its price first. Buying credits once returns a checkout link the user opens and pays. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
             Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: update_credits
@@ -16709,6 +16709,55 @@ paths:
         - Billing
       security:
         - token: []
+  /v1/stable/billing/credits/top-up:
+    post:
+      operationId: StableBillingController_topUpCredits
+      x-vf:
+        mcp:
+          tool: voiceflow_billing
+          toolDescription: |-
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A plan, add-on or auto top-up change is charged straight away to the payment method on file, so a change that costs money needs the user's agreement to its price first. Buying credits once returns a checkout link the user opens and pays. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
+            Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
+          operation: top_up_credits
+          operationDescription: |-
+            WHAT — Start a one-time purchase of credits for the organization. Returns a checkout link and the price. Nothing is charged by this call: the user opens the link and pays there, and the credits are added a few seconds after they pay.
+            USE WHEN — The user asks to buy credits now, rather than automatically when they run out.
+            BEFORE — voiceflow_billing.get_credits for the plan's `creditsPerDollar`, so you can tell the user what the credits will cost (credits divided by `creditsPerDollar` dollars, before any tax) and confirm the amount with them.
+            AFTER — Give the user the `checkout.url` and ask them to pay there. Once they say they have paid, voiceflow_billing.get_credits shows the credits bought in its `total`; they can take a few seconds to appear.
+            DO NOT — Say the credits were bought. Nothing is bought until the user pays on the checkout page.
+            DO NOT — Use this to buy credits automatically when the organization runs out; that is auto top-ups, voiceflow_billing.update_credits.
+        cli:
+          command: billing credits top-up
+      x-speakeasy-group: billing.credits
+      x-speakeasy-name-override: top-up
+      summary: Top up credits
+      description: Start buying credits for an organization. Returns a checkout page where the user pays; the credits are added once they have paid.
+      parameters:
+        - name: organizationID
+          required: true
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            description: The organization whose billing to read or change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StableBillingCreditsTopUpRequest'
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableBillingCreditsTopUpResponse'
+      tags:
+        - Billing
+      security:
+        - token: []
   /v1/stable/billing/limits:
     get:
       operationId: StableBillingController_getLimits
@@ -16716,7 +16765,7 @@ paths:
         mcp:
           tool: voiceflow_billing
           toolDescription: |-
-            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A change is charged straight away to the payment method on file; there is no checkout page, so a change that costs money needs the user's agreement to its price first. Updating the payment method or cancelling still happens on the Voiceflow billing page.
+            Read and change an organization's billing: its subscription plan, status, billing period, seats, add-ons, payment method and plan limits, and the credits it has used this billing period. Billing belongs to the ORGANIZATION, not to a workspace or project, so every call takes an `organizationID`. A plan, add-on or auto top-up change is charged straight away to the payment method on file, so a change that costs money needs the user's agreement to its price first. Buying credits once returns a checkout link the user opens and pays. Updating the payment method or cancelling still happens on the Voiceflow billing page.
             Predecessor: get the organizationID from the workspace (every workspace carries its `organizationID`).
             Successor: compare the plan limits with what the organization uses, tell the user what their plan includes, or estimate a change and make it once the user agrees to any price.
           operation: get_limits
@@ -36300,6 +36349,10 @@ components:
           type: number
           minimum: 0
           description: Credits the plan includes each billing period.
+        total:
+          type: number
+          minimum: 0
+          description: 'Credits the organization can use this billing period: the plan allotment plus credits bought this period, by auto top-up or checkout. Credits left are `total` minus `consumed`.'
         periodStart:
           nullable: true
           description: When the billing period these credits count against started.
@@ -36354,6 +36407,7 @@ components:
         - organizationID
         - consumed
         - allotment
+        - total
         - periodStart
         - periodEnd
         - autoTopUp
@@ -36382,6 +36436,51 @@ components:
           additionalProperties: false
       required:
         - autoTopUp
+      additionalProperties: false
+    StableBillingCheckout:
+      type: object
+      properties:
+        url:
+          type: string
+          description: The checkout page where the user pays for the credits. Nothing is charged until they pay there. The link expires; ask for a new one if it no longer opens.
+        credits:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 9.007199254740991e+15
+          description: Credits the checkout buys.
+        cost:
+          type: integer
+          minimum: 0
+          maximum: 9.007199254740991e+15
+          description: What the credits cost, at the plan's rate of credits per dollar, before any tax. In US cents.
+        creditsPerDollar:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: How many credits one US dollar buys on this plan.
+      required:
+        - url
+        - credits
+        - cost
+        - creditsPerDollar
+    StableBillingCreditsTopUpResponse:
+      type: object
+      properties:
+        checkout:
+          $ref: '#/components/schemas/StableBillingCheckout'
+      required:
+        - checkout
+    StableBillingCreditsTopUpRequest:
+      type: object
+      properties:
+        credits:
+          type: integer
+          minimum: 2000
+          maximum: 2e+06
+          description: Credits to buy, from 2000 to 2000000.
+      required:
+        - credits
       additionalProperties: false
     StableBillingLimits:
       type: object

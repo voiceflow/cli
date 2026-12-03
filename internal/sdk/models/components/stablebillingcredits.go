@@ -64,6 +64,8 @@ type StableBillingCredits struct {
 	Consumed float64 `json:"consumed"`
 	// Credits the plan includes each billing period.
 	Allotment float64 `json:"allotment"`
+	// Credits the organization can use this billing period: the plan allotment plus credits bought this period, by auto top-up or checkout. Credits left are `total` minus `consumed`.
+	Total float64 `json:"total"`
 	// When the billing period these credits count against started.
 	PeriodStart *time.Time `json:"periodStart"`
 	// When the billing period ends and the credits reset. Null when the organization has no subscription.
@@ -104,6 +106,13 @@ func (s *StableBillingCredits) GetAllotment() float64 {
 		return 0.0
 	}
 	return s.Allotment
+}
+
+func (s *StableBillingCredits) GetTotal() float64 {
+	if s == nil {
+		return 0.0
+	}
+	return s.Total
 }
 
 func (s *StableBillingCredits) GetPeriodStart() *time.Time {
