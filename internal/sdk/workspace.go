@@ -18,9 +18,6 @@ import (
 )
 
 type Workspace struct {
-	Member *WorkspaceMember
-	Invite *Invite
-
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration
 	hooks            *hooks.Hooks
@@ -31,8 +28,6 @@ func newWorkspace(rootSDK *VoiceflowSDK, sdkConfig config.SDKConfiguration, hook
 		rootSDK:          rootSDK,
 		sdkConfiguration: sdkConfig,
 		hooks:            hooks,
-		Member:           newWorkspaceMember(rootSDK, sdkConfig, hooks),
-		Invite:           newInvite(rootSDK, sdkConfig, hooks),
 	}
 }
 
