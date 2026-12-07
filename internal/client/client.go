@@ -73,6 +73,13 @@ func buildGlobalSecurity(cmd *cobra.Command) (components.Security, error) {
 	// Resolve security credentials: flag > env var > keyring > config file
 	token, source := config.ResolveSecurityCredential(cmd, "token")
 
+	// Stored credentials go only to Voiceflow, whatever --server-url or
+	// VF_SERVER_URL says. Checked before the session is used, so a refused
+	// server never triggers a token refresh. See credscope.go.
+	if err := CheckStoredCredentialTarget(cmd, source); err != nil {
+		return components.Security{}, err
+	}
+
 	// An OAuth session from 'vf auth login' outranks a stored static token —
 	// it is refreshed on demand — while an explicit flag or environment
 	// variable still wins, so CI can override it. See internal/oauth.
@@ -85,14 +92,8 @@ func buildGlobalSecurity(cmd *cobra.Command) (components.Security, error) {
 			return components.Security{}, err
 		}
 		if sessionToken != "" {
-			token, source = sessionToken, "session"
+			token = sessionToken
 		}
-	}
-
-	// Stored credentials go only to Voiceflow, whatever --server-url or
-	// VF_SERVER_URL says. See credscope.go.
-	if err := CheckStoredCredentialTarget(cmd, source); err != nil {
-		return components.Security{}, err
 	}
 
 	globalSecurity := components.Security{}

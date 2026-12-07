@@ -284,3 +284,58 @@ func TestRedirectPolicyTargets(t *testing.T) {
 		t.Error("followed an 11th redirect")
 	}
 }
+
+func TestWithinResource(t *testing.T) {
+	cases := []struct {
+		url, resource string
+		want          bool
+	}{
+		{"http://localhost:3000", "http://localhost:3000", true},
+		{"http://localhost:3000/v2/projects", "http://localhost:3000", true},
+		{"http://LOCALHOST:3000", "http://localhost:3000/", true},
+		{"https://gateway.example/voiceflow", "https://gateway.example/voiceflow", true},
+		{"https://gateway.example/voiceflow/v2/projects", "https://gateway.example/voiceflow/", true},
+		{"https://gateway.example/other", "https://gateway.example/voiceflow", false},
+		{"https://gateway.example/voiceflow-other", "https://gateway.example/voiceflow", false},
+		{"https://gateway.example/voiceflow/../other", "https://gateway.example/voiceflow", false},
+		{"https://gateway.example/voiceflow/%2e%2e/other", "https://gateway.example/voiceflow", false},
+		{"https://gateway.example", "https://gateway.example/voiceflow", false},
+		{"http://localhost:3000", "https://localhost:3000", false},
+		{"http://localhost:3001", "http://localhost:3000", false},
+		{"http://localhost:3000", "", false},
+	}
+	for _, tc := range cases {
+		if got := withinResource(tc.url, tc.resource); got != tc.want {
+			t.Errorf("withinResource(%q, %q) = %v, want %v", tc.url, tc.resource, got, tc.want)
+		}
+	}
+}
+
+// A refused server must cost no request at all: an expired session is not
+// refreshed, and so neither rotated nor cleared, before the refusal.
+func TestRefusedServerDoesNotRefreshTheSession(t *testing.T) {
+	refreshed := false
+	tokenEndpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		refreshed = true
+		http.Error(w, `{"error":"invalid_grant"}`, http.StatusBadRequest)
+	}))
+	t.Cleanup(tokenEndpoint.Close)
+
+	dir := credentialHome(t, fakeKeyring{})
+	session := `{"version":1,"issuer":"https://auth-api.voiceflow.com","token_endpoint":"` + tokenEndpoint.URL + `",` +
+		`"client_id":"c","resource":"https://realtime-api.voiceflow.com","expiry":"2020-01-01T00:00:00Z",` +
+		`"access_token":"vfo_stored","refresh_token":"vfr_stored"}`
+	writeFile(t, filepath.Join(dir, "oauth.json"), session)
+	initConfig(t)
+
+	_, err := buildGlobalSecurity(newCommand(t, "--server-url", "http://attacker.example"))
+	if err == nil || !strings.Contains(err.Error(), "refusing to send stored credentials") {
+		t.Fatalf("err = %v, want the stored credential refused", err)
+	}
+	if refreshed {
+		t.Error("the session was refreshed before the refusal")
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "oauth.json")); string(got) != session {
+		t.Errorf("the stored session changed:\n%s", got)
+	}
+}

@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -37,15 +38,32 @@ const voiceflowDomain = "voiceflow.com"
 
 // CheckStoredCredentialTarget returns an error when the server cmd sends
 // requests to may not receive a credential vf stored. source is where the
-// credential came from: "session" for the OAuth session, or a source from
-// config.ResolveSecurityCredential. Explicit sources are never refused.
+// static token came from (see config.ResolveSecurityCredential), or "session"
+// when the caller sends the OAuth session's token. Explicit sources are never
+// refused.
+//
+// It reads the session without refreshing it, so a refused server costs no
+// network request and leaves the stored session as it was. Callers check
+// before calling oauth.AccessToken.
 func CheckStoredCredentialTarget(cmd *cobra.Command, source string) error {
-	if source == "flag" || source == "env" || source == "unset" {
+	if source == "flag" || source == "env" {
 		return nil
 	}
 	serverURL := resolveStringFlag(cmd, "server-url")
 	// Without an override the server comes from the SDK's server list.
-	if serverURL == "" || storedCredentialAllowed(serverURL, source == "session") {
+	if serverURL == "" || isVoiceflowServer(serverURL) {
+		return nil
+	}
+	// The session outranks a stored static token, so when there is one, its
+	// token is the one that would be sent.
+	session, err := oauth.LoadSession()
+	switch {
+	case err == nil:
+		if withinResource(serverURL, session.Resource) {
+			return nil
+		}
+	case source == "unset":
+		// Nothing is stored, so nothing can leak.
 		return nil
 	}
 	return fmt.Errorf(
@@ -76,7 +94,7 @@ func storedCredentialRedirects(cmd *cobra.Command) func(*http.Request, []*http.R
 		if credential == "" || (explicit != "" && authorization == "Bearer "+explicit) {
 			return nil
 		}
-		if storedCredentialAllowed(req.URL.String(), true) {
+		if storedCredentialAllowed(req.URL.String()) {
 			return nil
 		}
 		return fmt.Errorf(
@@ -87,18 +105,13 @@ func storedCredentialRedirects(cmd *cobra.Command) func(*http.Request, []*http.R
 }
 
 // storedCredentialAllowed reports whether a stored credential may go to
-// serverURL. A session is bound to one API (its RFC 8707 resource), which may
-// be a local or staging server set with VF_OAUTH_RESOURCE at sign-in, so with
-// session set that API is allowed too.
-func storedCredentialAllowed(serverURL string, session bool) bool {
-	if isVoiceflowServer(serverURL) {
+// rawURL: a Voiceflow server, or the API the OAuth session was issued for.
+func storedCredentialAllowed(rawURL string) bool {
+	if isVoiceflowServer(rawURL) {
 		return true
 	}
-	if !session {
-		return false
-	}
-	s, err := oauth.LoadSession()
-	return err == nil && sameOrigin(serverURL, s.Resource)
+	session, err := oauth.LoadSession()
+	return err == nil && withinResource(rawURL, session.Resource)
 }
 
 // isVoiceflowServer reports whether rawURL is an https URL on a Voiceflow host.
@@ -111,14 +124,24 @@ func isVoiceflowServer(rawURL string) bool {
 	return host == voiceflowDomain || strings.HasSuffix(host, "."+voiceflowDomain)
 }
 
-// sameOrigin reports whether two URLs share a scheme, host and port.
-func sameOrigin(a, b string) bool {
-	ua, errA := url.Parse(a)
-	ub, errB := url.Parse(b)
-	if errA != nil || errB != nil || ua.Host == "" {
+// withinResource reports whether rawURL lies inside the API resource names:
+// the same scheme, host and port, and a path at or below the resource's path.
+// A session is bound to one API (its RFC 8707 resource), which may be a local
+// or staging server set with VF_OAUTH_RESOURCE at sign-in, or one API behind
+// a gateway that serves others under sibling paths.
+func withinResource(rawURL, resource string) bool {
+	u, errU := url.Parse(rawURL)
+	r, errR := url.Parse(resource)
+	if errU != nil || errR != nil || u.Host == "" || r.Host == "" {
 		return false
 	}
-	return ua.Scheme == ub.Scheme && strings.EqualFold(ua.Host, ub.Host)
+	if u.Scheme != r.Scheme || !strings.EqualFold(u.Host, r.Host) {
+		return false
+	}
+	// Cleaned, so "/api/../other" cannot step out of "/api".
+	base := strings.TrimSuffix(path.Clean("/"+r.Path), "/")
+	p := path.Clean("/" + u.Path)
+	return base == "" || p == base || strings.HasPrefix(p, base+"/")
 }
 
 // displayOrigin returns the scheme and host of rawURL, leaving out any
