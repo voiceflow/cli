@@ -94,6 +94,9 @@ func StoreSecret(key, value string, fallback *string) error {
 		*fallback = value
 		return err
 	}
+	// The keychain now holds the secret, so drop any plaintext copy left in
+	// the config file from a machine that once had no keychain.
+	*fallback = ""
 	return nil
 }
 
