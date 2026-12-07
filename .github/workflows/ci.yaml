@@ -67,8 +67,20 @@ jobs:
       - name: Build
         run: go build ./...
 
+      # Speakeasy generates OpenAPI `const` properties as unexported fields with
+      # json tags, which its own marshaller reads through reflection. structtag
+      # rejects that pattern, and hand-patching the generated files would be
+      # undone by the next `speakeasy run`. So structtag skips that one package
+      # and every other analyzer still runs everywhere.
+      #
+      # Two passes rather than "vet everything but components, then components
+      # with -structtag=false": from Go 1.26, vetting a package also prints the
+      # diagnostics of the packages it imports, so components would fail every
+      # package that depends on it. A structtag-only pass does not do that.
       - name: Vet
-        run: go vet ./...
+        run: |
+          go vet -structtag=false ./...
+          go vet -structtag $(go list ./... | grep -vx github.com/voiceflow/cli/internal/sdk/models/components)
 
       - name: Unit tests
         run: go test ./...
