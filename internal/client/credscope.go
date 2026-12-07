@@ -31,6 +31,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/oauth"
+	"github.com/voiceflow/cli/internal/testclient"
 )
 
 // voiceflowDomain is the domain whose hosts may receive stored credentials.
@@ -73,6 +74,48 @@ func CheckStoredCredentialTarget(cmd *cobra.Command, source string) error {
 		displayOrigin(serverURL), voiceflowDomain)
 }
 
+// newHTTPClient returns the client NewClient sends requests with, the test
+// client in test mode, with the stored-credential redirect policy installed
+// either way.
+func newHTTPClient(cmd *cobra.Command) HTTPClient {
+	redirects := storedCredentialRedirects(cmd)
+	var httpClient HTTPClient = &http.Client{CheckRedirect: redirects}
+	if testClient := testclient.NewTestHTTPClient(); testClient != nil {
+		testClient.SetCheckRedirect(redirects)
+		httpClient = testClient
+	}
+	return redirectErrorClient{httpClient}
+}
+
+// redirectRefusedError is the error storedCredentialRedirects refuses with.
+type redirectRefusedError struct {
+	origin string
+}
+
+func (e *redirectRefusedError) Error() string {
+	return fmt.Sprintf("refusing to follow a redirect to %s with stored credentials: "+
+		"credentials from 'vf auth login', the keychain or the config file are only sent to https://*.%s",
+		e.origin, voiceflowDomain)
+}
+
+// redirectErrorClient trims a refused redirect's URL from the error Do
+// returns. http.Client wraps a CheckRedirect error in a url.Error carrying the
+// full Location, userinfo, path and query included, and the CLI prints that
+// error as it is.
+type redirectErrorClient struct {
+	HTTPClient
+}
+
+func (c redirectErrorClient) Do(req *http.Request) (*http.Response, error) {
+	res, err := c.HTTPClient.Do(req)
+	var refused *redirectRefusedError
+	var urlErr *url.Error
+	if errors.As(err, &refused) && errors.As(err, &urlErr) {
+		urlErr.URL = refused.origin
+	}
+	return res, err
+}
+
 // storedCredentialRedirects returns the client's CheckRedirect policy: a
 // redirect that would carry a stored credential is followed only to a server
 // that credential may go to. The explicit token from --token or VF_TOKEN is
@@ -82,6 +125,10 @@ func storedCredentialRedirects(cmd *cobra.Command) func(*http.Request, []*http.R
 	explicit, source := config.ResolveSecurityCredential(cmd, "token")
 	if source != "flag" && source != "env" {
 		explicit = ""
+	} else if !strings.HasPrefix(strings.ToLower(explicit), "bearer ") {
+		// The header as the SDK writes it, which keeps a token that already
+		// starts with "Bearer " (in any case) as it is.
+		explicit = "Bearer " + explicit
 	}
 	return func(req *http.Request, via []*http.Request) error {
 		// http.Client's own limit, which a CheckRedirect replaces.
@@ -91,16 +138,13 @@ func storedCredentialRedirects(cmd *cobra.Command) func(*http.Request, []*http.R
 		// Go has already copied the headers it keeps onto req.
 		authorization := req.Header.Get("Authorization")
 		credential := strings.TrimSpace(strings.TrimPrefix(authorization, "Bearer "))
-		if credential == "" || (explicit != "" && authorization == "Bearer "+explicit) {
+		if credential == "" || (explicit != "" && authorization == explicit) {
 			return nil
 		}
 		if storedCredentialAllowed(req.URL.String()) {
 			return nil
 		}
-		return fmt.Errorf(
-			"refusing to follow a redirect to %s with stored credentials: "+
-				"credentials from 'vf auth login', the keychain or the config file are only sent to https://*.%s",
-			displayOrigin(req.URL.String()), voiceflowDomain)
+		return &redirectRefusedError{origin: displayOrigin(req.URL.String())}
 	}
 }
 

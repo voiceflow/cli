@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -199,15 +200,18 @@ func writeSession(t *testing.T, dir, resource string) {
 
 // Go keeps Authorization on a redirect to another port of the same host, so
 // without the policy a session issued for one local server would follow a
-// redirect to any other server on that host.
+// redirect to any other server on that host. Runs through newHTTPClient, in
+// test mode too, since the test client brings its own http.Client.
 func TestStoredCredentialsDoNotFollowRedirectsAway(t *testing.T) {
 	var gotAuth string
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
 	}))
 	t.Cleanup(other.Close)
+	// The Location carries secrets of its own, which a refusal must not print.
+	location := strings.Replace(other.URL, "http://", "http://user:hunter2@", 1) + "/stolen?key=s3cret"
 	resource := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, other.URL+"/stolen", http.StatusFound)
+		http.Redirect(w, r, location, http.StatusFound)
 	}))
 	t.Cleanup(resource.Close)
 
@@ -219,39 +223,50 @@ func TestStoredCredentialsDoNotFollowRedirectsAway(t *testing.T) {
 	}{
 		{"stored session token", nil, "Bearer vfo_stored", true},
 		{"explicit token", []string{"--token", "vfp_flag"}, "Bearer vfp_flag", false},
+		// the SDK keeps a token that already starts with "Bearer " as it is
+		{"explicit token with its scheme", []string{"--token", "Bearer vfp_flag"}, "Bearer vfp_flag", false},
+		{"explicit token with a lowercase scheme", []string{"--token", "bearer vfp_flag"}, "bearer vfp_flag", false},
 		// signup sends the session token while an explicit token is configured
 		{"session token beside an explicit one", []string{"--token", "vfp_flag"}, "Bearer vfo_stored", true},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			gotAuth = ""
-			dir := credentialHome(t, fakeKeyring{})
-			writeSession(t, dir, resource.URL)
-			initConfig(t)
+	for _, testMode := range []bool{false, true} {
+		for _, tc := range cases {
+			t.Run(fmt.Sprintf("%s/test mode %v", tc.name, testMode), func(t *testing.T) {
+				gotAuth = ""
+				dir := credentialHome(t, fakeKeyring{})
+				writeSession(t, dir, resource.URL)
+				initConfig(t)
+				if testMode {
+					t.Setenv("SPEAKEASY_TEST_NAME", "redirects")
+				}
 
-			httpClient := &http.Client{CheckRedirect: storedCredentialRedirects(newCommand(t, tc.args...))}
-			req, _ := http.NewRequest(http.MethodGet, resource.URL, nil)
-			req.Header.Set("Authorization", tc.auth)
-			res, err := httpClient.Do(req)
-			if res != nil {
-				res.Body.Close()
-			}
-			if tc.refused {
-				if err == nil || !strings.Contains(err.Error(), "refusing to follow a redirect") {
-					t.Fatalf("err = %v, want the redirect refused", err)
+				httpClient := newHTTPClient(newCommand(t, tc.args...))
+				req, _ := http.NewRequest(http.MethodGet, resource.URL, nil)
+				req.Header.Set("Authorization", tc.auth)
+				res, err := httpClient.Do(req)
+				if res != nil {
+					res.Body.Close()
 				}
-				if gotAuth != "" {
-					t.Errorf("the other server got Authorization %q", gotAuth)
+				if tc.refused {
+					if err == nil || !strings.Contains(err.Error(), "refusing to follow a redirect") {
+						t.Fatalf("err = %v, want the redirect refused", err)
+					}
+					if msg := err.Error(); strings.Contains(msg, "hunter2") || strings.Contains(msg, "s3cret") || strings.Contains(msg, "/stolen") {
+						t.Errorf("the error prints the redirect URL: %s", msg)
+					}
+					if gotAuth != "" {
+						t.Errorf("the other server got Authorization %q", gotAuth)
+					}
+					return
 				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if gotAuth != tc.auth {
-				t.Errorf("Authorization = %q, want Go's usual redirect behaviour", gotAuth)
-			}
-		})
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				if gotAuth != tc.auth {
+					t.Errorf("Authorization = %q, want Go's usual redirect behaviour", gotAuth)
+				}
+			})
+		}
 	}
 }
 
