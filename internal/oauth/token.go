@@ -83,6 +83,11 @@ func refreshTokens(ctx context.Context, hc *http.Client, tokenEndpoint, clientID
 }
 
 func postToken(ctx context.Context, hc *http.Client, endpoint string, form url.Values) (*tokenResponse, error) {
+	// The endpoint may come from oauth.json rather than fresh discovery, so
+	// it is checked here, before a code or refresh token is sent to it.
+	if err := requireSecure("token endpoint", endpoint); err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("build token request: %w", err)

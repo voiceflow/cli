@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
@@ -105,5 +106,15 @@ func TestPostTokenRejectsResponseWithoutAccessToken(t *testing.T) {
 
 	if _, err := refreshTokens(context.Background(), server.Client(), server.URL, "client-1", "rt", "", ""); err == nil {
 		t.Fatal("expected an error when the response carries no access token")
+	}
+}
+
+func TestRefreshTokensRefusesACleartextEndpoint(t *testing.T) {
+	// A token endpoint read back from oauth.json is not re-discovered, so the
+	// refresh itself must refuse to send the refresh token over plain http.
+	client := &http.Client{Transport: failingTransport{}}
+	_, err := refreshTokens(context.Background(), client, "http://auth.example.com/token", "client-1", "rt", "", "")
+	if err == nil || !strings.Contains(err.Error(), "must use https") {
+		t.Errorf("refreshTokens error = %v, want the http endpoint refused", err)
 	}
 }
