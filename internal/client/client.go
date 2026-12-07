@@ -49,7 +49,8 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 
 	// Diagnostics and test client composition.
 	// Order: test client (innermost) → diagnostics wrapper (outermost).
-	var httpClient HTTPClient = &http.Client{}
+	// Stored credentials must not follow a redirect off Voiceflow. See credscope.go.
+	var httpClient HTTPClient = &http.Client{CheckRedirect: storedCredentialRedirects(cmd)}
 	if testClient := testclient.NewTestHTTPClient(); testClient != nil {
 		httpClient = testClient
 	}

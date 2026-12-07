@@ -2,6 +2,8 @@ package client
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -184,5 +186,101 @@ func TestRefusalLeavesOutURLSecrets(t *testing.T) {
 	}
 	if msg := err.Error(); !strings.Contains(msg, "http://attacker.example") || strings.Contains(msg, "user:pass") {
 		t.Errorf("error = %q", msg)
+	}
+}
+
+// writeSession stores an OAuth session issued for resource.
+func writeSession(t *testing.T, dir, resource string) {
+	t.Helper()
+	expiry := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	writeFile(t, filepath.Join(dir, "oauth.json"), `{"version":1,"issuer":"https://auth-api.voiceflow.com",`+
+		`"resource":"`+resource+`","expiry":"`+expiry+`","access_token":"vfo_stored"}`)
+}
+
+// Go keeps Authorization on a redirect to another port of the same host, so
+// without the policy a session issued for one local server would follow a
+// redirect to any other server on that host.
+func TestStoredCredentialsDoNotFollowRedirectsAway(t *testing.T) {
+	var gotAuth string
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+	}))
+	t.Cleanup(other.Close)
+	resource := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/stolen", http.StatusFound)
+	}))
+	t.Cleanup(resource.Close)
+
+	cases := []struct {
+		name    string
+		args    []string
+		auth    string
+		refused bool
+	}{
+		{"stored session token", nil, "Bearer vfo_stored", true},
+		{"explicit token", []string{"--token", "vfp_flag"}, "Bearer vfp_flag", false},
+		// signup sends the session token while an explicit token is configured
+		{"session token beside an explicit one", []string{"--token", "vfp_flag"}, "Bearer vfo_stored", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotAuth = ""
+			dir := credentialHome(t, fakeKeyring{})
+			writeSession(t, dir, resource.URL)
+			initConfig(t)
+
+			httpClient := &http.Client{CheckRedirect: storedCredentialRedirects(newCommand(t, tc.args...))}
+			req, _ := http.NewRequest(http.MethodGet, resource.URL, nil)
+			req.Header.Set("Authorization", tc.auth)
+			res, err := httpClient.Do(req)
+			if res != nil {
+				res.Body.Close()
+			}
+			if tc.refused {
+				if err == nil || !strings.Contains(err.Error(), "refusing to follow a redirect") {
+					t.Fatalf("err = %v, want the redirect refused", err)
+				}
+				if gotAuth != "" {
+					t.Errorf("the other server got Authorization %q", gotAuth)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if gotAuth != tc.auth {
+				t.Errorf("Authorization = %q, want Go's usual redirect behaviour", gotAuth)
+			}
+		})
+	}
+}
+
+func TestRedirectPolicyTargets(t *testing.T) {
+	credentialHome(t, fakeKeyring{})
+	initConfig(t)
+	policy := storedCredentialRedirects(newCommand(t))
+	cases := []struct {
+		target  string
+		auth    string
+		refused bool
+	}{
+		{"https://realtime-api.voiceflow.com/v2", "Bearer vfp_stored", false},
+		{"http://realtime-api.voiceflow.com/v2", "Bearer vfp_stored", true},
+		{"https://realtime-api.voiceflow.com:8443/v2", "Bearer vfp_stored", false},
+		{"https://attacker.example", "Bearer vfp_stored", true},
+		{"http://attacker.example", "", false}, // nothing to leak
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
+		if tc.auth != "" {
+			req.Header.Set("Authorization", tc.auth)
+		}
+		err := policy(req, []*http.Request{httptest.NewRequest(http.MethodGet, "https://realtime-api.voiceflow.com", nil)})
+		if (err != nil) != tc.refused {
+			t.Errorf("redirect to %s with %q: err = %v, refused = %v", tc.target, tc.auth, err, tc.refused)
+		}
+	}
+	if err := policy(httptest.NewRequest(http.MethodGet, "https://realtime-api.voiceflow.com", nil), make([]*http.Request, 10)); err == nil {
+		t.Error("followed an 11th redirect")
 	}
 }

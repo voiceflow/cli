@@ -12,15 +12,23 @@
 // with --token or VF_TOKEN still goes wherever the user points it: the user
 // chose both the token and the server. gh scopes stored tokens per host the
 // same way.
+//
+// The same rule applies to redirects. Go's http.Client keeps Authorization on
+// a redirect to the same host or a subdomain of it, whatever the scheme or
+// port, so an allowed server could otherwise bounce a stored token to plain
+// http or to another port on its host.
 
 package client
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/oauth"
 )
 
@@ -37,21 +45,60 @@ func CheckStoredCredentialTarget(cmd *cobra.Command, source string) error {
 	}
 	serverURL := resolveStringFlag(cmd, "server-url")
 	// Without an override the server comes from the SDK's server list.
-	if serverURL == "" || isVoiceflowServer(serverURL) {
+	if serverURL == "" || storedCredentialAllowed(serverURL, source == "session") {
 		return nil
-	}
-	// A session is bound to one API (its RFC 8707 resource), which may be a
-	// local or staging server set with VF_OAUTH_RESOURCE at sign-in.
-	if source == "session" {
-		if session, err := oauth.LoadSession(); err == nil && sameOrigin(serverURL, session.Resource) {
-			return nil
-		}
 	}
 	return fmt.Errorf(
 		"refusing to send stored credentials to %s (set with --server-url or VF_SERVER_URL): "+
 			"credentials from 'vf auth login', the keychain or the config file are only sent to https://*.%s. "+
 			"To use this server, pass a token for it with --token or VF_TOKEN",
 		displayOrigin(serverURL), voiceflowDomain)
+}
+
+// storedCredentialRedirects returns the client's CheckRedirect policy: a
+// redirect that would carry a stored credential is followed only to a server
+// that credential may go to. The explicit token from --token or VF_TOKEN is
+// told apart by its value, since signup sets the session token on a request
+// even when an explicit token is configured.
+func storedCredentialRedirects(cmd *cobra.Command) func(*http.Request, []*http.Request) error {
+	explicit, source := config.ResolveSecurityCredential(cmd, "token")
+	if source != "flag" && source != "env" {
+		explicit = ""
+	}
+	return func(req *http.Request, via []*http.Request) error {
+		// http.Client's own limit, which a CheckRedirect replaces.
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		// Go has already copied the headers it keeps onto req.
+		authorization := req.Header.Get("Authorization")
+		credential := strings.TrimSpace(strings.TrimPrefix(authorization, "Bearer "))
+		if credential == "" || (explicit != "" && authorization == "Bearer "+explicit) {
+			return nil
+		}
+		if storedCredentialAllowed(req.URL.String(), true) {
+			return nil
+		}
+		return fmt.Errorf(
+			"refusing to follow a redirect to %s with stored credentials: "+
+				"credentials from 'vf auth login', the keychain or the config file are only sent to https://*.%s",
+			displayOrigin(req.URL.String()), voiceflowDomain)
+	}
+}
+
+// storedCredentialAllowed reports whether a stored credential may go to
+// serverURL. A session is bound to one API (its RFC 8707 resource), which may
+// be a local or staging server set with VF_OAUTH_RESOURCE at sign-in, so with
+// session set that API is allowed too.
+func storedCredentialAllowed(serverURL string, session bool) bool {
+	if isVoiceflowServer(serverURL) {
+		return true
+	}
+	if !session {
+		return false
+	}
+	s, err := oauth.LoadSession()
+	return err == nil && sameOrigin(serverURL, s.Resource)
 }
 
 // isVoiceflowServer reports whether rawURL is an https URL on a Voiceflow host.
