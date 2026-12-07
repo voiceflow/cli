@@ -18,6 +18,11 @@ import (
 // outrank the stored session), so the token is set on the request itself;
 // request headers are applied after security, so it wins.
 func listSignupWorkspaces(ctx context.Context, cmd *cobra.Command, accessToken string) ([]oauth.Workspace, error) {
+	// The new account's token is stored like any session, so it goes only
+	// where a stored session may.
+	if err := client.CheckStoredCredentialTarget(cmd, "session"); err != nil {
+		return nil, err
+	}
 	s, err := client.NewClient(cmd)
 	if err != nil {
 		return nil, err
