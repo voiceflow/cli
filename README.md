@@ -820,6 +820,8 @@ vf --server-url https://custom-api.example.com <command> [arguments]
 **Precedence**: `--server-url` > `--server` > default
 <!-- End Server Selection [server] -->
 
+Credentials `vf` stores (the session from `vf auth login`, or a token in the keychain or config file) are only sent to `https://*.voiceflow.com`, or to the API the session was issued for. When `--server-url` or `VF_SERVER_URL` points anywhere else, `vf` refuses to send them. To use another server, pass a token for it with `--token` or `VF_TOKEN`.
+
 <!-- Start Output Formats [output-formats] -->
 ## Output Formats
 

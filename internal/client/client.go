@@ -84,8 +84,14 @@ func buildGlobalSecurity(cmd *cobra.Command) (components.Security, error) {
 			return components.Security{}, err
 		}
 		if sessionToken != "" {
-			token = sessionToken
+			token, source = sessionToken, "session"
 		}
+	}
+
+	// Stored credentials go only to Voiceflow, whatever --server-url or
+	// VF_SERVER_URL says. See credscope.go.
+	if err := CheckStoredCredentialTarget(cmd, source); err != nil {
+		return components.Security{}, err
 	}
 
 	globalSecurity := components.Security{}
