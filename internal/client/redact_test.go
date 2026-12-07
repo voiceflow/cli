@@ -110,3 +110,42 @@ func TestRedactRequestBodyHidesTheValueOnSecretEndpoints(t *testing.T) {
 		t.Errorf("defaultValue was hidden outside the secret endpoints:\n%s", out)
 	}
 }
+
+// An environment export returns MCP server headers as a plain map and compiled
+// API tool headers as {key, val} pairs.
+func TestRedactBodyHidesHeaderMapsAndKeyValPairs(t *testing.T) {
+	body := `{
+		"mcpServers": [{"headers": {"Authorization": "Bearer canary-mcp", "Cookie": "sid=canary-cookie", "X-Region": "eu-west"}}],
+		"apiTools": [{"headers": [
+			{"key": "Authorization", "val": "Bearer canary-val"},
+			{"key": "Accept", "val": "application/json"}
+		]}]
+	}`
+
+	out := redactBody([]byte(body))
+
+	for _, secret := range []string{"canary-mcp", "canary-cookie", "canary-val"} {
+		if strings.Contains(out, secret) {
+			t.Errorf("%q leaked:\n%s", secret, out)
+		}
+	}
+	for _, kept := range []string{`"X-Region": "eu-west"`, `"val": "application/json"`} {
+		if !strings.Contains(out, kept) {
+			t.Errorf("%s was hidden:\n%s", kept, out)
+		}
+	}
+}
+
+// Past maxRedactDepth nothing is inspected, so nothing there may print.
+func TestRedactBodyHidesEverythingPastTheDepthLimit(t *testing.T) {
+	body := `{"password": "canary-deep"}`
+	for i := 0; i <= maxRedactDepth; i++ {
+		body = `{"nested": ` + body + `}`
+	}
+
+	out := redactBody([]byte(body))
+
+	if strings.Contains(out, "canary-deep") || !strings.Contains(out, redacted) {
+		t.Errorf("a value past the depth limit printed:\n%s", out)
+	}
+}

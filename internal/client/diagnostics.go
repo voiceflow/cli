@@ -21,7 +21,7 @@ import (
 const maxBodyPreview = 4096
 
 // maxRedactDepth is the maximum depth for recursive JSON redaction.
-const maxRedactDepth = 10
+const maxRedactDepth = 32
 
 // IsDryRun returns true when --dry-run is set on the command.
 func IsDryRun(cmd *cobra.Command) bool {
@@ -89,7 +89,7 @@ func redactHeaders(h http.Header) http.Header {
 // redactJSON recursively redacts sensitive keys in a JSON structure.
 func redactJSON(v interface{}, depth int) interface{} {
 	if depth > maxRedactDepth {
-		return v
+		return redacted
 	}
 	switch val := v.(type) {
 	case map[string]interface{}:
@@ -97,7 +97,7 @@ func redactJSON(v interface{}, depth int) interface{} {
 		credentialPair := isCredentialPair(val)
 		out := make(map[string]interface{}, len(val))
 		for k, child := range val {
-			if hidesValue(k, child) || (credentialPair && k == "value" && canHoldSecret(child)) {
+			if hidesValue(k, child) || (credentialPair && hidesPairValue(k, child)) {
 				out[k] = redacted
 			} else {
 				out[k] = redactJSON(child, depth+1)
