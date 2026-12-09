@@ -186,6 +186,12 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   output, so expanding a short terminal cannot reveal an older banner.
   Command history is retained. A leading
   `vf` is ignored.
+- **Resize:** on Unix terminals the prompt retains one input loop and owns its
+  active frame. Width changes erase the previous frame's physical rows after
+  terminal reflow before painting the resized box. Read the current terminal
+  dimensions before each paint so a key queued beside SIGWINCH is not drawn
+  using stale dimensions. Short viewports keep the input and selected menu row
+  visible. Windows retains Bubble Tea's console renderer.
 - **History** outlives the session, as a shell's does: the newest 1,000
   lines in `~/.config/vf/history`, readable by its owner only. A line that
   may hold a credential (a token, `vfp_`, a secret, a password, an API key)

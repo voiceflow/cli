@@ -42,7 +42,7 @@ const maxRows = 8
 // like a shell session.
 func Read(opts Options) (line string, ok bool, err error) {
 	m := newModel(opts)
-	final, err := tea.NewProgram(m, tea.WithInput(opts.In), tea.WithOutput(opts.Out)).Run()
+	final, err := runTerminal(m, opts)
 	if err != nil {
 		return "", false, err
 	}
@@ -54,6 +54,7 @@ type model struct {
 	ui       *ui.UI
 	input    textinput.Model
 	width    int
+	height   int
 	complete Completer
 	keys     map[string]string
 
@@ -111,7 +112,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.height = msg.Height
 		m.resize()
+		m.top = max(0, min(m.top, m.sel))
+		if m.sel >= m.top+m.menuRows() {
+			m.top = m.sel - m.menuRows() + 1
+		}
 		return m, nil
 	case tea.KeyMsg:
 		return m.key(msg)
@@ -305,8 +311,8 @@ func (m *model) move(d int) {
 	switch {
 	case m.sel < m.top:
 		m.top = m.sel
-	case m.sel >= m.top+maxRows:
-		m.top = m.sel - maxRows + 1
+	case m.sel >= m.top+m.menuRows():
+		m.top = m.sel - m.menuRows() + 1
 	}
 }
 
@@ -431,6 +437,9 @@ func (m *model) View() string {
 	if m.searching {
 		row = u.Accent(pointer) + " " + m.searchRow()
 	}
+	if m.height > 0 && m.height < 3 {
+		return ansi.Truncate(row, max(w, 1), "")
+	}
 	if pad := inner - lipgloss.Width(row); pad > 0 {
 		row += strings.Repeat(" ", pad)
 	}
@@ -450,7 +459,17 @@ func (m *model) View() string {
 	default:
 		lines = append(lines, "  "+u.Muted(m.footer()))
 	}
+	if m.height > 0 && len(lines) > m.height {
+		lines = lines[:m.height]
+	}
 	return strings.Join(lines, "\n")
+}
+
+func (m *model) menuRows() int {
+	if m.height > 0 {
+		return max(1, min(maxRows, m.height-4))
+	}
+	return maxRows
 }
 
 // footer is the one muted line under the box when no menu is open: how to
@@ -519,7 +538,7 @@ func (m *model) shortcuts(w int) []string {
 // in the accent color, what each one does muted beside it.
 func (m *model) menu(w int) []string {
 	u := m.ui
-	end := min(m.top+maxRows, len(m.suggestions))
+	end := min(m.top+m.menuRows(), len(m.suggestions))
 	shown := m.suggestions[m.top:end]
 
 	labelWidth := 0
