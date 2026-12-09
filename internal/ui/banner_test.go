@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func sampleBanner() Banner {
@@ -34,12 +35,15 @@ func bannerColored() *UI { return New(&bytes.Buffer{}, Options{Color: true, Deco
 func TestBannerClosesAtEveryWidth(t *testing.T) {
 	for _, u := range map[string]*UI{"plain": bannerPlain(), "color": bannerColored()} {
 		for _, width := range []int{20, 40, 48, 49, 60, 77, 78, 80, 100, 140} {
-			want := min(max(width, bannerMinWidth), bannerMaxWidth)
+			want := min(width, bannerMaxWidth)
 			lines := strings.Split(u.Banner(sampleBanner(), width), "\n")
 			for i, line := range lines {
 				if got := lipgloss.Width(line); got != want {
 					t.Errorf("width %d, color %v: line %d is %d columns, want %d:\n%s", width, u.Colored(), i, got, want, line)
 				}
+			}
+			if width < bannerMinWidth {
+				continue // The full box is clipped at the physical pane edge.
 			}
 			plain := stripped(lines)
 			if !strings.HasPrefix(plain[0], "╭─ Voiceflow CLI v1.2.3 ─") || !strings.HasSuffix(plain[0], "╮") {
@@ -80,6 +84,22 @@ func TestBannerLayoutFollowsWidth(t *testing.T) {
 		besideWordmark := strings.Contains(out[2], "Get started")
 		if besideWordmark != c.twoColumns {
 			t.Errorf("width %d: two columns = %v, want %v\n%s", c.width, besideWordmark, c.twoColumns, text)
+		}
+	}
+}
+
+func TestNarrowBannerClipsWordmarkWithoutWrapping(t *testing.T) {
+	for _, width := range []int{2, 20, 35, 40, 43, 48} {
+		lines := stripped(strings.Split(bannerColored().Banner(sampleBanner(), width), "\n"))
+		// Account and sections may stack. Each of the five artwork rows
+		// still occupies exactly one row, with no inserted or scaled glyphs.
+		for i, row := range Wordmark {
+			inner := BoxWidth(width) - 2 - 2*bannerPadX
+			want := "│" + strings.Repeat(" ", bannerPadX) + ansi.Truncate(row, inner, "")
+			want = ansi.Truncate(want, width, "")
+			if !strings.HasPrefix(lines[i+2], want) {
+				t.Errorf("width %d: row %d = %q, want prefix %q", width, i, lines[i+2], want)
+			}
 		}
 	}
 }

@@ -143,7 +143,7 @@ Off a terminal, in agent mode, or with
   is instant and works offline.
 - **Width:** two columns from 78 columns, so an 80-column terminal gets the
   full layout. Narrower, the sections stack under the sign-in line, and below
-  49 columns the wordmark is left out. Tips share one command column when every
+  49 columns the wordmark is clipped at its original scale. Below the box minimum, each row is clipped at the terminal edge. Tips share one command column when every
   tip fits on its row; otherwise each description drops under its command.
 
 ## Home prompt
