@@ -37,6 +37,11 @@ var homeKeys = map[string]string{"ctrl+o": "more"}
 // opening a second prompt inside the first.
 var inPrompt bool
 
+// Optional terminal-host integration marks just the welcome's buffer rows.
+// Terminals that do not handle these OSC markers ignore them.
+const welcomeStart = "\x1b]1337;vf-welcome;start\x07"
+const welcomeEnd = "\x1b]1337;vf-welcome;end\x07"
+
 // runHome prints the home banner, then opens the home prompt when someone can
 // type into it; or prints help where no one is there to see a box.
 //
@@ -50,10 +55,15 @@ func runHome(cmd *cobra.Command) error {
 		return cmd.Help()
 	}
 	state := signInState(cmd)
-	if _, err := fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out))); err != nil {
+	interactiveHome := !inPrompt && interactive.IsInteractive(cmd)
+	banner := u.Banner(homeBanner(state), ui.TerminalWidth(out))
+	if interactiveHome {
+		banner = welcomeStart + banner + welcomeEnd
+	}
+	if _, err := fmt.Fprintln(out, banner); err != nil {
 		return err
 	}
-	if !inPrompt && interactive.IsInteractive(cmd) {
+	if interactiveHome {
 		return runPrompt(cmd, u, out, state)
 	}
 	return nil
@@ -117,7 +127,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			// Erase saved lines as well: a later terminal expansion can pull
 			// the old welcome banner back into view from scrollback.
 			fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
-			fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)))
+			fmt.Fprintln(out, welcomeStart+u.Banner(homeBanner(state), ui.TerminalWidth(out))+welcomeEnd)
 			continue
 		case "more":
 			if rest := output.TakeFolded(); rest != "" {
