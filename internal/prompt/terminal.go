@@ -20,6 +20,7 @@ type inlineScreen struct {
 	frame         []string
 	width, height int
 	err           error
+	fullscreen    bool
 }
 
 func (s *inlineScreen) draw(view string) {
@@ -32,7 +33,11 @@ func (s *inlineScreen) draw(view string) {
 	}
 	var b strings.Builder
 	b.WriteString(ansi.SetSynchronizedOutputMode)
-	b.WriteByte('\r')
+	if s.fullscreen {
+		b.WriteString("\x1b[H\x1b[2J")
+	} else {
+		b.WriteByte('\r')
+	}
 	rows := 0
 	for i, line := range s.frame {
 		// The cursor rests on the final line. Shell-style terminals do not
@@ -46,7 +51,7 @@ func (s *inlineScreen) draw(view string) {
 	if s.height > 0 {
 		rows = min(rows, s.height)
 	}
-	if rows > 1 {
+	if rows > 1 && !s.fullscreen {
 		fmt.Fprintf(&b, "\x1b[%dA", rows-1)
 	}
 	b.WriteString("\x1b[J")
@@ -63,6 +68,7 @@ type inlineModel struct {
 	model   *model
 	screen  *inlineScreen
 	measure func() (int, int)
+	intro   func(int, int) string
 }
 
 func (m *inlineModel) Init() tea.Cmd { return m.model.Init() }
@@ -80,6 +86,22 @@ func (m *inlineModel) View() string {
 		w, h := m.measure()
 		m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	}
-	m.screen.draw(m.model.View())
+	if m.intro != nil && m.model.done {
+		return ""
+	}
+	view := m.model.View()
+	if m.intro != nil {
+		if intro := m.intro(m.screen.width, m.screen.height-len(strings.Split(view, "\n"))-2); intro != "" {
+			view = intro + "\n\n" + view
+		}
+	}
+	m.screen.draw(view)
 	return "" // The native prompt has already been drawn, without a second renderer.
+}
+
+func runStandardTerminal(m *model, opts Options) (tea.Model, error) {
+	if opts.Intro != nil {
+		fmt.Fprintln(opts.Out, opts.Intro(m.width, 24))
+	}
+	return tea.NewProgram(m, tea.WithInput(opts.In), tea.WithOutput(opts.Out)).Run()
 }

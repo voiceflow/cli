@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -16,7 +17,7 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 	in, inOK := opts.In.(*os.File)
 	out, outOK := opts.Out.(*os.File)
 	if !inOK || !outOK || !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) {
-		return tea.NewProgram(m, tea.WithInput(opts.In), tea.WithOutput(opts.Out)).Run()
+		return runStandardTerminal(m, opts)
 	}
 	state, err := term.MakeRaw(int(in.Fd()))
 	if err != nil {
@@ -27,8 +28,19 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 	defer fmt.Fprint(out, "\x1b[?2004l\x1b[?25h")
 	w, h, _ := term.GetSize(int(out.Fd()))
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
-	screen := &inlineScreen{out: out, width: w, height: h}
-	adapter := &inlineModel{model: m, screen: screen, measure: func() (int, int) {
+	welcome := opts.Intro != nil
+	if welcome {
+		fmt.Fprint(out, "\x1b[?1049h")
+	}
+	leaveWelcome := func() {
+		if welcome {
+			fmt.Fprint(out, "\x1b[?1049l")
+			welcome = false
+		}
+	}
+	defer leaveWelcome()
+	screen := &inlineScreen{out: out, width: w, height: h, fullscreen: welcome}
+	adapter := &inlineModel{model: m, screen: screen, intro: opts.Intro, measure: func() (int, int) {
 		w, h, err := term.GetSize(int(out.Fd()))
 		if err != nil {
 			return screen.width, screen.height
@@ -53,6 +65,12 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 		}
 	}()
 	_, err = p.Run()
+	if opts.Intro != nil {
+		leaveWelcome()
+		if !m.exited && strings.TrimSpace(m.line) != "" {
+			fmt.Fprint(out, strings.ReplaceAll(m.View(), "\n", "\r\n"))
+		}
+	}
 	if err == nil {
 		err = screen.err
 	}

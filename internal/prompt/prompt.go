@@ -25,6 +25,8 @@ type Options struct {
 	Complete    Completer // nil for no menu
 	History     []string  // earlier lines, oldest first, for ↑ and ↓
 	Placeholder string    // shown faint while the line is empty
+	// Intro draws a live welcome panel above the first prompt when supplied.
+	Intro func(width, rows int) string
 	// Keys enter a word of their own when pressed on an empty line, as if
 	// it were typed and run: {"ctrl+o": "more"}.
 	Keys map[string]string

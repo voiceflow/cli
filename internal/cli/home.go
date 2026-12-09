@@ -40,10 +40,9 @@ var inPrompt bool
 // runHome prints the home banner, then opens the home prompt when someone can
 // type into it; or prints help where no one is there to see a box.
 //
-// Bare `vf` used to open the full-screen explorer. The banner and prompt are
-// inline instead, in the scrollback, as DESIGN.md asks; the explorer is
-// `vf explore`. --no-interactive, or stdin that is not a terminal, leaves the
-// banner alone and returns to the shell.
+// Bare `vf` opens a responsive welcome and the first prompt, then commands
+// continue inline. The explorer is `vf explore`. --no-interactive leaves the
+// static banner alone and returns to the shell.
 func runHome(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
@@ -51,13 +50,13 @@ func runHome(cmd *cobra.Command) error {
 		return cmd.Help()
 	}
 	state := signInState(cmd)
+	if !inPrompt && interactive.IsInteractive(cmd) {
+		return runPrompt(cmd, u, out, state)
+	}
 	if _, err := fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out))); err != nil {
 		return err
 	}
-	if inPrompt || !interactive.IsInteractive(cmd) {
-		return nil
-	}
-	return runPrompt(cmd, u, out, state)
+	return nil
 }
 
 // runPrompt reads a line, runs it as a vf command, and repeats until the
@@ -69,16 +68,23 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	complete := prompt.Commands(cmd.Root(), homeWords)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
+	welcome := true
 	for {
 		placeholder := `Try "workspace list"`
 		if !state.signed {
 			placeholder = `Try "auth login"`
 		}
-		fmt.Fprintln(out)
+		var intro func(int, int) string
+		if welcome {
+			intro = func(width, rows int) string { return u.FittedBanner(homeBanner(state), width, rows) }
+		} else {
+			fmt.Fprintln(out)
+		}
 		line, ok, err := prompt.Read(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
 			Complete: complete, History: history, Placeholder: placeholder,
-			Keys: homeKeys,
+			Keys:  homeKeys,
+			Intro: intro,
 		})
 		if err != nil || !ok {
 			return err
@@ -88,6 +94,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if line == "" {
 			continue
 		}
+		welcome = false
 		if len(history) == 0 || history[len(history)-1] != line {
 			history = append(history, line)
 		}
@@ -109,7 +116,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			// Erase saved lines as well: a later terminal expansion can pull
 			// the old welcome banner back into view from scrollback.
 			fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
-			fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)))
+			welcome = true
 			continue
 		case "more":
 			if rest := output.TakeFolded(); rest != "" {

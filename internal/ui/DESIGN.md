@@ -74,11 +74,12 @@ Only the glyph takes the state color; the message stays in the default color.
 
 ## Layout (for the components that build on this)
 
-- **Inline, not full-screen.** One-shot commands print into the scrollback and
-  leave it there. Full-screen is only for sessions the user opens on purpose
-  (`vf explore`). That is why bare `vf` prints the home banner and opens the
-  home prompt under it, inline, rather than opening the explorer as it once
-  did.
+- **Command output is inline.** One-shot commands print into the scrollback and
+  leave it there. On Unix, bare `vf` owns a temporary welcome screen until the
+  first command. It redraws the banner at the current dimensions, switches to
+  a compact title/account when necessary, and always reserves room for input.
+  Submitting a command restores the normal screen and continues inline. The
+  full command explorer remains `vf explore`.
 - **Width** follows the terminal, between 80 and 100 columns.
 - **Boxes** have rounded corners (`╭╮╰╯`) in Subtle, with the title set into the
   top border: `╭─ Voiceflow CLI v0.2.349 ───╮`. The home banner is the one box
@@ -103,8 +104,11 @@ Only the glyph takes the state color; the message stays in the default color.
 
 ## Home banner
 
-What bare `vf` prints at a terminal (`internal/cli/home.go`, drawn by
-`ui.Banner`), here at 80 columns. Off a terminal, in agent mode, or with
+What bare `vf` shows at a terminal (`internal/cli/home.go`, drawn by
+`ui.FittedBanner`), here at 80 columns. The live Unix welcome uses the alternate
+screen so old padded rows cannot wrap into stretched artwork or stale
+scrollback during resize. Windows retains its existing console presentation.
+Off a terminal, in agent mode, or with
 `TERM=dumb`, bare `vf` prints help, unchanged.
 
 ```
@@ -223,8 +227,8 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   "Operations for <group>", fails `TestEveryGroupHasADescription`; write the
   description in the group's `root.go` (`Short` and `Long`), where persistent
   edits keep it through regeneration.
-- **The banner is not kept on screen.** It scrolls away with the output, as
-  Claude Code's and vfe's do; `clear` brings it back.
+- **The welcome ends on the first command.** It does not leave a fixed-width
+  ASCII panel in command scrollback; `clear` brings the responsive welcome back.
 - **Each line runs as its own `vf`:** a fresh command tree, with config and
   agent mode reloaded, so no flag leaks into the next line. Quoting follows the
   shell (`--body '{"type":"end"}'`). Ctrl-C while a command runs cancels it

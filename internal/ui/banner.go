@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Wordmark is Voiceflow's ASCII wordmark, verbatim from the browser-console
@@ -89,6 +90,27 @@ func (u *UI) Banner(b Banner, width int) string {
 		lines = append(lines, u.boxRow(r, inner))
 	}
 	lines = append(lines, u.boxRow("", inner), u.Accent("╰"+strings.Repeat("─", w-2)+"╯"))
+	return strings.Join(lines, "\n")
+}
+
+// FittedBanner is the live welcome panel. Compact terminals keep the title
+// and account state without wrapping the wordmark or hiding the input below.
+func (u *UI) FittedBanner(b Banner, width, rows int) string {
+	if rows <= 0 || width <= 0 {
+		return ""
+	}
+	full := u.Banner(b, width)
+	if width >= bannerMinWidth && len(strings.Split(full, "\n")) <= rows {
+		return full
+	}
+	title := u.Accent(b.Product)
+	if b.Version != "" {
+		title += " " + u.Muted("v"+b.Version)
+	}
+	lines := []string{ansi.Truncate(title, width, "")}
+	if rows >= 2 && b.Account.Text != "" {
+		lines = append(lines, ansi.Truncate(u.Status(b.Account.Kind, b.Account.Text), width, "…"))
+	}
 	return strings.Join(lines, "\n")
 }
 

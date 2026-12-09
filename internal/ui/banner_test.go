@@ -29,6 +29,34 @@ func bannerPlain() *UI { return New(&bytes.Buffer{}, Options{Decorate: true}) }
 
 func bannerColored() *UI { return New(&bytes.Buffer{}, Options{Color: true, Decorate: true}) }
 
+func TestFittedBannerNeverWrapsOrConsumesTheInputSpace(t *testing.T) {
+	for _, u := range []*UI{bannerPlain(), bannerColored()} {
+		for _, width := range []int{2, 20, 39, 40, 60, 80, 86, 87, 99, 100, 140} {
+			for _, height := range []int{0, 1, 2, 6, 24, 36} {
+				view := u.FittedBanner(sampleBanner(), width, height)
+				if view == "" {
+					continue
+				}
+				lines := strings.Split(view, "\n")
+				if len(lines) > height {
+					t.Fatalf("%dx%d: banner uses %d rows", width, height, len(lines))
+				}
+				for _, line := range lines {
+					if lipgloss.Width(line) > width {
+						t.Fatalf("%dx%d: overflowing banner row %q", width, height, line)
+					}
+				}
+			}
+		}
+		full := u.FittedBanner(sampleBanner(), 100, 36)
+		for _, line := range Wordmark {
+			if !strings.Contains(full, line) {
+				t.Fatalf("full welcome lost wordmark row %q", line)
+			}
+		}
+	}
+}
+
 // The box only reads as a box if every row is exactly as wide as the border,
 // with or without the escape codes, at any terminal width.
 func TestBannerClosesAtEveryWidth(t *testing.T) {
