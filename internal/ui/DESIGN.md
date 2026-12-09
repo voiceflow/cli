@@ -182,7 +182,9 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   Enter runs the line as typed.
 - **More keys:** ↑↓ move through the menu or, with no menu, through
   history; Esc hides the menu; Ctrl-C clears the line, and twice on an empty
-  line exits, as does Ctrl-D or `exit`. `clear` clears the screen. A leading
+  line exits, as does Ctrl-D or `exit`. `clear` clears the screen and saved
+  output, so expanding a short terminal cannot reveal an older banner.
+  Command history is retained. A leading
   `vf` is ignored.
 - **History** outlives the session, as a shell's does: the newest 1,000
   lines in `~/.config/vf/history`, readable by its owner only. A line that

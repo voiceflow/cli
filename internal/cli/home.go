@@ -106,7 +106,9 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		case "exit", "quit":
 			return nil
 		case "clear":
-			fmt.Fprint(out, "\x1b[H\x1b[2J")
+			// Erase saved lines as well: a later terminal expansion can pull
+			// the old welcome banner back into view from scrollback.
+			fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
 			fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)))
 			continue
 		case "more":
