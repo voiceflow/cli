@@ -12,6 +12,7 @@ type VersionSettingsVoice struct {
 	Stt                      *STTSettings                               `json:"stt,omitzero"`
 	Tts                      *VoiceSettings                             `json:"tts,omitzero"`
 	LocaleOverrides          []VoiceLocaleOverride                      `json:"localeOverrides,omitzero"`
+	SttLocaleOverrides       []VoiceSTTLocaleOverride                   `json:"sttLocaleOverrides,omitzero"`
 	PronunciationDictionary  []PronunciationDictionaryEntry             `json:"pronunciationDictionary,omitzero"`
 	FailureMessage           optionalnullable.OptionalNullable[string]  `json:"failureMessage,omitzero"`
 	HasCallRecording         *bool                                      `default:"true" json:"hasCallRecording"`
@@ -155,6 +156,13 @@ func (v *VersionSettingsVoice) GetLocaleOverrides() []VoiceLocaleOverride {
 		return nil
 	}
 	return v.LocaleOverrides
+}
+
+func (v *VersionSettingsVoice) GetSttLocaleOverrides() []VoiceSTTLocaleOverride {
+	if v == nil {
+		return nil
+	}
+	return v.SttLocaleOverrides
 }
 
 func (v *VersionSettingsVoice) GetPronunciationDictionary() []PronunciationDictionaryEntry {
