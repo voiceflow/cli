@@ -9,18 +9,18 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/voiceflow/cli/internal/ui"
 )
 
-// inlineScreen owns only the active prompt, not the command output above it.
-// Bubble Tea v1's renderer counts logical lines after resize, but terminals
-// reflow the previous frame into physical rows. That leaves stale input boxes.
-// Retain the frame that was actually drawn and erase its reflowed extent.
+// The editable UI owns an alternate screen. It never shares normal-buffer
+// scrollback with command output: rows pushed offscreen by resize cannot leave
+// behind an old input box. Every paint addresses the viewport from its origin.
 type inlineScreen struct {
 	out           io.Writer
 	frame         []string
 	width, height int
 	err           error
-	fullscreen    bool
+	clear         bool
 }
 
 func (s *inlineScreen) draw(view string) {
@@ -28,33 +28,20 @@ func (s *inlineScreen) draw(view string) {
 	if s.height > 0 && len(lines) > s.height {
 		lines = lines[:s.height]
 	}
-	if strings.Join(lines, "\n") == strings.Join(s.frame, "\n") {
+	if !s.clear && strings.Join(lines, "\n") == strings.Join(s.frame, "\n") {
 		return
 	}
 	var b strings.Builder
 	b.WriteString(ansi.SetSynchronizedOutputMode)
-	if s.fullscreen {
-		b.WriteString("\x1b[H\x1b[2J")
-	} else {
-		b.WriteByte('\r')
+	reset := s.clear
+	if reset {
+		b.WriteString("\x1b[3J")
+		s.clear = false
 	}
-	rows := 0
-	for i, line := range s.frame {
-		// The cursor rests on the final line. Shell-style terminals do not
-		// reflow that line; all preceding rows can wrap when narrowed.
-		if i == len(s.frame)-1 {
-			rows++
-			continue
-		}
-		rows += max((ansi.StringWidth(line)+max(s.width, 1)-1)/max(s.width, 1), 1)
+	b.WriteString("\x1b[H\x1b[2J")
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, max(s.width, 1), "")
 	}
-	if s.height > 0 {
-		rows = min(rows, s.height)
-	}
-	if rows > 1 && !s.fullscreen {
-		fmt.Fprintf(&b, "\x1b[%dA", rows-1)
-	}
-	b.WriteString("\x1b[J")
 	b.WriteString(strings.Join(lines, "\r\n"))
 	b.WriteByte('\r')
 	b.WriteString(ansi.ResetSynchronizedOutputMode)
@@ -65,14 +52,35 @@ func (s *inlineScreen) draw(view string) {
 }
 
 type inlineModel struct {
-	model   *model
-	screen  *inlineScreen
-	measure func() (int, int)
-	intro   func(int, int) string
+	model    *model
+	screen   *inlineScreen
+	measure  func() (int, int)
+	intro    func(int, int) string
+	context  func(int, int, int) string
+	clear    func()
+	offset   int
+	external bool
 }
 
 func (m *inlineModel) Init() tea.Cmd { return m.model.Init() }
 func (m *inlineModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if key, ok := msg.(tea.KeyMsg); ok {
+		switch key.String() {
+		case "pgup":
+			m.offset += max(m.screen.height/2, 1)
+			return m, nil
+		case "pgdown":
+			m.offset = max(0, m.offset-max(m.screen.height/2, 1))
+			return m, nil
+		case "ctrl+l":
+			m.screen.clear = true
+			if m.clear != nil {
+				m.clear()
+			}
+		default:
+			m.offset = 0
+		}
+	}
 	if size, ok := msg.(tea.WindowSizeMsg); ok {
 		m.screen.width, m.screen.height = size.Width, size.Height
 	}
@@ -86,7 +94,7 @@ func (m *inlineModel) View() string {
 		w, h := m.measure()
 		m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	}
-	if m.intro != nil && m.model.done {
+	if m.model.done {
 		return ""
 	}
 	view := m.model.View()
@@ -94,14 +102,32 @@ func (m *inlineModel) View() string {
 		if intro := m.intro(m.screen.width, m.screen.height-len(strings.Split(view, "\n"))-2); intro != "" {
 			view = intro + "\n\n" + view
 		}
+	} else if m.context != nil {
+		if context := m.context(m.screen.width, m.screen.height-len(strings.Split(view, "\n"))-1, m.offset); context != "" {
+			view = context + "\n\n" + view
+		}
+	}
+	if m.external {
+		return view
 	}
 	m.screen.draw(view)
 	return "" // The native prompt has already been drawn, without a second renderer.
 }
 
 func runStandardTerminal(m *model, opts Options) (tea.Model, error) {
-	if opts.Intro != nil {
-		fmt.Fprintln(opts.Out, opts.Intro(m.width, 24))
+	clearNormal := false
+	adapter := &inlineModel{model: m, screen: &inlineScreen{width: m.width, height: ui.TerminalHeight(opts.Out)}, intro: opts.Intro, context: opts.Context, external: true, clear: func() {
+		clearNormal = true
+		if opts.Clear != nil {
+			opts.Clear()
+		}
+	}}
+	_, err := tea.NewProgram(adapter, tea.WithInput(opts.In), tea.WithOutput(opts.Out), tea.WithAltScreen()).Run()
+	if clearNormal {
+		fmt.Fprint(opts.Out, "\x1b[3J\x1b[H\x1b[2J")
 	}
-	return tea.NewProgram(m, tea.WithInput(opts.In), tea.WithOutput(opts.Out)).Run()
+	if !m.exited && strings.TrimSpace(m.line) != "" {
+		fmt.Fprint(opts.Out, m.View())
+	}
+	return m, err
 }

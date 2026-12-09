@@ -68,6 +68,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	complete := prompt.Commands(cmd.Root(), homeWords)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
+	transcript := &prompt.Transcript{}
 	welcome := true
 	for {
 		placeholder := `Try "workspace list"`
@@ -77,14 +78,14 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		var intro func(int, int) string
 		if welcome {
 			intro = func(width, rows int) string { return u.FittedBanner(homeBanner(state), width, rows) }
-		} else {
-			fmt.Fprintln(out)
 		}
 		line, ok, err := prompt.Read(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
 			Complete: complete, History: history, Placeholder: placeholder,
-			Keys:  homeKeys,
-			Intro: intro,
+			Keys:    homeKeys,
+			Intro:   intro,
+			Context: transcript.View,
+			Clear:   transcript.Clear,
 		})
 		if err != nil || !ok {
 			return err
@@ -94,6 +95,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if line == "" {
 			continue
 		}
+		transcript.Append(u.Muted(ui.Pointer.Symbol()) + " " + line + "\n")
 		welcome = false
 		if len(history) == 0 || history[len(history)-1] != line {
 			history = append(history, line)
@@ -101,7 +103,9 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 
 		args, err := prompt.SplitArgs(line)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "That line has a quote that is never closed"))
+			message := u.Status(ui.StatusFailed, "That line has a quote that is never closed")
+			fmt.Fprintln(cmd.ErrOrStderr(), message)
+			transcript.Append(message)
 			continue
 		}
 		if len(args) > 0 && args[0] == "vf" {
@@ -116,18 +120,20 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			// Erase saved lines as well: a later terminal expansion can pull
 			// the old welcome banner back into view from scrollback.
 			fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
+			transcript.Clear()
 			welcome = true
 			continue
 		case "more":
 			if rest := output.TakeFolded(); rest != "" {
 				fmt.Fprint(out, rest)
+				transcript.Append(rest)
 			} else {
 				fmt.Fprintln(out, u.Muted("Nothing is folded away"))
 			}
 			continue
 		}
 		saveHistory(histFile, line)
-		runLine(u, args)
+		transcript.Capture(ui.TerminalWidth(out), out, cmd.ErrOrStderr(), func(stdout, stderr io.Writer) { runLineTo(u, args, stdout, stderr) })
 		state = signInState(cmd) // a line may have signed in or out
 	}
 }
@@ -137,6 +143,10 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 // leaks from one line into the next. Errors print as main prints them, and
 // help is the prompt's shorter help (prompt_help.go).
 func runLine(u *ui.UI, args []string) {
+	runLineTo(u, args, os.Stdout, os.Stderr)
+}
+
+func runLineTo(u *ui.UI, args []string, stdout, stderr io.Writer) {
 	output.ResetAgentMode()
 	output.SetFold(foldLines()) // a result taller than the screen folds (output/fold.go)
 	defer output.SetFold(0)
@@ -148,10 +158,12 @@ func runLine(u *ui.UI, args []string) {
 	defer func() { _ = config.Init("vf", "VF") }()
 	root, err := NewRootCommand()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(stderr, err)
 		return
 	}
 	setPromptHelp(root, u)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
 	root.SetArgs(args)
 	ctx, stop := interruptible()
 	defer stop()
@@ -160,9 +172,9 @@ func runLine(u *ui.UI, args []string) {
 	case err == nil:
 	case err.Error() == "": // already reported, as in main
 	case ctx.Err() != nil:
-		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
+		fmt.Fprintln(stderr, u.Status(ui.StatusFailed, "Canceled"))
 	default:
-		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintln(stderr, err.Error())
 	}
 }
 

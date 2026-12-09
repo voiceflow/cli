@@ -28,10 +28,8 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 	defer fmt.Fprint(out, "\x1b[?2004l\x1b[?25h")
 	w, h, _ := term.GetSize(int(out.Fd()))
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
-	welcome := opts.Intro != nil
-	if welcome {
-		fmt.Fprint(out, "\x1b[?1049h")
-	}
+	welcome := true
+	fmt.Fprint(out, "\x1b[?1049h")
 	leaveWelcome := func() {
 		if welcome {
 			fmt.Fprint(out, "\x1b[?1049l")
@@ -39,8 +37,14 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 		}
 	}
 	defer leaveWelcome()
-	screen := &inlineScreen{out: out, width: w, height: h, fullscreen: welcome}
-	adapter := &inlineModel{model: m, screen: screen, intro: opts.Intro, measure: func() (int, int) {
+	clearNormal := false
+	screen := &inlineScreen{out: out, width: w, height: h}
+	adapter := &inlineModel{model: m, screen: screen, intro: opts.Intro, context: opts.Context, clear: func() {
+		clearNormal = true
+		if opts.Clear != nil {
+			opts.Clear()
+		}
+	}, measure: func() (int, int) {
 		w, h, err := term.GetSize(int(out.Fd()))
 		if err != nil {
 			return screen.width, screen.height
@@ -65,11 +69,12 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 		}
 	}()
 	_, err = p.Run()
-	if opts.Intro != nil {
-		leaveWelcome()
-		if !m.exited && strings.TrimSpace(m.line) != "" {
-			fmt.Fprint(out, strings.ReplaceAll(m.View(), "\n", "\r\n"))
-		}
+	leaveWelcome()
+	if clearNormal {
+		fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
+	}
+	if !m.exited && strings.TrimSpace(m.line) != "" {
+		fmt.Fprint(out, strings.ReplaceAll(m.View(), "\n", "\r\n"))
 	}
 	if err == nil {
 		err = screen.err

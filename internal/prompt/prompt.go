@@ -27,6 +27,9 @@ type Options struct {
 	Placeholder string    // shown faint while the line is empty
 	// Intro draws a live welcome panel above the first prompt when supplied.
 	Intro func(width, rows int) string
+	// Context contains completed command output, separate from editable UI.
+	Context func(width, rows, offset int) string
+	Clear   func()
 	// Keys enter a word of their own when pressed on an empty line, as if
 	// it were typed and run: {"ctrl+o": "more"}.
 	Keys map[string]string
@@ -39,9 +42,9 @@ const maxRows = 8
 // Read shows the prompt and returns the line that was entered. ok is false
 // when the person left instead: Ctrl-D, or Ctrl-C twice, on an empty line.
 //
-// The prompt is drawn inline, under whatever is already on screen, and
-// replaced by a one-line echo of what was entered, so the scrollback reads
-// like a shell session.
+// Editable UI is confined to an alternate screen. Completed commands retain
+// their one-line echo and actual output in normal scrollback; Context displays
+// the recent transcript alongside the next input without making it editable.
 func Read(opts Options) (line string, ok bool, err error) {
 	m := newModel(opts)
 	final, err := runTerminal(m, opts)
@@ -146,6 +149,8 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.quit(false)
 	}
 	switch key {
+	case "ctrl+l":
+		return m, tea.ClearScreen
 	case "?":
 		if empty {
 			m.help = !m.help
@@ -492,6 +497,8 @@ var shortcutKeys = [][2]string{
 	{"/ or tab", "all commands"},
 	{"↑ ↓", "menu or history"},
 	{"ctrl-r", "search history"},
+	{"pgup / pgdown", "scroll command output"},
+	{"ctrl-l", "clear output; keep draft"},
 	{"enter", "run, or finish a word"},
 	{"esc", "hide the menu"},
 	{"ctrl-c", "clear; twice exits"},

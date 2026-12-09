@@ -8,20 +8,21 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-func TestInlineScreenErasesThePhysicalRowsAfterReflow(t *testing.T) {
+func TestPromptPaintOwnsViewportAndNeverMovesThroughHistory(t *testing.T) {
 	var out bytes.Buffer
 	screen := inlineScreen{out: &out, width: 10, height: 24}
 	screen.draw("1234567890\nabc\nfooter")
 	out.Reset()
 	screen.width = 8
-	screen.draw("short\nabc\nfooter")
-	if !strings.Contains(out.String(), "\x1b[3A\x1b[J") {
-		t.Fatalf("the old top row wraps into two rows; all four physical rows must be replaced: %q", out.String())
+	screen.height = 2
+	screen.draw("short\nfooter")
+	if !strings.Contains(out.String(), "\x1b[H\x1b[2J") || strings.Contains(out.String(), "\x1b[3A") {
+		t.Fatalf("must redraw from viewport origin: %q", out.String())
 	}
 	out.Reset()
-	screen.draw("short\nabc\nfooter")
+	screen.draw("short\nfooter")
 	if out.Len() != 0 {
-		t.Fatal("an unchanged prompt must not repaint")
+		t.Fatal("unchanged prompt repainted")
 	}
 }
 
