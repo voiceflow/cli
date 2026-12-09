@@ -42,6 +42,16 @@ var inPrompt bool
 const welcomeStart = "\x1b]1337;vf-welcome;start\x07"
 const welcomeEnd = "\x1b]1337;vf-welcome;end\x07"
 
+func writeWelcome(out io.Writer, banner string, marked bool) error {
+	if marked {
+		// End at the next line's first cell so the boundary follows reflow.
+		_, err := fmt.Fprint(out, welcomeStart+banner+"\n"+welcomeEnd)
+		return err
+	}
+	_, err := fmt.Fprintln(out, banner)
+	return err
+}
+
 // runHome prints the home banner, then opens the home prompt when someone can
 // type into it; or prints help where no one is there to see a box.
 //
@@ -57,10 +67,7 @@ func runHome(cmd *cobra.Command) error {
 	state := signInState(cmd)
 	interactiveHome := !inPrompt && interactive.IsInteractive(cmd)
 	banner := u.Banner(homeBanner(state), ui.TerminalWidth(out))
-	if interactiveHome {
-		banner = welcomeStart + banner + welcomeEnd
-	}
-	if _, err := fmt.Fprintln(out, banner); err != nil {
+	if err := writeWelcome(out, banner, interactiveHome); err != nil {
 		return err
 	}
 	if interactiveHome {
@@ -127,7 +134,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			// Erase saved lines as well: a later terminal expansion can pull
 			// the old welcome banner back into view from scrollback.
 			fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
-			fmt.Fprintln(out, welcomeStart+u.Banner(homeBanner(state), ui.TerminalWidth(out))+welcomeEnd)
+			writeWelcome(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)), true)
 			continue
 		case "more":
 			if rest := output.TakeFolded(); rest != "" {
