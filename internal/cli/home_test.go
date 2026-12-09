@@ -63,7 +63,7 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// The banner names the credential the next API call would send, in the same
+// whoami names the credential the next API call would send, in the same
 // order client.buildGlobalSecurity picks one.
 func TestSignInStateFollowsClientPrecedence(t *testing.T) {
 	session := `{"version":1,"issuer":"https://auth.example","client_id":"c","access_token":"a","refresh_token":"r"}`

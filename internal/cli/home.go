@@ -245,12 +245,14 @@ func signInState(cmd *cobra.Command) signIn {
 }
 
 func homeBanner(s signIn) ui.Banner {
+	var account ui.Line
 	start := []ui.Tip{
 		{Command: "vf workspace list", Does: "your workspaces"},
 		{Command: "vf explore", Does: "browse every command"},
 		{Command: "vf docs search <topic>", Does: "search the docs"},
 	}
 	if !s.signed {
+		account = ui.Line{Kind: s.kind, Text: s.text}
 		start = []ui.Tip{
 			{Command: "vf auth login", Does: "sign in with your browser"},
 			{Command: "vf auth signup", Does: "create an account"},
@@ -260,7 +262,7 @@ func homeBanner(s signIn) ui.Banner {
 	return ui.Banner{
 		Product: "Voiceflow CLI",
 		Version: Version,
-		Account: ui.Line{Kind: s.kind, Text: s.text},
+		Account: account,
 		Sections: []ui.Section{
 			{Heading: "Get started", Tips: start},
 			{

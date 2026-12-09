@@ -120,7 +120,7 @@ Off a terminal, in agent mode, or with
 │   \ V / (_) | | (_|  __/  _| | (_) \ V  V /    vf explore                    │
 │    \_/ \___/|_|\___\___|_| |_|\___/ \_/\_/       browse every command        │
 │                                                vf docs search <topic>        │
-│  ✓ Using the access token from VF_TOKEN          search the docs             │
+│                                                  search the docs             │
 │                                                                              │
 │                                                In a coding agent             │
 │                                                Claude Code, Cursor and       │
@@ -132,11 +132,12 @@ Off a terminal, in agent mode, or with
 ```
 
 - **Left:** the creator-app wordmark in Accent (the same lines as vfe's
-  banner and the browser console), then the sign-in line.
+  banner and the browser console). Signed out, a sign-in reminder follows it.
 - **Right:** a Bold heading per section; commands in Accent, what they do in
   Muted. Signed out, "Get started" offers `vf auth login` and `vf auth signup`
   first.
-- **Sign-in** names the credential the next request would send, in the
+- **Credential details** appear in `vf whoami`, rather than the signed-in
+  landing banner. That command names the credential the next request would send, in the
   client's order: `--token`, `VF_TOKEN`, a browser session, then a token saved
   by `vf configure`. It reads only local state and calls no API, so the banner
   is instant and works offline.
