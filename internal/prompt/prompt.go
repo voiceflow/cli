@@ -85,14 +85,14 @@ func newModel(o Options) *model {
 	if o.UI.Colored() {
 		in.PlaceholderStyle = in.PlaceholderStyle.Faint(true)
 	}
-	in.Cursor.SetMode(cursor.CursorStatic)
+	in.Cursor.SetMode(cursor.CursorBlink)
 	in.Focus()
 	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, history: o.History, histAt: len(o.History)}
 	m.resize()
 	return m
 }
 
-func (m *model) Init() tea.Cmd { return nil }
+func (m *model) Init() tea.Cmd { return textinput.Blink }
 
 // boxWidth matches the home banner's, so the two boxes line up, but never
 // wider than the terminal: a wrapped line breaks inline redraws.

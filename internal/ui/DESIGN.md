@@ -166,6 +166,9 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
 ```
 
 - **The box** is the banner's width with a Subtle border; the `❯` is Accent.
+- **Caret** uses the native text input's blink clock. Editing makes it visible
+  immediately and restarts the idle blink. The terminal's separate hardware
+  cursor stays hidden so there is only one caret.
 - **The menu** follows the word being typed: commands while the line names a
   command (prefix matches, then names containing it, then, from three letters,
   deeper commands: `publ` offers `environment publish`), then that command's

@@ -84,7 +84,7 @@ type inlineModel struct {
 
 func (m *inlineModel) Init() tea.Cmd {
 	if m.control != nil {
-		return m.control.next()
+		return tea.Batch(m.model.Init(), m.control.next())
 	}
 	return m.model.Init()
 }

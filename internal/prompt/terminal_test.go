@@ -5,7 +5,35 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestCursorBlinksWithSessionControlAndResetsOnTyping(t *testing.T) {
+	m := testModel()
+	m.input.Cursor.BlinkSpeed = time.Millisecond
+	adapter := &inlineModel{model: m, control: &Controller{}}
+	batch, ok := adapter.Init()().(tea.BatchMsg)
+	if !ok || len(batch) != 2 {
+		t.Fatal("session control must start both the prompt clock and its integration listener")
+	}
+	_, next := adapter.Update(batch[0]())
+	if next == nil || m.input.Cursor.Blink {
+		t.Fatal("the initial caret must be visible and schedule its idle blink")
+	}
+	_, next = adapter.Update(next())
+	if !m.input.Cursor.Blink || next == nil {
+		t.Fatal("an idle caret must blink and schedule its next phase")
+	}
+	stale := next()
+	_, fresh := adapter.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	if m.input.Cursor.Blink || m.input.Value() != "x" || fresh == nil {
+		t.Fatal("typing must display the caret immediately and restart its clock")
+	}
+	adapter.Update(stale)
+	if m.input.Cursor.Blink || m.input.Value() != "x" {
+		t.Fatal("a retired blink must not hide the caret or change the draft")
+	}
+}
 
 func TestInlinePaintParksAtTopAndDoesNotSwitchOrEraseHistory(t *testing.T) {
 	var out bytes.Buffer
