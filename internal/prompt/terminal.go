@@ -16,11 +16,12 @@ import (
 // scrollback with command output: rows pushed offscreen by resize cannot leave
 // behind an old input box. Every paint addresses the viewport from its origin.
 type inlineScreen struct {
-	out           io.Writer
-	frame         []string
-	width, height int
-	err           error
-	clear         bool
+	out                     io.Writer
+	frame                   []string
+	width, height           int
+	err                     error
+	clear                   bool
+	paintWidth, paintHeight int
 }
 
 func (s *inlineScreen) draw(view string) {
@@ -28,27 +29,39 @@ func (s *inlineScreen) draw(view string) {
 	if s.height > 0 && len(lines) > s.height {
 		lines = lines[:s.height]
 	}
-	if !s.clear && strings.Join(lines, "\n") == strings.Join(s.frame, "\n") {
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, max(s.width, 1), "")
+	}
+	full := s.clear || s.width != s.paintWidth || s.height != s.paintHeight
+	first := 0
+	if !full {
+		for first < len(lines) && first < len(s.frame) && lines[first] == s.frame[first] {
+			first++
+		}
+	}
+	if !full && first == len(lines) && first == len(s.frame) {
 		return
 	}
 	var b strings.Builder
 	b.WriteString(ansi.SetSynchronizedOutputMode)
-	reset := s.clear
-	if reset {
+	if s.clear {
 		b.WriteString("\x1b[3J")
 		s.clear = false
 	}
-	b.WriteString("\x1b[H\x1b[2J")
-	for i, line := range lines {
-		lines[i] = ansi.Truncate(line, max(s.width, 1), "")
+	if full {
+		b.WriteString("\x1b[H\x1b[2J")
+	} else {
+		fmt.Fprintf(&b, "\x1b[%d;1H\x1b[J", first+1)
 	}
-	b.WriteString(strings.Join(lines, "\r\n"))
+	b.WriteString("\x1b[0m")
+	b.WriteString(strings.Join(lines[first:], "\r\n"))
 	b.WriteByte('\r')
 	b.WriteString(ansi.ResetSynchronizedOutputMode)
 	if _, err := io.WriteString(s.out, b.String()); s.err == nil {
 		s.err = err
 	}
 	s.frame = lines
+	s.paintWidth, s.paintHeight = s.width, s.height
 }
 
 type inlineModel struct {
@@ -64,6 +77,15 @@ type inlineModel struct {
 
 func (m *inlineModel) Init() tea.Cmd { return m.model.Init() }
 func (m *inlineModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if mouse, ok := msg.(tea.MouseMsg); ok {
+		switch mouse.Button {
+		case tea.MouseButtonWheelUp:
+			m.offset += 3
+		case tea.MouseButtonWheelDown:
+			m.offset = max(0, m.offset-3)
+		}
+		return m, nil
+	}
 	if key, ok := msg.(tea.KeyMsg); ok {
 		switch key.String() {
 		case "pgup":
@@ -122,7 +144,7 @@ func runStandardTerminal(m *model, opts Options) (tea.Model, error) {
 			opts.Clear()
 		}
 	}}
-	_, err := tea.NewProgram(adapter, tea.WithInput(opts.In), tea.WithOutput(opts.Out), tea.WithAltScreen()).Run()
+	_, err := tea.NewProgram(adapter, tea.WithInput(opts.In), tea.WithOutput(opts.Out), tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 	if clearNormal {
 		fmt.Fprint(opts.Out, "\x1b[3J\x1b[H\x1b[2J")
 	}

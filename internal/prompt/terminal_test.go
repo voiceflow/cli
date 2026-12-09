@@ -42,3 +42,31 @@ func TestShortTerminalRetainsInputAndSelectedCompletion(t *testing.T) {
 		}
 	}
 }
+
+func TestTypingDoesNotRepaintTheUnchangedTranscript(t *testing.T) {
+	var out bytes.Buffer
+	screen := inlineScreen{out: &out, width: 80, height: 24}
+	screen.draw("COMPLETED_OUTPUT\nINPUT a\nFOOTER")
+	out.Reset()
+	screen.draw("COMPLETED_OUTPUT\nINPUT ab\nFOOTER")
+	if strings.Contains(out.String(), "COMPLETED_OUTPUT") || strings.Contains(out.String(), "\x1b[2J") || !strings.Contains(out.String(), "\x1b[2;1H") {
+		t.Fatalf("typing repainted history: %q", out.String())
+	}
+}
+
+func TestScrollingOutputNeverEditsTheNativeDraft(t *testing.T) {
+	m := testModel().typed("draft")
+	adapter := &inlineModel{model: m, screen: &inlineScreen{width: 80, height: 24}}
+	adapter.Update(tea.KeyMsg{Type: tea.KeyPgUp})
+	if adapter.offset != 12 || m.input.Value() != "draft" {
+		t.Fatal("page-up changed the draft")
+	}
+	adapter.Update(tea.MouseMsg{Button: tea.MouseButtonWheelDown})
+	if adapter.offset != 9 || m.input.Value() != "draft" {
+		t.Fatal("wheel scrolled command history instead of output")
+	}
+	adapter.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	if adapter.offset != 0 || m.input.Value() != "draftx" {
+		t.Fatal("typing must return to the live draft")
+	}
+}

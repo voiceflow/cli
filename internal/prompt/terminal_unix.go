@@ -24,19 +24,19 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 		return m, err
 	}
 	defer term.Restore(int(in.Fd()), state)
-	fmt.Fprint(out, "\x1b[?25l\x1b[?2004h")
-	defer fmt.Fprint(out, "\x1b[?2004l\x1b[?25h")
+	fmt.Fprint(out, "\x1b[?25l\x1b[?2004h\x1b[?1002h\x1b[?1006h")
+	defer fmt.Fprint(out, "\x1b[?1006l\x1b[?1002l\x1b[?2004l\x1b[?25h")
 	w, h, _ := term.GetSize(int(out.Fd()))
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
-	welcome := true
+	alternate := true
 	fmt.Fprint(out, "\x1b[?1049h")
-	leaveWelcome := func() {
-		if welcome {
+	leaveScreen := func() {
+		if alternate {
 			fmt.Fprint(out, "\x1b[?1049l")
-			welcome = false
+			alternate = false
 		}
 	}
-	defer leaveWelcome()
+	defer leaveScreen()
 	clearNormal := false
 	screen := &inlineScreen{out: out, width: w, height: h}
 	adapter := &inlineModel{model: m, screen: screen, intro: opts.Intro, context: opts.Context, clear: func() {
@@ -69,7 +69,7 @@ func runTerminal(m *model, opts Options) (tea.Model, error) {
 		}
 	}()
 	_, err = p.Run()
-	leaveWelcome()
+	leaveScreen()
 	if clearNormal {
 		fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
 	}

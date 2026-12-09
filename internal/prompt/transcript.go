@@ -52,8 +52,12 @@ func (t *Transcript) View(width, rows, offset int) string {
 // the real terminal, so API commands keep their normal interactive behavior.
 // The parser is bounded and lives only for the duration of one command.
 func (t *Transcript) Capture(width int, stdout, stderr io.Writer, run func(io.Writer, io.Writer)) {
-	emulator := vt.NewEmulator(max(width, 2), 200)
-	emulator.SetScrollbackSize(transcriptLimit)
+	width = max(width, 2)
+	emulator := vt.NewEmulator(width, min(200, max(24, 32768/width)))
+	defer emulator.Close()
+	// Bound cells as well as rows: very wide terminals must not multiply
+	// thousands of styled VT cells into an unbounded capture allocation.
+	emulator.SetScrollbackSize(max(1, min(transcriptLimit, 131072/width)))
 	drained := make(chan struct{})
 	go func() { _, _ = io.Copy(io.Discard, emulator); close(drained) }()
 	var mu sync.Mutex
