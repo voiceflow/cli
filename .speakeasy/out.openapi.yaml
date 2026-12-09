@@ -19956,6 +19956,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VoiceLocaleOverride'
+        sttLocaleOverrides:
+          type: array
+          items:
+            $ref: '#/components/schemas/VoiceSTTLocaleOverride'
         pronunciationDictionary:
           maxItems: 500
           type: array
@@ -21496,6 +21500,17 @@ components:
       required:
         - locale
         - tts
+    VoiceSTTLocaleOverride:
+      type: object
+      properties:
+        locale:
+          type: string
+          minLength: 1
+        stt:
+          $ref: '#/components/schemas/STTSettings'
+      required:
+        - locale
+        - stt
     PronunciationDictionaryEntry:
       type: object
       properties:
@@ -31390,6 +31405,10 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/VoiceLocaleOverride'
+            sttLocaleOverrides:
+              type: array
+              items:
+                $ref: '#/components/schemas/VoiceSTTLocaleOverride'
             pronunciationDictionary:
               maxItems: 500
               type: array
