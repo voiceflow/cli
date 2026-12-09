@@ -190,12 +190,12 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   output, so expanding a short terminal cannot reveal an older banner.
   Command history is retained. A leading
   `vf` is ignored.
-- **Resize:** on Unix terminals the prompt retains one input loop and owns its
-  active frame. Width changes erase the previous frame's physical rows after
-  terminal reflow before painting the resized box. Read the current terminal
-  dimensions before each paint so a key queued beside SIGWINCH is not drawn
-  using stale dimensions. Short viewports keep the input and selected menu row
-  visible. Windows retains Bubble Tea's console renderer.
+- **Resize:** the inline renderer parks at its first row between paints, with
+  each frame narrower and shorter than the terminal. It disables autowrap only
+  while painting editable UI, so stale-width writes clip instead of wrapping.
+  A resize erases from the cursor anchor, without predicting old row counts or
+  erasing command history. The current size is measured before every paint.
+  Tiny viewports show a compact input; expanding restores its draft and menu.
 - **History** outlives the session, as a shell's does: the newest 1,000
   lines in `~/.config/vf/history`, readable by its owner only. A line that
   may hold a credential (a token, `vfp_`, a secret, a password, an API key)
@@ -227,8 +227,13 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   "Operations for <group>", fails `TestEveryGroupHasADescription`; write the
   description in the group's `root.go` (`Short` and `Long`), where persistent
   edits keep it through regeneration.
-- **The welcome ends on the first command.** It does not leave a fixed-width
-  ASCII panel in command scrollback; `clear` brings the responsive welcome back.
+- **The welcome is printed once in normal scrollback.** Suggestions never
+  replace it with a smaller layout. Only the editable prompt is redrawn.
+  Commands do not switch terminal buffers; `vf explore` still owns its full-screen UI.
+- **Session integration:** opt-in `VF_PROMPT_SOCKET` names a private local Unix
+  socket. Explorer submits through the active native model, preserving the same
+  process and history. A nonempty draft returns `draft`; command execution
+  returns `busy`. Requests never inject terminal control keys or interrupt work.
 - **Each line runs as its own `vf`:** a fresh command tree, with config and
   agent mode reloaded, so no flag leaks into the next line. Quoting follows the
   shell (`--body '{"type":"end"}'`). Ctrl-C while a command runs cancels it

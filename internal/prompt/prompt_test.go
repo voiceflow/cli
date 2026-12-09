@@ -359,7 +359,7 @@ func TestQuestionMarkTogglesShortcuts(t *testing.T) {
 	view := m.View()
 	for _, want := range []string{
 		"  / or tab       all commands",
-		"pgup / pgdown  scroll command output",
+		"wheel / ⇧PgUp  terminal scrollback",
 		"ctrl-l         clear output; keep draft",
 		"ctrl-c      clear; twice exits",
 		"vf explore  full-screen explorer",

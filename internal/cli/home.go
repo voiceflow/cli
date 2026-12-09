@@ -40,8 +40,8 @@ var inPrompt bool
 // runHome prints the home banner, then opens the home prompt when someone can
 // type into it; or prints help where no one is there to see a box.
 //
-// Bare `vf` opens a responsive welcome and the first prompt, then commands
-// continue inline. The explorer is `vf explore`. --no-interactive leaves the
+// Bare `vf` prints the welcome once; the prompt and commands continue inline.
+// The explorer is `vf explore`. --no-interactive leaves the
 // static banner alone and returns to the shell.
 func runHome(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
@@ -50,11 +50,11 @@ func runHome(cmd *cobra.Command) error {
 		return cmd.Help()
 	}
 	state := signInState(cmd)
-	if !inPrompt && interactive.IsInteractive(cmd) {
-		return runPrompt(cmd, u, out, state)
-	}
 	if _, err := fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out))); err != nil {
 		return err
+	}
+	if !inPrompt && interactive.IsInteractive(cmd) {
+		return runPrompt(cmd, u, out, state)
 	}
 	return nil
 }
@@ -68,24 +68,24 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	complete := prompt.Commands(cmd.Root(), homeWords)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
-	transcript := &prompt.Transcript{}
-	welcome := true
+	control, err := prompt.OpenControl(os.Getenv("VF_PROMPT_SOCKET"))
+	if err != nil {
+		return err
+	}
+	if control != nil {
+		defer control.Close()
+	}
 	for {
 		placeholder := `Try "workspace list"`
 		if !state.signed {
 			placeholder = `Try "auth login"`
 		}
-		var intro func(int, int) string
-		if welcome {
-			intro = func(width, rows int) string { return u.FittedBanner(homeBanner(state), width, rows) }
-		}
+		fmt.Fprintln(out)
 		line, ok, err := prompt.Read(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
 			Complete: complete, History: history, Placeholder: placeholder,
 			Keys:    homeKeys,
-			Intro:   intro,
-			Context: transcript.View,
-			Clear:   transcript.Clear,
+			Control: control,
 		})
 		if err != nil || !ok {
 			return err
@@ -95,8 +95,6 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if line == "" {
 			continue
 		}
-		transcript.Append(u.Muted(ui.Pointer.Symbol()) + " " + line + "\n")
-		welcome = false
 		if len(history) == 0 || history[len(history)-1] != line {
 			history = append(history, line)
 		}
@@ -105,7 +103,6 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if err != nil {
 			message := u.Status(ui.StatusFailed, "That line has a quote that is never closed")
 			fmt.Fprintln(cmd.ErrOrStderr(), message)
-			transcript.Append(message)
 			continue
 		}
 		if len(args) > 0 && args[0] == "vf" {
@@ -120,20 +117,18 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			// Erase saved lines as well: a later terminal expansion can pull
 			// the old welcome banner back into view from scrollback.
 			fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
-			transcript.Clear()
-			welcome = true
+			fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)))
 			continue
 		case "more":
 			if rest := output.TakeFolded(); rest != "" {
 				fmt.Fprint(out, rest)
-				transcript.Append(rest)
 			} else {
 				fmt.Fprintln(out, u.Muted("Nothing is folded away"))
 			}
 			continue
 		}
 		saveHistory(histFile, line)
-		transcript.Capture(ui.TerminalWidth(out), out, cmd.ErrOrStderr(), func(stdout, stderr io.Writer) { runLineTo(u, args, stdout, stderr) })
+		runLine(u, args)
 		state = signInState(cmd) // a line may have signed in or out
 	}
 }

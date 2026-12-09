@@ -25,11 +25,8 @@ type Options struct {
 	Complete    Completer // nil for no menu
 	History     []string  // earlier lines, oldest first, for ↑ and ↓
 	Placeholder string    // shown faint while the line is empty
-	// Intro draws a live welcome panel above the first prompt when supplied.
-	Intro func(width, rows int) string
-	// Context contains completed command output, separate from editable UI.
-	Context func(width, rows, offset int) string
-	Clear   func()
+	// Control accepts optional session-local integration requests.
+	Control *Controller
 	// Keys enter a word of their own when pressed on an empty line, as if
 	// it were typed and run: {"ctrl+o": "more"}.
 	Keys map[string]string
@@ -42,9 +39,7 @@ const maxRows = 8
 // Read shows the prompt and returns the line that was entered. ok is false
 // when the person left instead: Ctrl-D, or Ctrl-C twice, on an empty line.
 //
-// Editable UI is confined to an alternate screen. Completed commands retain
-// their one-line echo and actual output in normal scrollback; Context displays
-// the recent transcript alongside the next input without making it editable.
+// Editable UI is drawn inline. Output stays in the normal terminal buffer.
 func Read(opts Options) (line string, ok bool, err error) {
 	m := newModel(opts)
 	final, err := runTerminal(m, opts)
@@ -444,7 +439,7 @@ func (m *model) View() string {
 	if m.searching {
 		row = u.Accent(pointer) + " " + m.searchRow()
 	}
-	if m.height > 0 && m.height < 3 {
+	if w < 4 || m.height > 0 && m.height < 3 {
 		return ansi.Truncate(row, max(w, 1), "")
 	}
 	if pad := inner - lipgloss.Width(row); pad > 0 {
@@ -497,7 +492,7 @@ var shortcutKeys = [][2]string{
 	{"/ or tab", "all commands"},
 	{"↑ ↓", "menu or history"},
 	{"ctrl-r", "search history"},
-	{"pgup / pgdown", "scroll command output"},
+	{"wheel / ⇧PgUp", "terminal scrollback"},
 	{"ctrl-l", "clear output; keep draft"},
 	{"enter", "run, or finish a word"},
 	{"esc", "hide the menu"},
