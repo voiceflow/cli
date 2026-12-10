@@ -5,9 +5,43 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestControlContextDoesNotConsumeOrReplaceAnEditedPrompt(t *testing.T) {
+	directory, err := os.MkdirTemp("/tmp", "vf-context-control-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(directory)
+	c, err := OpenControl(filepath.Join(directory, "prompt.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	got := make(chan string, 1)
+	c.SetContextHandler(func(value json.RawMessage) error { got <- string(value); return nil })
+	// The context control works while a command is running, when prompt requests
+	// are intentionally paused. It never asks the input model to redraw or quit.
+	conn, err := net.Dial("unix", c.listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	json.NewEncoder(conn).Encode(map[string]any{"type": "context", "context": map[string]string{"workspaceID": "w"}})
+	var reply map[string]string
+	if err := json.NewDecoder(conn).Decode(&reply); err != nil {
+		t.Fatal(err)
+	}
+	if reply["status"] != "accepted" || !strings.Contains(<-got, "workspaceID") {
+		t.Fatal(reply)
+	}
+	if c.active {
+		t.Fatal("context update activated the prompt")
+	}
+}
 
 func controlCall(t *testing.T, c *Controller, command string) <-chan string {
 	t.Helper()

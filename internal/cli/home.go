@@ -7,6 +7,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -82,6 +83,16 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	inPrompt = true
 	defer func() { inPrompt = false }()
 
+	session := &sessionContext{out: out, marked: os.Getenv("VF_PROMPT_SOCKET") != ""}
+	if initial := os.Getenv("VF_PROMPT_CONTEXT"); initial != "" {
+		var value SessionContext
+		if json.Unmarshal([]byte(initial), &value) == nil {
+			_ = session.set(value)
+		}
+	} else {
+		_ = session.set(SessionContext{})
+	}
+	addSessionContext(cmd.Root(), session)
 	complete := prompt.Commands(cmd.Root(), homeWords)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
@@ -90,6 +101,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		return err
 	}
 	if control != nil {
+		control.SetContextHandler(session.control)
 		defer control.Close()
 	}
 	for {
@@ -145,7 +157,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			continue
 		}
 		saveHistory(histFile, line)
-		runLine(u, args)
+		runLineContextTo(u, args, os.Stdout, os.Stderr, session)
 		state = signInState(cmd) // a line may have signed in or out
 	}
 }
@@ -159,6 +171,9 @@ func runLine(u *ui.UI, args []string) {
 }
 
 func runLineTo(u *ui.UI, args []string, stdout, stderr io.Writer) {
+	runLineContextTo(u, args, stdout, stderr, nil)
+}
+func runLineContextTo(u *ui.UI, args []string, stdout, stderr io.Writer, session *sessionContext) {
 	output.ResetAgentMode()
 	output.SetFold(foldLines()) // a result taller than the screen folds (output/fold.go)
 	defer output.SetFold(0)
@@ -174,6 +189,8 @@ func runLineTo(u *ui.UI, args []string, stdout, stderr io.Writer) {
 		return
 	}
 	setPromptHelp(root, u)
+	addSessionContext(root, session)
+	applySessionContext(root, args, session)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	root.SetArgs(args)

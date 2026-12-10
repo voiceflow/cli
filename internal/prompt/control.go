@@ -17,18 +17,29 @@ import (
 // Controller is a session-local integration. Only the native model may accept
 // a request: a user's draft and a running command are never interrupted.
 type Controller struct {
-	mu        sync.Mutex
-	active    bool
-	requests  chan *controlRequest
-	readDone  chan struct{}
-	done      chan struct{}
-	listener  net.Listener
-	closeOnce sync.Once
+	mu             sync.Mutex
+	active         bool
+	requests       chan *controlRequest
+	readDone       chan struct{}
+	done           chan struct{}
+	listener       net.Listener
+	closeOnce      sync.Once
+	contextHandler func(json.RawMessage) error
 }
 type controlRequest struct {
-	Command string `json:"command"`
-	Run     bool   `json:"run"`
+	Type    string          `json:"type,omitempty"`
+	Context json.RawMessage `json:"context,omitempty"`
+	Command string          `json:"command"`
+	Run     bool            `json:"run"`
 	reply   chan string
+}
+
+// Context updates are independent of prompt editing. They affect the next
+// command, preserving an edited draft and any currently running request.
+func (c *Controller) SetContextHandler(handler func(json.RawMessage) error) {
+	c.mu.Lock()
+	c.contextHandler = handler
+	c.mu.Unlock()
 }
 
 func OpenControl(path string) (*Controller, error) {
@@ -108,7 +119,21 @@ func (c *Controller) handle(conn net.Conn) {
 	var request controlRequest
 	decode := json.NewDecoder(io.LimitReader(conn, 32768))
 	decode.DisallowUnknownFields()
-	if decode.Decode(&request) != nil || request.Command == "" || len(request.Command) > 8000 || strings.ContainsAny(request.Command, "\r\n\x00\x1b") {
+	if decode.Decode(&request) != nil {
+		return
+	}
+	if request.Type == "context" && len(request.Context) > 0 && request.Command == "" && !request.Run {
+		c.mu.Lock()
+		handler := c.contextHandler
+		c.mu.Unlock()
+		status := "busy"
+		if handler != nil && handler(request.Context) == nil {
+			status = "accepted"
+		}
+		_ = json.NewEncoder(conn).Encode(map[string]string{"status": status})
+		return
+	}
+	if request.Type != "" || len(request.Context) > 0 || request.Command == "" || len(request.Command) > 8000 || strings.ContainsAny(request.Command, "\r\n\x00\x1b") {
 		return
 	}
 	request.reply = make(chan string, 1)
