@@ -14,7 +14,6 @@ import (
 	"os/signal"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/interactive"
@@ -61,11 +60,6 @@ func writeWelcome(out io.Writer, banner string, marked bool) error {
 // The explorer is `vf explore`. --no-interactive leaves the
 // static banner alone and returns to the shell.
 func runHome(cmd *cobra.Command) error {
-	// The browser host owns a fixed black surface. Background probing can time
-	// out before its display attaches and leave late replies in the gated PTY.
-	if os.Getenv("VF_HOSTED_AUTH_REQUIRED") == "1" {
-		lipgloss.SetHasDarkBackground(true)
-	}
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
 	if !u.Decorated() {
