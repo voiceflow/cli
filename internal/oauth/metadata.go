@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -77,6 +78,17 @@ func requireSecure(what, raw string) error {
 		}
 	}
 	return fmt.Errorf("%s %q must use https", what, raw)
+}
+
+// secureRedirects is an http.Client CheckRedirect policy that applies
+// requireSecure to every hop, so an https endpoint cannot redirect a code,
+// refresh token, or discovery request onto plain http. It keeps the default
+// limit of 10 redirects.
+func secureRedirects(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return requireSecure("redirect target", req.URL.String())
 }
 
 func isLoopbackHost(host string) bool {

@@ -78,7 +78,7 @@ var callbackPorts = []int{51330, 51331, 51332, 51333}
 
 // httpClient is the client used for all authorization server calls. It is a
 // package variable so tests can point it at an httptest server.
-var httpClient = &http.Client{Timeout: 30 * time.Second}
+var httpClient = &http.Client{Timeout: 30 * time.Second, CheckRedirect: secureRedirects}
 
 // refreshMu serialises token refreshes within a process.
 var refreshMu sync.Mutex

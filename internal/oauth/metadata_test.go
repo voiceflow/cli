@@ -163,6 +163,29 @@ func TestDiscoverRejectsACleartextEndpoint(t *testing.T) {
 	}
 }
 
+func TestDiscoverRefusesARedirectToCleartext(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://auth.example.com"+r.URL.Path, http.StatusFound)
+	}))
+	defer server.Close()
+
+	client := &http.Client{CheckRedirect: secureRedirects}
+	if _, err := fetchMetadata(context.Background(), client, server.URL); err == nil ||
+		!strings.Contains(err.Error(), "must use https") {
+		t.Errorf("fetchMetadata error = %v, want the redirect to http refused", err)
+	}
+}
+
+func TestSecureRedirectsKeepsARedirectLimit(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "https://auth.test/next", nil)
+	if err := secureRedirects(req, make([]*http.Request, 10)); err == nil {
+		t.Error("expected the 11th redirect to be refused")
+	}
+	if err := secureRedirects(req, make([]*http.Request, 9)); err != nil {
+		t.Errorf("secureRedirects: %v, want an https hop under the limit allowed", err)
+	}
+}
+
 func TestDiscoverRejectsAMissingIssuer(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

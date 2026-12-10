@@ -118,3 +118,18 @@ func TestRefreshTokensRefusesACleartextEndpoint(t *testing.T) {
 		t.Errorf("refreshTokens error = %v, want the http endpoint refused", err)
 	}
 }
+
+func TestPostTokenRefusesARedirectToCleartext(t *testing.T) {
+	// A 307 replays the POST body, so following it would send the refresh
+	// token over plain http.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://auth.example.com/token", http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+
+	client := &http.Client{CheckRedirect: secureRedirects}
+	_, err := refreshTokens(context.Background(), client, server.URL, "client-1", "rt", "", "")
+	if err == nil || !strings.Contains(err.Error(), "must use https") {
+		t.Errorf("refreshTokens error = %v, want the redirect to http refused", err)
+	}
+}
