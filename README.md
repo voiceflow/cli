@@ -494,6 +494,7 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`search`](docs/vf_transcript_search.md) - Search transcripts
 * [`grep`](docs/vf_transcript_grep.md) - Grep transcripts
 * [`get`](docs/vf_transcript_get.md) - Get transcript
+* [`delete`](docs/vf_transcript_delete.md) - Delete transcript
 * [`files`](docs/vf_transcript_files.md) - List transcript files
 * [`query-logs`](docs/vf_transcript_query-logs.md) - Query transcript logs
 

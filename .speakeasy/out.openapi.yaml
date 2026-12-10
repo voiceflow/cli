@@ -7265,7 +7265,7 @@ paths:
         mcp:
           tool: voiceflow_transcript
           toolDescription: |-
-            Read and search post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
+            Read, search and delete post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
             Predecessor: read the project first.
             Successor: run evaluations on the selected transcripts; or head back to the build surfaces (playbooks, functions, and so on) once root cause is identified.
           operation: search
@@ -7311,7 +7311,7 @@ paths:
         mcp:
           tool: voiceflow_transcript
           toolDescription: |-
-            Read and search post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
+            Read, search and delete post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
             Predecessor: read the project first.
             Successor: run evaluations on the selected transcripts; or head back to the build surfaces (playbooks, functions, and so on) once root cause is identified.
           operation: grep
@@ -7357,7 +7357,7 @@ paths:
         mcp:
           tool: voiceflow_transcript
           toolDescription: |-
-            Read and search post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
+            Read, search and delete post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
             Predecessor: read the project first.
             Successor: run evaluations on the selected transcripts; or head back to the build surfaces (playbooks, functions, and so on) once root cause is identified.
           operation: get
@@ -7426,6 +7426,50 @@ paths:
         - Transcript
       security:
         - token: []
+  /v1/stable/transcript/{transcriptID}:
+    delete:
+      operationId: StableTranscriptController_delete
+      x-vf:
+        mcp:
+          tool: voiceflow_transcript
+          toolDescription: |-
+            Read, search and delete post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
+            Predecessor: read the project first.
+            Successor: run evaluations on the selected transcripts; or head back to the build surfaces (playbooks, functions, and so on) once root cause is identified.
+          operation: delete
+          operationDescription: |-
+            WHAT — Delete a transcript permanently, along with its logs, files and evaluation results. This cannot be undone.
+            USE WHEN — You must remove a conversation's data for good, for example to honor a data-deletion (GDPR) request.
+            BEFORE — voiceflow_transcript.search or voiceflow_transcript.get to confirm this is the right transcript.
+        cli:
+          command: transcript delete
+      x-speakeasy-group: transcript
+      x-speakeasy-name-override: delete
+      summary: Delete transcript
+      description: Permanently delete a transcript and everything stored with it.
+      parameters:
+        - name: transcriptID
+          required: true
+          in: path
+          schema:
+            type: string
+        - name: projectID
+          required: true
+          in: query
+          schema:
+            type: string
+            description: The ID of the project to operate on.
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StableDeleteResponse'
+      tags:
+        - Transcript
+      security:
+        - token: []
   /v1/stable/transcript/{transcriptID}/files:
     get:
       operationId: StableTranscriptController_files
@@ -7433,7 +7477,7 @@ paths:
         mcp:
           tool: voiceflow_transcript
           toolDescription: |-
-            Read and search post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
+            Read, search and delete post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
             Predecessor: read the project first.
             Successor: run evaluations on the selected transcripts; or head back to the build surfaces (playbooks, functions, and so on) once root cause is identified.
           operation: files
@@ -7476,7 +7520,7 @@ paths:
         mcp:
           tool: voiceflow_transcript
           toolDescription: |-
-            Read and search post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
+            Read, search and delete post-hoc transcripts of live conversations. Searchable by date range, tags, custom transcript properties, and evaluation results. The transcript surface is the heart of the iterate loop — it's where you see what actually happened so you can fix the build.
             Predecessor: read the project first.
             Successor: run evaluations on the selected transcripts; or head back to the build surfaces (playbooks, functions, and so on) once root cause is identified.
           operation: query_logs
