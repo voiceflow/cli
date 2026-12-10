@@ -25,6 +25,8 @@ type Options struct {
 	Complete    Completer // nil for no menu
 	History     []string  // earlier lines, oldest first, for ↑ and ↓
 	Placeholder string    // shown faint while the line is empty
+	// Control accepts optional session-local integration requests.
+	Control *Controller
 	// Keys enter a word of their own when pressed on an empty line, as if
 	// it were typed and run: {"ctrl+o": "more"}.
 	Keys map[string]string
@@ -37,12 +39,10 @@ const maxRows = 8
 // Read shows the prompt and returns the line that was entered. ok is false
 // when the person left instead: Ctrl-D, or Ctrl-C twice, on an empty line.
 //
-// The prompt is drawn inline, under whatever is already on screen, and
-// replaced by a one-line echo of what was entered, so the scrollback reads
-// like a shell session.
+// Editable UI is drawn inline. Output stays in the normal terminal buffer.
 func Read(opts Options) (line string, ok bool, err error) {
 	m := newModel(opts)
-	final, err := tea.NewProgram(m, tea.WithInput(opts.In), tea.WithOutput(opts.Out)).Run()
+	final, err := runTerminal(m, opts)
 	if err != nil {
 		return "", false, err
 	}
@@ -54,6 +54,7 @@ type model struct {
 	ui       *ui.UI
 	input    textinput.Model
 	width    int
+	height   int
 	complete Completer
 	keys     map[string]string
 
@@ -84,14 +85,14 @@ func newModel(o Options) *model {
 	if o.UI.Colored() {
 		in.PlaceholderStyle = in.PlaceholderStyle.Faint(true)
 	}
-	in.Cursor.SetMode(cursor.CursorStatic)
+	in.Cursor.SetMode(cursor.CursorBlink)
 	in.Focus()
 	m := &model{ui: o.UI, input: in, width: o.Width, complete: o.Complete, keys: o.Keys, history: o.History, histAt: len(o.History)}
 	m.resize()
 	return m
 }
 
-func (m *model) Init() tea.Cmd { return nil }
+func (m *model) Init() tea.Cmd { return textinput.Blink }
 
 // boxWidth matches the home banner's, so the two boxes line up, but never
 // wider than the terminal: a wrapped line breaks inline redraws.
@@ -111,7 +112,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
+		m.height = msg.Height
 		m.resize()
+		m.top = max(0, min(m.top, m.sel))
+		if m.sel >= m.top+m.menuRows() {
+			m.top = m.sel - m.menuRows() + 1
+		}
 		return m, nil
 	case tea.KeyMsg:
 		return m.key(msg)
@@ -138,6 +144,8 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.quit(false)
 	}
 	switch key {
+	case "ctrl+l":
+		return m, tea.ClearScreen
 	case "?":
 		if empty {
 			m.help = !m.help
@@ -305,8 +313,8 @@ func (m *model) move(d int) {
 	switch {
 	case m.sel < m.top:
 		m.top = m.sel
-	case m.sel >= m.top+maxRows:
-		m.top = m.sel - maxRows + 1
+	case m.sel >= m.top+m.menuRows():
+		m.top = m.sel - m.menuRows() + 1
 	}
 }
 
@@ -431,6 +439,9 @@ func (m *model) View() string {
 	if m.searching {
 		row = u.Accent(pointer) + " " + m.searchRow()
 	}
+	if w < 4 || m.height > 0 && m.height < 3 {
+		return ansi.Truncate(row, max(w, 1), "")
+	}
 	if pad := inner - lipgloss.Width(row); pad > 0 {
 		row += strings.Repeat(" ", pad)
 	}
@@ -450,7 +461,17 @@ func (m *model) View() string {
 	default:
 		lines = append(lines, "  "+u.Muted(m.footer()))
 	}
+	if m.height > 0 && len(lines) > m.height {
+		lines = lines[:m.height]
+	}
 	return strings.Join(lines, "\n")
+}
+
+func (m *model) menuRows() int {
+	if m.height > 0 {
+		return max(1, min(maxRows, m.height-4))
+	}
+	return maxRows
 }
 
 // footer is the one muted line under the box when no menu is open: how to
@@ -471,6 +492,8 @@ var shortcutKeys = [][2]string{
 	{"/ or tab", "all commands"},
 	{"↑ ↓", "menu or history"},
 	{"ctrl-r", "search history"},
+	{"wheel / ⇧PgUp", "terminal scrollback"},
+	{"ctrl-l", "clear output; keep draft"},
 	{"enter", "run, or finish a word"},
 	{"esc", "hide the menu"},
 	{"ctrl-c", "clear; twice exits"},
@@ -519,7 +542,7 @@ func (m *model) shortcuts(w int) []string {
 // in the accent color, what each one does muted beside it.
 func (m *model) menu(w int) []string {
 	u := m.ui
-	end := min(m.top+maxRows, len(m.suggestions))
+	end := min(m.top+m.menuRows(), len(m.suggestions))
 	shown := m.suggestions[m.top:end]
 
 	labelWidth := 0

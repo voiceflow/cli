@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Wordmark is Voiceflow's ASCII wordmark, verbatim from the browser-console
@@ -64,7 +65,7 @@ const (
 //
 // From 78 columns the box has two columns, which keeps the common 80-column
 // terminal on the full layout. Narrower, the sections stack under the account
-// line, and below 49 columns the wordmark is left out because it would wrap.
+// line, and narrow terminals clip the wordmark rather than wrapping or scaling it.
 func (u *UI) Banner(b Banner, width int) string {
 	w := BoxWidth(width)
 	inner := w - 2 - 2*bannerPadX
@@ -76,9 +77,10 @@ func (u *UI) Banner(b Banner, width int) string {
 		left = append(left, u.account(b.Account, wordmarkWidth)...)
 		rows = joinColumns(left, wordmarkWidth, u.sections(b.Sections, rightWidth))
 	} else {
-		if inner >= wordmarkWidth {
-			rows = append(u.wordmark(), "")
+		for _, line := range u.wordmark() {
+			rows = append(rows, ansi.Truncate(line, inner, ""))
 		}
+		rows = append(rows, "")
 		rows = append(rows, u.account(b.Account, inner)...)
 		rows = append(rows, "")
 		rows = append(rows, u.sections(b.Sections, inner)...)
@@ -89,6 +91,13 @@ func (u *UI) Banner(b Banner, width int) string {
 		lines = append(lines, u.boxRow(r, inner))
 	}
 	lines = append(lines, u.boxRow("", inner), u.Accent("╰"+strings.Repeat("─", w-2)+"╯"))
+	// The native prompt supports very narrow panes too. Preserve each graphic
+	// row at its original scale instead of letting a terminal wrap the box.
+	if width > 0 && width < w {
+		for i, line := range lines {
+			lines[i] = ansi.Truncate(line, width, "")
+		}
+	}
 	return strings.Join(lines, "\n")
 }
 

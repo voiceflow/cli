@@ -75,6 +75,26 @@ go install github.com/voiceflow/cli/cmd/vf@latest
 Download pre-built binaries for your platform from the [releases page](https://github.com/voiceflow/cli/releases).
 <!-- No CLI Installation [installation] -->
 
+## Context in the interactive shell
+
+Inside bare `vf`, choose defaults for that shell with:
+
+```text
+context use --workspace-id <id> --project-id <id> --environment-alias main
+context show
+agent get
+context clear
+```
+
+Commands use those defaults only for flags they support. Explicit flags override
+them for a single command. Changing workspace clears the selected agent and
+environment; changing agent clears the environment. Context belongs to the
+running shell and does not change the machine's saved CLI configuration.
+
+An embedding using the private prompt socket can update context without
+replacing a draft or interrupting a running command. Structured context markers
+let the embedding follow native changes and restore the same context on reconnect.
+
 ## Quickstart: zero to a talking agent
 
 Runnable end to end by a person or by a coding agent. You need credentials and [`jq`](https://jqlang.org) (used only to pull IDs out of the JSON responses). At a terminal, `vf auth login` signs you in through the browser and stores the session for you (see [Browser sign-in](#browser-sign-in-oauth2)). For scripts, CI, and coding agents, create a **personal access token** in Voiceflow under **Settings → Access tokens** (tokens start with `vfp_`; they expire, default 30 days), then:
@@ -964,3 +984,12 @@ While we value open-source contributions to this CLI, this library is generated 
 We look forward to hearing your feedback. Feel free to open a PR or an issue with a proof of concept and we'll do our best to include it in a future release. 
 
 ### CLI Created by [Speakeasy](https://www.speakeasy.com/?utm_source=github-com/voiceflow/cli&utm_campaign=cli)
+
+### Hosted terminal authorization
+
+A host may set `VF_HOSTED_AUTH_SOCKET` to its private Unix datagram socket
+when embedding the interactive CLI. `auth login`, `auth signup` and `auth logout`
+then send only their intent to that host; browser authorization and credential
+injection belong to the host. The native prompt, history and process continue
+unchanged. Manual token entry is unavailable through hosted auth commands.
+Without this opt-in, standalone CLI authentication is unchanged.

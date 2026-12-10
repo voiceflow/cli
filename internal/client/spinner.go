@@ -27,6 +27,7 @@ const spinnerDelay = 300 * time.Millisecond
 // Only at a terminal: never in a pipe, in agent mode or with TERM=dumb, and
 // not with --debug or --dry-run, which write their own lines to stderr.
 func WrapClientForSpinner(cmd *cobra.Command, inner HTTPClient) HTTPClient {
+	inner = WrapClientForProfiler(cmd, inner)
 	if IsDebug(cmd) || IsDryRun(cmd) {
 		return inner
 	}

@@ -358,7 +358,9 @@ func TestQuestionMarkTogglesShortcuts(t *testing.T) {
 	m := testModel().press(quest)
 	view := m.View()
 	for _, want := range []string{
-		"  / or tab  " + "all commands",
+		"  / or tab       all commands",
+		"wheel / ⇧PgUp  terminal scrollback",
+		"ctrl-l         clear output; keep draft",
 		"ctrl-c      clear; twice exits",
 		"vf explore  full-screen explorer",
 	} {

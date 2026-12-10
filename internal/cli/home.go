@@ -7,6 +7,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -37,13 +38,27 @@ var homeKeys = map[string]string{"ctrl+o": "more"}
 // opening a second prompt inside the first.
 var inPrompt bool
 
+// Optional terminal-host integration marks just the welcome's buffer rows.
+// Terminals that do not handle these OSC markers ignore them.
+const welcomeStart = "\x1b]1337;vf-welcome;start\x07"
+const welcomeEnd = "\x1b]1337;vf-welcome;end\x07"
+
+func writeWelcome(out io.Writer, banner string, marked bool) error {
+	if marked {
+		// End at the next line's first cell so the boundary follows reflow.
+		_, err := fmt.Fprint(out, welcomeStart+banner+"\n"+welcomeEnd)
+		return err
+	}
+	_, err := fmt.Fprintln(out, banner)
+	return err
+}
+
 // runHome prints the home banner, then opens the home prompt when someone can
 // type into it; or prints help where no one is there to see a box.
 //
-// Bare `vf` used to open the full-screen explorer. The banner and prompt are
-// inline instead, in the scrollback, as DESIGN.md asks; the explorer is
-// `vf explore`. --no-interactive, or stdin that is not a terminal, leaves the
-// banner alone and returns to the shell.
+// Bare `vf` prints the welcome once; the prompt and commands continue inline.
+// The explorer is `vf explore`. --no-interactive leaves the
+// static banner alone and returns to the shell.
 func runHome(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
@@ -51,13 +66,19 @@ func runHome(cmd *cobra.Command) error {
 		return cmd.Help()
 	}
 	state := signInState(cmd)
-	if _, err := fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out))); err != nil {
+	interactiveHome := !inPrompt && interactive.IsInteractive(cmd)
+	banner := u.Banner(homeBanner(state), ui.TerminalWidth(out))
+	if err := writeWelcome(out, banner, interactiveHome); err != nil {
 		return err
 	}
-	if inPrompt || !interactive.IsInteractive(cmd) {
-		return nil
+	if interactiveHome {
+		if err := waitHostedAuthentication(cmd); err != nil {
+			return err
+		}
+		state = signInState(cmd)
+		return runPrompt(cmd, u, out, state)
 	}
-	return runPrompt(cmd, u, out, state)
+	return nil
 }
 
 // runPrompt reads a line, runs it as a vf command, and repeats until the
@@ -66,9 +87,28 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	inPrompt = true
 	defer func() { inPrompt = false }()
 
+	session := &sessionContext{out: out, marked: os.Getenv("VF_PROMPT_SOCKET") != ""}
+	if initial := os.Getenv("VF_PROMPT_CONTEXT"); initial != "" {
+		var value SessionContext
+		if json.Unmarshal([]byte(initial), &value) == nil {
+			_ = session.set(value)
+		}
+	} else {
+		_ = session.set(SessionContext{})
+	}
+	addHostedAuth(cmd.Root())
+	addSessionContext(cmd.Root(), session)
 	complete := prompt.Commands(cmd.Root(), homeWords)
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
+	control, err := prompt.OpenControl(os.Getenv("VF_PROMPT_SOCKET"))
+	if err != nil {
+		return err
+	}
+	if control != nil {
+		control.SetContextHandler(session.control)
+		defer control.Close()
+	}
 	for {
 		placeholder := `Try "workspace list"`
 		if !state.signed {
@@ -78,7 +118,8 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		line, ok, err := prompt.Read(prompt.Options{
 			UI: u, In: os.Stdin, Out: out, Width: ui.TerminalWidth(out),
 			Complete: complete, History: history, Placeholder: placeholder,
-			Keys: homeKeys,
+			Keys:    homeKeys,
+			Control: control,
 		})
 		if err != nil || !ok {
 			return err
@@ -94,7 +135,8 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 
 		args, err := prompt.SplitArgs(line)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "That line has a quote that is never closed"))
+			message := u.Status(ui.StatusFailed, "That line has a quote that is never closed")
+			fmt.Fprintln(cmd.ErrOrStderr(), message)
 			continue
 		}
 		if len(args) > 0 && args[0] == "vf" {
@@ -106,8 +148,10 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		case "exit", "quit":
 			return nil
 		case "clear":
-			fmt.Fprint(out, "\x1b[H\x1b[2J")
-			fmt.Fprintln(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)))
+			// Erase saved lines as well: a later terminal expansion can pull
+			// the old welcome banner back into view from scrollback.
+			fmt.Fprint(out, "\x1b[3J\x1b[H\x1b[2J")
+			writeWelcome(out, u.Banner(homeBanner(state), ui.TerminalWidth(out)), true)
 			continue
 		case "more":
 			if rest := output.TakeFolded(); rest != "" {
@@ -118,7 +162,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			continue
 		}
 		saveHistory(histFile, line)
-		runLine(u, args)
+		runLineContextTo(u, args, os.Stdout, os.Stderr, session)
 		state = signInState(cmd) // a line may have signed in or out
 	}
 }
@@ -128,6 +172,13 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 // leaks from one line into the next. Errors print as main prints them, and
 // help is the prompt's shorter help (prompt_help.go).
 func runLine(u *ui.UI, args []string) {
+	runLineTo(u, args, os.Stdout, os.Stderr)
+}
+
+func runLineTo(u *ui.UI, args []string, stdout, stderr io.Writer) {
+	runLineContextTo(u, args, stdout, stderr, nil)
+}
+func runLineContextTo(u *ui.UI, args []string, stdout, stderr io.Writer, session *sessionContext) {
 	output.ResetAgentMode()
 	output.SetFold(foldLines()) // a result taller than the screen folds (output/fold.go)
 	defer output.SetFold(0)
@@ -139,10 +190,15 @@ func runLine(u *ui.UI, args []string) {
 	defer func() { _ = config.Init("vf", "VF") }()
 	root, err := NewRootCommand()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(stderr, err)
 		return
 	}
 	setPromptHelp(root, u)
+	addHostedAuth(root)
+	addSessionContext(root, session)
+	applySessionContext(root, args, session)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
 	root.SetArgs(args)
 	ctx, stop := interruptible()
 	defer stop()
@@ -151,9 +207,9 @@ func runLine(u *ui.UI, args []string) {
 	case err == nil:
 	case err.Error() == "": // already reported, as in main
 	case ctx.Err() != nil:
-		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
+		fmt.Fprintln(stderr, u.Status(ui.StatusFailed, "Canceled"))
 	default:
-		fmt.Fprintln(os.Stderr, err.Error())
+		fmt.Fprintln(stderr, err.Error())
 	}
 }
 
@@ -229,12 +285,14 @@ func signInState(cmd *cobra.Command) signIn {
 }
 
 func homeBanner(s signIn) ui.Banner {
+	var account ui.Line
 	start := []ui.Tip{
 		{Command: "vf workspace list", Does: "your workspaces"},
 		{Command: "vf explore", Does: "browse every command"},
 		{Command: "vf docs search <topic>", Does: "search the docs"},
 	}
 	if !s.signed {
+		account = ui.Line{Kind: s.kind, Text: s.text}
 		start = []ui.Tip{
 			{Command: "vf auth login", Does: "sign in with your browser"},
 			{Command: "vf auth signup", Does: "create an account"},
@@ -244,7 +302,7 @@ func homeBanner(s signIn) ui.Banner {
 	return ui.Banner{
 		Product: "Voiceflow CLI",
 		Version: Version,
-		Account: ui.Line{Kind: s.kind, Text: s.text},
+		Account: account,
 		Sections: []ui.Section{
 			{Heading: "Get started", Tips: start},
 			{
