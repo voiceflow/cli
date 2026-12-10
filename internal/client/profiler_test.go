@@ -104,3 +104,14 @@ func TestProfilerFailureCannotBreakHTTP(t *testing.T) {
 		t.Fatal("telemetry failure modified result")
 	}
 }
+
+func TestProfilerTemplatesStableConversationPaths(t *testing.T) {
+	for _, path := range []string{"/v1/stable/conversation/private-user", "/v1/conversation/user/private-user"} {
+		if strings.Contains(profilePath(path), "private-user") {
+			t.Fatal("conversation identity leaked")
+		}
+	}
+	if profilePath("/v1/stable/conversation/script") != "/v1/stable/conversation/script" {
+		t.Fatal("operation name lost")
+	}
+}

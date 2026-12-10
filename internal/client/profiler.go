@@ -70,10 +70,12 @@ func profileText(v any) string {
 // project IDs, custom query values or URL credentials in the profiler stream.
 func profilePath(path string) string {
 	parts := strings.Split(path, "/")
+	previous := ""
 	for i, part := range parts {
-		if i > 0 && (len(part) > 20 || (i > 1 && parts[i-1] == "user")) {
+		if i > 0 && (len(part) > 20 || (i > 1 && (previous == "user" || previous == "conversation" && part != "script" && part != "user"))) {
 			parts[i] = ":id"
 		}
+		previous = part
 	}
 	return strings.Join(parts, "/")
 }
