@@ -2,6 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"github.com/spf13/cobra"
 	"net"
 	"os"
 	"path/filepath"
@@ -58,5 +61,59 @@ func TestHostedAuthDelegatesIntentWithoutCredentials(t *testing.T) {
 	}
 	if cmd.RunE(cmd, nil) == nil {
 		t.Fatal("hosted login accepted a token outside browser authorization")
+	}
+}
+
+func TestHostedAuthenticationWaitsForVerifiedCredentialFile(t *testing.T) {
+	home, _ := isolate(t)
+	t.Setenv("VF_HOSTED_AUTH_REQUIRED", "1")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	var out bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetContext(ctx)
+	cmd.SetOut(&out)
+	done := make(chan error, 1)
+	go func() { done <- waitHostedAuthentication(cmd) }()
+	select {
+	case err := <-done:
+		t.Fatalf("signed-out gate returned before credentials: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	path := filepath.Join(home, ".config", "vf", "config.yaml")
+	writeFile(t, path+".next", "security:\n  token: hosted-fixture\n")
+	if err := os.Rename(path+".next", path); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "\x1b[?25l" {
+		t.Fatalf("gate rendered a composer: %q", out.String())
+	}
+	if !signInState(cmd).signed {
+		t.Fatal("verified credentials were not loaded")
+	}
+}
+
+func TestHostedAuthenticationGateHonorsCancellationAndDoesNotAffectNativeCLI(t *testing.T) {
+	isolate(t)
+	cmd := &cobra.Command{}
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	if err := waitHostedAuthentication(cmd); err != nil || out.Len() != 0 {
+		t.Fatal("ordinary native startup was gated", err)
+	}
+	t.Setenv("VF_HOSTED_AUTH_REQUIRED", "1")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	cmd.SetContext(ctx)
+	if err := waitHostedAuthentication(cmd); !errors.Is(err, context.Canceled) {
+		t.Fatalf("gate ignored cancellation: %v", err)
+	}
+	t.Setenv("VF_TOKEN", "native-fixture")
+	out.Reset()
+	if err := waitHostedAuthentication(cmd); err != nil || out.Len() != 0 {
+		t.Fatal("signed-in startup was gated", err)
 	}
 }

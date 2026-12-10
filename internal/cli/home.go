@@ -72,6 +72,10 @@ func runHome(cmd *cobra.Command) error {
 		return err
 	}
 	if interactiveHome {
+		if err := waitHostedAuthentication(cmd); err != nil {
+			return err
+		}
+		state = signInState(cmd)
 		return runPrompt(cmd, u, out, state)
 	}
 	return nil
