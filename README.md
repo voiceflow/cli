@@ -984,3 +984,12 @@ While we value open-source contributions to this CLI, this library is generated 
 We look forward to hearing your feedback. Feel free to open a PR or an issue with a proof of concept and we'll do our best to include it in a future release. 
 
 ### CLI Created by [Speakeasy](https://www.speakeasy.com/?utm_source=github-com/voiceflow/cli&utm_campaign=cli)
+
+### Hosted terminal authorization
+
+A host may set `VF_HOSTED_AUTH_SOCKET` to its private Unix datagram socket
+when embedding the interactive CLI. `auth login`, `auth signup` and `auth logout`
+then send only their intent to that host; browser authorization and credential
+injection belong to the host. The native prompt, history and process continue
+unchanged. Manual token entry is unavailable through hosted auth commands.
+Without this opt-in, standalone CLI authentication is unchanged.

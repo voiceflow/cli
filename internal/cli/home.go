@@ -92,6 +92,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	} else {
 		_ = session.set(SessionContext{})
 	}
+	addHostedAuth(cmd.Root())
 	addSessionContext(cmd.Root(), session)
 	complete := prompt.Commands(cmd.Root(), homeWords)
 	histFile := historyPath()
@@ -189,6 +190,7 @@ func runLineContextTo(u *ui.UI, args []string, stdout, stderr io.Writer, session
 		return
 	}
 	setPromptHelp(root, u)
+	addHostedAuth(root)
 	addSessionContext(root, session)
 	applySessionContext(root, args, session)
 	root.SetOut(stdout)
