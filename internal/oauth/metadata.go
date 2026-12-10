@@ -3,8 +3,10 @@ package oauth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -51,9 +53,50 @@ func metadataURL(issuer string) (string, error) {
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return "", fmt.Errorf("invalid issuer %q", issuer)
 	}
+	if err := requireSecure("issuer", issuer); err != nil {
+		return "", err
+	}
 	path := strings.TrimSuffix(u.Path, "/")
 	u.Path = "/.well-known/oauth-authorization-server" + path
 	return u.String(), nil
+}
+
+// requireSecure rejects an OAuth URL that would carry codes or tokens in
+// cleartext: it must be https, except on a loopback host for local
+// development.
+func requireSecure(what, raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("invalid %s %q", what, raw)
+	}
+	switch u.Scheme {
+	case "https":
+		return nil
+	case "http":
+		if isLoopbackHost(u.Hostname()) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s %q must use https", what, raw)
+}
+
+// secureRedirects is an http.Client CheckRedirect policy that applies
+// requireSecure to every hop, so an https endpoint cannot redirect a code,
+// refresh token, or discovery request onto plain http. It keeps the default
+// limit of 10 redirects.
+func secureRedirects(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return requireSecure("redirect target", req.URL.String())
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // discover fetches authorization server metadata for the issuer. It never
@@ -105,6 +148,18 @@ func fetchMetadata(ctx context.Context, hc *http.Client, issuer string) (Metadat
 	}
 	if md.AuthorizationEndpoint == "" || md.TokenEndpoint == "" {
 		return Metadata{}, fmt.Errorf("discovery document at %s is missing required endpoints", endpoint)
+	}
+	for _, ep := range []struct{ name, url string }{
+		{"authorization endpoint", md.AuthorizationEndpoint},
+		{"token endpoint", md.TokenEndpoint},
+		{"registration endpoint", md.RegistrationEndpoint},
+	} {
+		if ep.url == "" {
+			continue
+		}
+		if err := requireSecure(ep.name, ep.url); err != nil {
+			return Metadata{}, fmt.Errorf("discovery document at %s: %w", endpoint, err)
+		}
 	}
 	// RFC 8414 §3.3: the issuer in the document must be present and identical
 	// to the one the request was built from. Accepting a missing or different
