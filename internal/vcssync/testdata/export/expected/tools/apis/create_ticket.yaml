@@ -1,0 +1,27 @@
+version: vfa/v1
+kind: ApiTool
+metadata:
+  key: create_ticket
+spec:
+  name: Create ticket
+  description: Opens a support ticket
+  httpMethod: post
+  url: https://api.example.com/v1/tickets?source=voiceflow&priority={priority}
+  headers:
+    - key: Authorization
+      value: Bearer {token}
+    - key: X-Empty
+      value: ""
+  queryParameters: []
+  body:
+    type: raw-input
+    content: |-
+      {
+        "subject": "{subject}",
+        "body": "{body}"
+      }
+    contentType: json
+  inputs:
+    subject:
+      description: Ticket subject
+    body: {}

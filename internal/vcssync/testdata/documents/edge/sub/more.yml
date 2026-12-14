@@ -1,0 +1,7 @@
+version: vfa/v1
+kind: VariableList
+metadata: {key: variables}
+spec:
+  "2": {color: two}
+  "10": {color: ten}
+  big: {color: c, defaultValue: 123456789012345678901234}

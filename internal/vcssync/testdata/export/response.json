@@ -1,0 +1,359 @@
+{
+  "documents": [
+    {
+      "path": "variables.yaml",
+      "version": "vfa/v1",
+      "kind": "VariableList",
+      "metadata": {
+        "key": "variables"
+      },
+      "spec": {
+        "2": {
+          "color": "#000000",
+          "defaultValue": "true"
+        },
+        "10": {
+          "color": "#000000",
+          "defaultValue": "10"
+        },
+        "patient_email": {
+          "color": "#4F46E5",
+          "description": "This variable stores the email address the patient gave during intake, used for follow-up messages and appointment reminders.",
+          "defaultValue": ""
+        },
+        "Zeta": {
+          "color": "red",
+          "description": "key: value pairs # not a comment",
+          "defaultValue": "null"
+        },
+        "alpha": {
+          "color": "blue",
+          "defaultValue": "yes"
+        },
+        "_under": {
+          "color": "green",
+          "defaultValue": "- dash"
+        },
+        "octal": {
+          "color": "c",
+          "defaultValue": "0o17"
+        },
+        "floaty": {
+          "color": "c",
+          "defaultValue": "1.5e3"
+        },
+        "dotted": {
+          "color": "c",
+          "defaultValue": ".inf"
+        },
+        "quotes": {
+          "color": "c",
+          "description": "it's \"quoted\"",
+          "defaultValue": "say \"hi\""
+        },
+        "single": {
+          "color": "c",
+          "defaultValue": "it's"
+        },
+        "spaces": {
+          "color": "c",
+          "description": " leading space",
+          "defaultValue": "trailing space "
+        },
+        "multi": {
+          "color": "c",
+          "description": "line one\nline two\n",
+          "defaultValue": "no trailing\nnewline"
+        },
+        "keepend": {
+          "color": "c",
+          "description": "ends with blank lines\n\n\n"
+        },
+        "indented": {
+          "color": "c",
+          "description": "  indented first line\nsecond"
+        },
+        "control": {
+          "color": "c",
+          "description": "bell\u0007 and tab\tinside",
+          "defaultValue": "crlf\r\nline"
+        },
+        "unicode": {
+          "color": "c",
+          "description": "héllo wörld 🎉 emoji in a long line that keeps going past the eighty column limit for sure"
+        },
+        "marker": {
+          "color": "c",
+          "description": "--- looks like a document marker"
+        },
+        "markerline": {
+          "color": "c",
+          "description": "first\n--- second\n... third"
+        },
+        "colon": {
+          "color": "c",
+          "defaultValue": "ends with colon:"
+        },
+        "hash": {
+          "color": "c",
+          "defaultValue": "#hash"
+        },
+        "star": {
+          "color": "c",
+          "defaultValue": "*alias"
+        },
+        "empty": {
+          "color": ""
+        },
+        "longquoted": {
+          "color": "c",
+          "description": "\"This variable stores the email address the patient gave during intake, used for follow-up messages and appointment reminders. This variable stores the email address the patient gave during intake, used for follow-up messages and appointment reminders.\""
+        },
+        "longnolines": {
+          "color": "c",
+          "description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "longdq": {
+          "color": "c",
+          "description": "tab\there and a long line that will need folding inside double quotes This variable stores the email address the patient gave during intake, used for follow-up messages and appointment reminders."
+        },
+        "dqnewlines": {
+          "color": "c",
+          "description": "control\u0001 with\nnewlines and a long enough line to fold This variable stores the email address the patient gave during intake, used for follow-up messages and appointment reminders.\n\n  indented after blank\nend"
+        },
+        "spacenl": {
+          "color": "c",
+          "description": "space before \nnewline and after\n next line"
+        }
+      }
+    },
+    {
+      "path": "functions/lookup_patient/function.yaml",
+      "version": "vfa/v1",
+      "kind": "Function",
+      "metadata": {
+        "key": "lookup_patient"
+      },
+      "spec": {
+        "description": "Looks up a patient by email.",
+        "code": "export default async function main(args) {\n  const { email } = args.inputVars;\n  return { outputVars: { found: \"yes\" }, next: { path: \"success\" } };\n}\n",
+        "inputs": {
+          "0": {},
+          "email": {
+            "description": "The patient email"
+          }
+        },
+        "outputs": {
+          "found": {}
+        },
+        "paths": [
+          {
+            "name": "success",
+            "label": "Found"
+          },
+          {
+            "name": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "path": "tools/apis/create_ticket.yaml",
+      "version": "vfa/v1",
+      "kind": "ApiTool",
+      "metadata": {
+        "key": "create_ticket"
+      },
+      "spec": {
+        "name": "Create ticket",
+        "description": "Opens a support ticket",
+        "httpMethod": "post",
+        "url": "https://api.example.com/v1/tickets?source=voiceflow&priority={priority}",
+        "headers": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {token}"
+          },
+          {
+            "key": "X-Empty",
+            "value": ""
+          }
+        ],
+        "queryParameters": [],
+        "body": {
+          "type": "raw-input",
+          "content": "{\n  \"subject\": \"{subject}\",\n  \"body\": \"{body}\"\n}",
+          "contentType": "json"
+        },
+        "inputs": {
+          "subject": {
+            "description": "Ticket subject"
+          },
+          "body": {}
+        }
+      }
+    },
+    {
+      "path": "tests/books_appointment.yaml",
+      "version": "vfa/v1",
+      "kind": "Test",
+      "metadata": {
+        "key": "books_appointment"
+      },
+      "spec": {
+        "name": "Books an appointment",
+        "settings": {
+          "maxTurns": 10,
+          "temperature": 0.7,
+          "tiny": 0.000001,
+          "huge": 1e+21,
+          "negative": -5,
+          "flag": false,
+          "nothing": null,
+          "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "explicit key"
+        },
+        "turns": [
+          {
+            "type": "user",
+            "payload": {
+              "message": "I need to book an appointment for next Tuesday afternoon if anything is available please"
+            }
+          },
+          {
+            "type": "agent",
+            "payload": {},
+            "checks": [
+              {
+                "type": "response",
+                "payload": {
+                  "criteria": "The agent asks which clinic location the patient prefers, offering the three closest options.\nIt must not book without confirmation.\n\n    Indented example:\n      - one\n      - two\nAfter the example comes a final line that is long enough to need folding by the yaml library."
+                }
+              }
+            ]
+          },
+          {
+            "type": "simulation",
+            "payload": {
+              "persona": "Impatient caller",
+              "goal": "Get a slot today",
+              "x-note": "kept in export"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "prompts/greeting/prompt.yaml",
+      "version": "vfa/v1",
+      "kind": "Prompt",
+      "metadata": {
+        "key": "greeting"
+      },
+      "spec": {
+        "name": "Greeting",
+        "system": "# Role\nYou greet callers.\n\n- Be brief\n- Be kind\n",
+        "settings": {
+          "model": "gpt-4o",
+          "temperature": 0.2,
+          "maxTokens": 512
+        }
+      }
+    },
+    {
+      "path": "playbooks/triage/playbook.yaml",
+      "version": "vfa/v1",
+      "kind": "Playbook",
+      "metadata": {
+        "key": "triage"
+      },
+      "spec": {
+        "name": "Triage",
+        "description": "Routes callers",
+        "settings": {
+          "llm": {
+            "model": "claude",
+            "temperature": 0
+          },
+          "exitConditions": []
+        },
+        "instructions": "Ask what the caller needs.\nThen route them.",
+        "endTool": {
+          "enabled": true,
+          "description": "End the call"
+        },
+        "buttonTool": {
+          "enabled": false
+        },
+        "cardTool": {}
+      }
+    },
+    {
+      "path": "agent/agent.yaml",
+      "version": "vfa/v1",
+      "kind": "Agent",
+      "metadata": {
+        "key": "agent"
+      },
+      "spec": {
+        "prompt": "You are the front desk of Acme Clinic.",
+        "includeGuidelines": true,
+        "instructions": "Be helpful.\n",
+        "skipTurnTool": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "path": "agent/behavior.yaml",
+      "version": "vfa/v1",
+      "kind": "AgentBehavior",
+      "metadata": {
+        "key": "agent"
+      },
+      "spec": {
+        "llm": {
+          "model": "gpt-4o-mini",
+          "temperature": 0.3,
+          "maxTokens": null
+        },
+        "voice": {
+          "provider": "elevenlabs",
+          "voiceID": "21m00Tcm4TlvDq8ikWAM",
+          "speed": 1
+        }
+      }
+    },
+    {
+      "path": "agent/routing.yaml",
+      "version": "vfa/v1",
+      "kind": "AgentRouting",
+      "metadata": {
+        "key": "agent"
+      },
+      "spec": {
+        "playbooks": [
+          {
+            "playbook": "triage",
+            "description": "When the caller needs routing",
+            "requiredVariables": []
+          }
+        ],
+        "workflows": []
+      }
+    }
+  ],
+  "lock": {
+    "variable": {
+      "patient_email": {
+        "id": "65f1c0ffee",
+        "updatedAt": 1765700000000
+      }
+    },
+    "agent": {
+      "agent": {
+        "id": "a1",
+        "updatedAt": 1765700000001
+      }
+    }
+  }
+}

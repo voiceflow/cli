@@ -24,6 +24,7 @@ Realtime: Realtime gateway API service
   * [Authentication](#authentication)
   * [Browser sign-in (OAuth2)](#browser-sign-in-oauth2)
   * [Creating an account (signup)](#creating-an-account-signup)
+  * [Syncing an environment with Git (VFA)](#syncing-an-environment-with-git-vfa)
   * [Available Commands](#available-commands)
   * [Request Body Input](#request-body-input)
   * [Server Selection](#server-selection)
@@ -323,6 +324,47 @@ attribution parameters: `utm_source=voiceflow_cli`, `utm_medium=product`,
 `utm_campaign=cli_signup`, `utm_content=signup` or `login`, and `cli_agent`,
 which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 `none`.
+
+<!-- The section below is hand-written; it sits outside the generated markers so `speakeasy run` does not overwrite it. -->
+## Syncing an environment with Git (VFA)
+
+`vf sync` keeps an agent environment and a Git repository in step. The
+repository holds the environment as VFA (`vfa/v1`) YAML documents under
+`voiceflow/`, with function code, prompt text and instructions in sidecar files
+beside them. The server stores a lock per environment that maps document keys
+to resource IDs, so an import changes only what differs.
+
+```bash
+vf sync export                       # write the environment's draft to ./voiceflow
+vf sync documents ./voiceflow        # print the import request body, without sending it
+vf sync apply --name "Apply main $(git rev-parse --short HEAD)" --commit "$(git rev-parse HEAD)"
+```
+
+| Command | Does | Exit status |
+|---------|------|-------------|
+| [`vf sync export`](docs/vf_sync_export.md) | Writes the draft as VFA files (`--out`, default `./voiceflow`) | 0, 1 on failure, 2 on a usage error |
+| [`vf sync documents <directory>`](docs/vf_sync_documents.md) | Prints the documents as JSON (`--ref` reads a Git ref, `--name` prints the whole request body) | same |
+| [`vf sync apply`](docs/vf_sync_apply.md) | Imports `--in` (default `./voiceflow`) through a working environment named `--name`, publishes it and merges it into the environment, which puts it live | same; 0 when the branch syncs no environment or the commit is already applied |
+
+**Which project and environment.** `--project-id` defaults to `spec.projectID`
+in `voiceflow.yaml` in the working directory. The main environment syncs to the
+default branch and every other environment to `voiceflow/<alias>`; without
+`--environment-alias` the branch picks it (`GITHUB_REF_NAME` in GitHub Actions,
+with `VFA_DEFAULT_BRANCH` naming the default branch). On any other branch
+`apply` does nothing and `export` uses `main`.
+
+**Authentication and server.** Pass a token with `--token` or `VF_TOKEN`; a
+connected repository's workflow uses the Voiceflow API key in its `VF_TOKEN`
+secret. Without one, the `vf auth login` session or a stored token is used, and
+only for Voiceflow servers. The server is `--server-url` or `VF_SERVER_URL`,
+then `VFA_API_URL`, then `spec.api.url` in `voiceflow.yaml`. `VF_TOKEN`,
+`VFA_API_URL`, `GITHUB_REF_NAME` and `VFA_DEFAULT_BRANCH` are also read from
+`.env.local` in the working directory; variables already set win.
+
+`documents` and `apply` need the folder to be in a Git repository: they read
+untracked files but not ignored ones, and files under `.vfa/` are skipped.
+The files `export` writes match byte for byte the ones the repository
+template's earlier Node scripts (`yarn vfa:export`) wrote.
 
 <!-- Start Available Commands [operations] -->
 ## Available Commands

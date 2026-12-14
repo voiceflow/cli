@@ -1,0 +1,23 @@
+version: vfa/v1
+kind: ApiTool
+metadata: {key: edge_api}
+spec:
+  httpMethod: put
+  url: null
+  headers:
+    - {key: X-Num, value: 5}
+    - {key: X-Null}
+  body:
+    type: form-data
+    formData:
+      - {key: a, value: true}
+  inputs: {z: {description: Z}, a: {description: A}}
+---
+version: vfa/v1
+kind: ApiTool
+metadata: {key: edge_api2}
+spec:
+  name: 12
+  httpMethod: get
+  url: 42
+  body: {type: raw-input, content: 5, contentType: ''}

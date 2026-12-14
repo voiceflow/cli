@@ -1,0 +1,19 @@
+version: vfa/v1
+kind: Agent
+metadata: {key: agent}
+spec:
+  prompt: {file: shared/system.md}
+  includeGuidelines: "no"
+---
+version: vfa/v1
+kind: AgentBehavior
+metadata: {key: agent}
+spec: {voice: {speed: 1.25}}
+---
+version: vfa/v1
+kind: AgentRouting
+metadata: {key: agent}
+spec:
+  playbooks:
+    - playbook: edge_playbook
+      x-k: 1

@@ -1,0 +1,257 @@
+{
+  "documents": [
+    {
+      "version": "vfa/v1",
+      "kind": "VariableList",
+      "metadata": {
+        "key": "variables"
+      },
+      "spec": {
+        "2": {
+          "color": "two"
+        },
+        "10": {
+          "color": "ten"
+        },
+        "big": {
+          "color": "c",
+          "defaultValue": "1.2345678901234569e+23"
+        },
+        "num": {
+          "color": "42",
+          "defaultValue": "1.5"
+        },
+        "hex": {
+          "color": "c",
+          "defaultValue": "31"
+        },
+        "exp": {
+          "color": "c",
+          "defaultValue": "1000"
+        },
+        "bool": {
+          "color": "c",
+          "description": "yes",
+          "defaultValue": "true"
+        },
+        "tilde": {
+          "color": "c"
+        },
+        "octal": {
+          "color": "c",
+          "defaultValue": "12"
+        }
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "Function",
+      "metadata": {
+        "key": "edge_fn"
+      },
+      "spec": {
+        "description": "3",
+        "code": "module.exports = 1;\r\n",
+        "inputs": {
+          "2": {},
+          "10": {
+            "description": "ten"
+          },
+          "_z": {},
+          "a": {},
+          "Äpfel": {
+            "description": "umlaut"
+          },
+          "b": {
+            "description": "lower b"
+          },
+          "B": {
+            "description": "upper B"
+          }
+        },
+        "outputs": {},
+        "paths": [
+          {
+            "name": "ok",
+            "label": "7"
+          },
+          {
+            "name": "fail"
+          }
+        ]
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "ApiTool",
+      "metadata": {
+        "key": "edge_api"
+      },
+      "spec": {
+        "httpMethod": "put",
+        "url": null,
+        "headers": [
+          {
+            "key": "X-Num",
+            "value": "5"
+          },
+          {
+            "key": "X-Null",
+            "value": ""
+          }
+        ],
+        "queryParameters": [],
+        "body": {
+          "type": "form-data",
+          "formData": [
+            {
+              "key": "a",
+              "value": "true"
+            }
+          ]
+        },
+        "inputs": {
+          "a": {
+            "description": "A"
+          },
+          "z": {
+            "description": "Z"
+          }
+        }
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "ApiTool",
+      "metadata": {
+        "key": "edge_api2"
+      },
+      "spec": {
+        "name": "12",
+        "httpMethod": "get",
+        "url": "42",
+        "headers": [],
+        "queryParameters": [],
+        "body": {
+          "type": "raw-input",
+          "content": "5"
+        },
+        "inputs": {}
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "Test",
+      "metadata": {
+        "key": "edge_test"
+      },
+      "spec": {
+        "name": "99",
+        "settings": {
+          "2": 6,
+          "10": 5,
+          "_x": 4,
+          "<<": {
+            "temperature": 0.5
+          },
+          "a_b": 8,
+          "a-b": 7,
+          "ab": 10,
+          "aB": 9,
+          "Ab": 11,
+          "Äpfel": 3,
+          "apple": 2,
+          "nested": {
+            "y": [
+              {
+                "a": 2,
+                "b": 1
+              }
+            ],
+            "z": 1
+          },
+          "Zed": 1
+        },
+        "turns": [
+          {
+            "payload": {
+              "message": "hello"
+            },
+            "type": "user"
+          },
+          {
+            "checks": [],
+            "payload": {},
+            "type": "agent"
+          }
+        ]
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "Prompt",
+      "metadata": {
+        "key": "edge_prompt"
+      },
+      "spec": {
+        "settings": {
+          "maxTokens": 100,
+          "temperature": 0.5
+        },
+        "system": "You are a system prompt.\nWith \"quotes\" and \\ backslash and \u0001 control and   sep.\n"
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "Playbook",
+      "metadata": {
+        "key": "edge_playbook"
+      },
+      "spec": {
+        "endTool": {
+          "enabled": true
+        },
+        "instructions": "You are a system prompt.\nWith \"quotes\" and \\ backslash and \u0001 control and   sep.\n",
+        "name": "Edge"
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "Agent",
+      "metadata": {
+        "key": "agent"
+      },
+      "spec": {
+        "includeGuidelines": true,
+        "prompt": "You are a system prompt.\nWith \"quotes\" and \\ backslash and \u0001 control and   sep.\n"
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "AgentBehavior",
+      "metadata": {
+        "key": "agent"
+      },
+      "spec": {
+        "voice": {
+          "speed": 1.25
+        }
+      }
+    },
+    {
+      "version": "vfa/v1",
+      "kind": "AgentRouting",
+      "metadata": {
+        "key": "agent"
+      },
+      "spec": {
+        "playbooks": [
+          {
+            "playbook": "edge_playbook"
+          }
+        ],
+        "workflows": []
+      }
+    }
+  ]
+}

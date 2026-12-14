@@ -1,0 +1,6 @@
+version: vfa/v1
+kind: Prompt
+metadata: {key: edge_prompt}
+spec:
+  system: {file: shared/system.md}
+  settings: {temperature: .5, maxTokens: 1e2}

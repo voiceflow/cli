@@ -1,0 +1,13 @@
+version: vfa/v1
+kind: AgentBehavior
+metadata:
+  key: agent
+spec:
+  llm:
+    model: gpt-4o-mini
+    temperature: 0.3
+    maxTokens: null
+  voice:
+    provider: elevenlabs
+    voiceID: 21m00Tcm4TlvDq8ikWAM
+    speed: 1

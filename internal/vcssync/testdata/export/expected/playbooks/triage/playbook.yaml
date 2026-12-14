@@ -1,0 +1,20 @@
+version: vfa/v1
+kind: Playbook
+metadata:
+  key: triage
+spec:
+  name: Triage
+  description: Routes callers
+  settings:
+    llm:
+      model: claude
+      temperature: 0
+    exitConditions: []
+  instructions:
+    file: instructions.md
+  endTool:
+    enabled: true
+    description: End the call
+  buttonTool:
+    enabled: false
+  cardTool: {}

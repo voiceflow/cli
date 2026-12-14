@@ -47,6 +47,7 @@ vf [flags]
 * [vf mcp-tool](vf_mcp-tool.md)	 - Operations for mcp-tool
 * [vf playbook](vf_playbook.md)	 - Operations for playbook
 * [vf project](vf_project.md)	 - Operations for project
+* [vf sync](vf_sync.md)	 - Sync an agent environment with VFA files in a Git repository
 * [vf tool](vf_tool.md)	 - Operations for tool
 * [vf transcript](vf_transcript.md)	 - Operations for transcript
 * [vf variable](vf_variable.md)	 - Operations for variable
