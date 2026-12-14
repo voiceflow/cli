@@ -22072,6 +22072,9 @@ components:
         transcriptsPII:
           default: false
           type: boolean
+        transcriptsPIISkipWithoutInteraction:
+          default: false
+          type: boolean
     VersionSettingsFramework:
       type: object
       properties:
