@@ -38256,6 +38256,7 @@ components:
               type: array
               items:
                 type: string
+          additionalProperties: {}
       required:
         - type
         - payload
