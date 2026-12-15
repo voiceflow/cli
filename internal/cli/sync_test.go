@@ -83,7 +83,7 @@ func runVF(t *testing.T, args ...string) (stdout, stderr string, code int) {
 
 // recordedRequest is what the fake sync server received.
 type recordedRequest struct {
-	method, path, authorization, body string
+	method, uri, authorization, body string
 }
 
 func syncServer(t *testing.T, status int, body string, delay time.Duration) (*httptest.Server, *[]recordedRequest) {
@@ -91,7 +91,7 @@ func syncServer(t *testing.T, status int, body string, delay time.Duration) (*ht
 	var requests []recordedRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
-		requests = append(requests, recordedRequest{r.Method, r.URL.EscapedPath(), r.Header.Get("Authorization"), string(data)})
+		requests = append(requests, recordedRequest{r.Method, r.URL.RequestURI(), r.Header.Get("Authorization"), string(data)})
 		time.Sleep(delay)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -121,7 +121,7 @@ func TestSyncExportWritesTheExport(t *testing.T) {
 		t.Fatalf("stdout = %q, want %q", stdout, want)
 	}
 	if got := (*requests)[0]; got.method != http.MethodGet ||
-		got.path != "/v1alpha1/vcs/assistant/proj/environment/staging/sync/export" ||
+		got.uri != "/v1alpha1/vcs/sync/export?projectID=proj&environmentAlias=staging" ||
 		got.authorization != "Bearer VF.DM.key" {
 		t.Fatalf("request = %+v", got)
 	}
@@ -189,7 +189,7 @@ func TestSyncApplyImportsAndReports(t *testing.T) {
 	}
 	want := `{"environment":{"name":"VFA apply trunk abc1234"},"documents":[{"version":"vfa/v1","kind":"VariableList","metadata":{"key":"variables"},"spec":{"email":{"color":"blue"}}}],"commit":"abc1234"}`
 	if got := (*requests)[0]; got.method != http.MethodPost ||
-		got.path != "/v1alpha1/vcs/assistant/from-config/environment/main/sync/import" || got.body != want {
+		got.uri != "/v1alpha1/vcs/sync/import?projectID=from-config&environmentAlias=main" || got.body != want {
 		t.Fatalf("request = %+v", got)
 	}
 }

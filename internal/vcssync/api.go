@@ -14,10 +14,11 @@ import (
 	"github.com/voiceflow/cli/internal/output"
 )
 
-// The sync routes. :environmentAlias takes an environment ID or alias.
+// The sync routes. Both take the required query parameters projectID and
+// environmentAlias, an environment ID or alias, and reject any other key.
 const (
-	ExportRoute = "/v1alpha1/vcs/assistant/{assistantID}/environment/{environmentAlias}/sync/export"
-	ImportRoute = "/v1alpha1/vcs/assistant/{assistantID}/environment/{environmentAlias}/sync/import"
+	ExportRoute = "/v1alpha1/vcs/sync/export"
+	ImportRoute = "/v1alpha1/vcs/sync/import"
 )
 
 // HTTPClient sends requests; client.NewHTTPClient returns one with vf's
@@ -55,11 +56,8 @@ func (a *API) Endpoint(route, projectID, environment string) (*url.URL, error) {
 	if err != nil || base.Scheme == "" || base.Host == "" {
 		return nil, fmt.Errorf("invalid API URL: %s", a.BaseURL)
 	}
-	escaped := strings.NewReplacer(
-		"{assistantID}", encodeURIComponent(projectID),
-		"{environmentAlias}", encodeURIComponent(environment),
-	).Replace(route)
-	return url.Parse(base.Scheme + "://" + base.Host + escaped)
+	query := "projectID=" + encodeURIComponent(projectID) + "&environmentAlias=" + encodeURIComponent(environment)
+	return url.Parse(base.Scheme + "://" + base.Host + route + "?" + query)
 }
 
 // Export calls the export route.
