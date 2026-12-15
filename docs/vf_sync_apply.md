@@ -13,6 +13,17 @@ With no stored lock, every resource is deleted and recreated with a new ID.
 When nothing differs, no environment is created. On a branch that syncs no
 environment, apply does nothing.
 
+Every variable, function, API tool, test, prompt, playbook, agent, agent
+behavior and agent routing document is read. Function, prompt, playbook and
+agent documents resolve spec.code.file, spec.system.file, spec.prompt.file
+and spec.instructions.file relative to the YAML file and inline them. A key
+declared twice in one kind is an error. The folder must be in a Git
+repository: untracked files are read too, and ignored ones are not.
+
+With --dry-run, apply reads and validates the documents and prints the
+request body as JSON without sending it, so it needs no project, token or
+synced branch. Without --name it prints only { documents }.
+
 ```
 vf sync apply [flags]
 ```
@@ -22,6 +33,7 @@ vf sync apply [flags]
 ```
   vf sync apply --name "Apply main abc1234" --commit "$GITHUB_SHA"
   vf sync apply --in ./voiceflow --project-id <id> --environment-alias staging --name "Hotfix"
+  vf sync apply --dry-run --ref HEAD~1 > body.json
 ```
 
 ### Options
@@ -31,7 +43,7 @@ vf sync apply [flags]
       --environment-alias string   Origin environment ID or alias (default: main on the default branch, <alias> on voiceflow/<alias>; any other branch applies nothing)
   -h, --help                       help for apply
       --in string                  Directory to read (default "./voiceflow")
-      --name string                Name of the working environment and its release (required)
+      --name string                Name of the working environment and its release (required unless --dry-run)
       --project-id string          Project ID (default: spec.projectID in voiceflow.yaml)
       --ref string                 Git ref to read (default: the working tree)
 ```

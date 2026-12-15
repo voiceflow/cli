@@ -336,15 +336,14 @@ to resource IDs, so an import changes only what differs.
 
 ```bash
 vf sync export                       # write the environment's draft to ./voiceflow
-vf sync documents ./voiceflow        # print the import request body, without sending it
+vf sync apply --dry-run              # print the import request body, without sending it
 vf sync apply --name "Apply main $(git rev-parse --short HEAD)" --commit "$(git rev-parse HEAD)"
 ```
 
 | Command | Does | Exit status |
 |---------|------|-------------|
 | [`vf sync export`](docs/vf_sync_export.md) | Writes the draft as VFA files (`--out`, default `./voiceflow`) | 0, 1 on failure, 2 on a usage error |
-| [`vf sync documents <directory>`](docs/vf_sync_documents.md) | Prints the documents as JSON (`--ref` reads a Git ref, `--name` prints the whole request body) | same |
-| [`vf sync apply`](docs/vf_sync_apply.md) | Imports `--in` (default `./voiceflow`) through a working environment named `--name`, publishes it and merges it into the environment, which puts it live | same; 0 when the branch syncs no environment or the commit is already applied |
+| [`vf sync apply`](docs/vf_sync_apply.md) | Imports `--in` (default `./voiceflow`) through a working environment named `--name`, publishes it and merges it into the environment, which puts it live. `--dry-run` reads and validates the documents and prints the request body as JSON without sending it (`--ref` reads a Git ref) | same; 0 when the branch syncs no environment or the commit is already applied |
 
 **Which project and environment.** `--project-id` defaults to `spec.projectID`
 in `voiceflow.yaml` in the working directory. The main environment syncs to the
@@ -361,7 +360,7 @@ then `VFA_API_URL`, then `spec.api.url` in `voiceflow.yaml`. `VF_TOKEN`,
 `VFA_API_URL`, `GITHUB_REF_NAME` and `VFA_DEFAULT_BRANCH` are also read from
 `.env.local` in the working directory; variables already set win.
 
-`documents` and `apply` need the folder to be in a Git repository: they read
+`apply` needs the folder to be in a Git repository: it reads
 untracked files but not ignored ones, and files under `.vfa/` are skipped.
 The files `export` writes match byte for byte the ones the repository
 template's earlier Node scripts (`yarn vfa:export`) wrote.

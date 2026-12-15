@@ -26,7 +26,6 @@ variables already set win.
 
 Subcommands:
   export     - Write the environment's draft as VFA files
-  documents  - Print the import request body a VFA folder makes
   apply      - Import a VFA folder into the environment and put it live
 
 ### Options
@@ -57,5 +56,4 @@ Subcommands:
 
 * [vf](vf.md)	 - Realtime: Realtime gateway API service
 * [vf sync apply](vf_sync_apply.md)	 - Import a VFA folder into the environment and put it live
-* [vf sync documents](vf_sync_documents.md)	 - Print the import request body a VFA folder makes
 * [vf sync export](vf_sync_export.md)	 - Write the environment's draft as VFA files

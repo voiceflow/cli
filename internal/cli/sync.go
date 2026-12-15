@@ -2,10 +2,11 @@
 // group, which syncs an agent environment with VFA files in a Git
 // repository. A connected repository's GitHub workflow runs it.
 //
-// The commands replace the Node scripts vfa:export, vfa:documents and
-// vfa:apply with the same inputs, output and exit codes. They call sync
-// routes that are not in the public OpenAPI spec, so they send requests
-// themselves rather than through the SDK. See internal/vcssync.
+// The commands replace the Node scripts vfa:export and vfa:apply with the
+// same inputs, output and exit codes; apply --dry-run prints what
+// vfa:documents printed. They call sync routes that are not in the public
+// OpenAPI spec, so they send requests themselves rather than through the
+// SDK. See internal/vcssync.
 
 package cli
 
@@ -59,7 +60,6 @@ variables already set win.
 
 Subcommands:
   export     - Write the environment's draft as VFA files
-  documents  - Print the import request body a VFA folder makes
   apply      - Import a VFA folder into the environment and put it live`,
 	}
 	parent.AddCommand(syncCmd)
@@ -82,28 +82,6 @@ next apply diffs against. Files the export does not name are left in place.`,
 	exportCmd.Flags().String("out", syncDefaultDirectory, "Directory to write, created if missing")
 	syncCmd.AddCommand(exportCmd)
 
-	documentsCmd := &cobra.Command{
-		Use:   "documents <directory>",
-		Short: "Print the import request body a VFA folder makes",
-		Long: `Read every variable, function, API tool, test, prompt, playbook, agent, agent
-behavior and agent routing document of a VFA folder and print them as JSON.
-The output can be sent to the import route, which diffs it against the
-environment's stored lock.
-
-Function, prompt, playbook and agent documents resolve spec.code.file,
-spec.system.file, spec.prompt.file and spec.instructions.file relative to
-the YAML file and inline them. A key declared twice in one kind is an error.
-The folder must be in a Git repository: untracked files are read too, and
-ignored ones are not.`,
-		Example: `  vf sync documents ./voiceflow
-  vf sync documents ./voiceflow --ref HEAD~1 --name "Preview"`,
-		Args: syncDocumentsArgs,
-		RunE: runSyncDocumentsCmd,
-	}
-	documentsCmd.Flags().String("ref", "", "Git ref to read (default: the working tree)")
-	documentsCmd.Flags().String("name", "", "Working environment name; prints the whole request body instead of { documents }")
-	syncCmd.AddCommand(documentsCmd)
-
 	applyCmd := &cobra.Command{
 		Use:   "apply",
 		Short: "Import a VFA folder into the environment and put it live",
@@ -114,16 +92,28 @@ into the origin and removes it. The merge puts the origin's draft live.
 
 With no stored lock, every resource is deleted and recreated with a new ID.
 When nothing differs, no environment is created. On a branch that syncs no
-environment, apply does nothing.`,
+environment, apply does nothing.
+
+Every variable, function, API tool, test, prompt, playbook, agent, agent
+behavior and agent routing document is read. Function, prompt, playbook and
+agent documents resolve spec.code.file, spec.system.file, spec.prompt.file
+and spec.instructions.file relative to the YAML file and inline them. A key
+declared twice in one kind is an error. The folder must be in a Git
+repository: untracked files are read too, and ignored ones are not.
+
+With --dry-run, apply reads and validates the documents and prints the
+request body as JSON without sending it, so it needs no project, token or
+synced branch. Without --name it prints only { documents }.`,
 		Example: `  vf sync apply --name "Apply main abc1234" --commit "$GITHUB_SHA"
-  vf sync apply --in ./voiceflow --project-id <id> --environment-alias staging --name "Hotfix"`,
+  vf sync apply --in ./voiceflow --project-id <id> --environment-alias staging --name "Hotfix"
+  vf sync apply --dry-run --ref HEAD~1 > body.json`,
 		Args: syncNoArgs,
 		RunE: runSyncApplyCmd,
 	}
 	applyCmd.Flags().String("project-id", "", "Project ID (default: spec.projectID in voiceflow.yaml)")
 	applyCmd.Flags().String("environment-alias", "", "Origin environment ID or alias (default: main on the default branch, <alias> on voiceflow/<alias>; any other branch applies nothing)")
 	applyCmd.Flags().String("in", syncDefaultDirectory, "Directory to read")
-	applyCmd.Flags().String("name", "", "Name of the working environment and its release (required)")
+	applyCmd.Flags().String("name", "", "Name of the working environment and its release (required unless --dry-run)")
 	applyCmd.Flags().String("ref", "", "Git ref to read (default: the working tree)")
 	applyCmd.Flags().String("commit", "", "Git commit to record against the version the import puts live; an environment that already holds it applies nothing")
 	syncCmd.AddCommand(applyCmd)
@@ -139,16 +129,6 @@ func syncUsageError(cmd *cobra.Command, format string, args ...any) error {
 func syncNoArgs(cmd *cobra.Command, args []string) error {
 	if len(args) > 0 {
 		return syncUsageError(cmd, "unexpected argument %q", args[0])
-	}
-	return nil
-}
-
-func syncDocumentsArgs(cmd *cobra.Command, args []string) error {
-	if len(args) == 0 || args[0] == "" {
-		return syncUsageError(cmd, "missing <directory>")
-	}
-	if len(args) > 1 {
-		return syncUsageError(cmd, "unexpected argument %q", args[1])
 	}
 	return nil
 }
@@ -288,22 +268,15 @@ func syncRef(cmd *cobra.Command) *string {
 	return nil
 }
 
-func runSyncDocumentsCmd(cmd *cobra.Command, args []string) error {
-	documents, err := vcssync.ReadDocuments(args[0], syncRef(cmd))
-	if err != nil {
-		return err
-	}
-	name, _ := cmd.Flags().GetString("name")
-	fmt.Fprintln(cmd.OutOrStdout(), vcssync.StringifyJSON(vcssync.DocumentsBody(documents, name), "  "))
-	return nil
-}
-
 func runSyncApplyCmd(cmd *cobra.Command, _ []string) error {
 	in, _ := cmd.Flags().GetString("in")
 	name, _ := cmd.Flags().GetString("name")
 	commit, _ := cmd.Flags().GetString("commit")
 	if in == "" {
 		return syncUsageError(cmd, "missing --in")
+	}
+	if client.IsDryRun(cmd) {
+		return printSyncApplyBody(cmd, in, name, commit)
 	}
 	if name == "" {
 		return syncUsageError(cmd, "missing --name")
@@ -381,6 +354,22 @@ func runSyncApplyCmd(cmd *cobra.Command, _ []string) error {
 		return nil
 	}
 	fmt.Fprintf(stdout, "Applied %d documents to %s (%s).\n", len(documents), result.EnvironmentName, result.EnvironmentAlias)
+	return nil
+}
+
+// printSyncApplyBody reads and validates the documents and prints the
+// request body apply would send, without the server or a token. The output
+// is what the vfa:documents script printed, so it can be piped to a file.
+func printSyncApplyBody(cmd *cobra.Command, in, name, commit string) error {
+	documents, err := vcssync.ReadDocuments(in, syncRef(cmd))
+	if err != nil {
+		return err
+	}
+	body := vcssync.DocumentsBody(documents, name)
+	if commit != "" {
+		body.Set("commit", commit)
+	}
+	fmt.Fprintln(cmd.OutOrStdout(), vcssync.StringifyJSON(body, "  "))
 	return nil
 }
 

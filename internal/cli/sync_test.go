@@ -221,14 +221,13 @@ func TestSyncApplyOnABranchThatSyncsNothing(t *testing.T) {
 
 func TestSyncUsageErrorsExitWithTwo(t *testing.T) {
 	for name, args := range map[string][]string{
-		"apply without --name":         {"sync", "apply", "--project-id", "p", "--token", "k"},
-		"apply without a project":      {"sync", "apply", "--name", "n", "--token", "k"},
-		"apply without a token":        {"sync", "apply", "--project-id", "p", "--name", "n"},
-		"apply with an argument":       {"sync", "apply", "voiceflow"},
-		"export without a project":     {"sync", "export", "--token", "k"},
-		"export with an empty --out":   {"sync", "export", "--out", ""},
-		"documents without a folder":   {"sync", "documents"},
-		"documents with two arguments": {"sync", "documents", "a", "b"},
+		"apply without --name":       {"sync", "apply", "--project-id", "p", "--token", "k"},
+		"apply without a project":    {"sync", "apply", "--name", "n", "--token", "k"},
+		"apply without a token":      {"sync", "apply", "--project-id", "p", "--name", "n"},
+		"apply with an argument":     {"sync", "apply", "voiceflow"},
+		"export without a project":   {"sync", "export", "--token", "k"},
+		"export with an empty --out": {"sync", "export", "--out", ""},
+		"apply with an empty --in":   {"sync", "apply", "--in", "", "--dry-run"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			syncSandbox(t, syncKeyring{})
@@ -249,16 +248,42 @@ func TestSyncRefusesToSendAStoredTokenElsewhere(t *testing.T) {
 	}
 }
 
-func TestSyncDocumentsPrintsTheRequestBody(t *testing.T) {
+func TestSyncApplyWithDryRunPrintsTheRequestBody(t *testing.T) {
 	syncSandbox(t, syncKeyring{})
 	writeSyncFile(t, "voiceflow/variables.yaml", "version: vfa/v1\nkind: VariableList\nmetadata: {key: variables}\nspec: {email: {color: blue, x-note: skip}}\n")
-	stdout, stderr, code := runVF(t, "sync", "documents", "voiceflow", "--name", "Preview")
+	server, requests := syncServer(t, http.StatusOK, `{}`, 0)
+	// No project, token or synced branch: a dry run needs none of them.
+	stdout, stderr, code := runVF(t, "sync", "apply", "--dry-run", "--name", "Preview", "--commit", "abc1234", "--server-url", server.URL)
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
-	want := "{\n  \"environment\": {\n    \"name\": \"Preview\"\n  },\n  \"documents\": [\n    {\n      \"version\": \"vfa/v1\",\n      \"kind\": \"VariableList\",\n      \"metadata\": {\n        \"key\": \"variables\"\n      },\n      \"spec\": {\n        \"email\": {\n          \"color\": \"blue\"\n        }\n      }\n    }\n  ]\n}\n"
+	want := "{\n  \"environment\": {\n    \"name\": \"Preview\"\n  },\n  \"documents\": [\n    {\n      \"version\": \"vfa/v1\",\n      \"kind\": \"VariableList\",\n      \"metadata\": {\n        \"key\": \"variables\"\n      },\n      \"spec\": {\n        \"email\": {\n          \"color\": \"blue\"\n        }\n      }\n    }\n  ],\n  \"commit\": \"abc1234\"\n}\n"
 	if stdout != want {
 		t.Fatalf("stdout = %s", stdout)
+	}
+	if len(*requests) != 0 {
+		t.Fatalf("--dry-run sent %d requests", len(*requests))
+	}
+}
+
+func TestSyncApplyWithDryRunWithoutANamePrintsTheDocuments(t *testing.T) {
+	syncSandbox(t, syncKeyring{})
+	writeSyncFile(t, "in/variables.yaml", "version: vfa/v1\nkind: VariableList\nmetadata: {key: variables}\nspec: {email: {color: blue}}\n")
+	stdout, stderr, code := runVF(t, "sync", "apply", "--dry-run", "--in", "in")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if !strings.HasPrefix(stdout, "{\n  \"documents\": [\n") {
+		t.Fatalf("stdout = %s", stdout)
+	}
+}
+
+func TestSyncApplyWithDryRunFailsOnAnInvalidDocument(t *testing.T) {
+	syncSandbox(t, syncKeyring{})
+	writeSyncFile(t, "voiceflow/variables.yaml", "version: vfa/v1\nkind: VariableList\nmetadata: {key: variables}\nspec: {email: {colour: blue}}\n")
+	stdout, stderr, code := runVF(t, "sync", "apply", "--dry-run")
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "variable email: unknown field colour") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }
 
