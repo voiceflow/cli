@@ -130,7 +130,8 @@ func runDocsSearchCmd(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if output.WantsRawJSON(cmd) {
-		return writeDocsSearchJSON(cmd, results)
+		// No matches print as [], so a caller that parses stdout always gets JSON.
+		return writeJSONResult(cmd, results)
 	}
 	if len(results) == 0 {
 		fmt.Fprintf(cmd.OutOrStdout(), "No documentation matches for %q. Browse everything at %s\n", query, docsBaseURL)
@@ -148,10 +149,9 @@ func runDocsSearchCmd(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// writeDocsSearchJSON prints results as JSON, through the --jq expression when
-// one is set, the way other commands apply it. No matches print as [], so a
-// caller that parses stdout always gets JSON.
-func writeDocsSearchJSON(cmd *cobra.Command, results []docsSearchResult) error {
+// writeJSONResult prints a hand-written command's result as JSON, through the
+// --jq expression when one is set, the way generated commands apply it.
+func writeJSONResult(cmd *cobra.Command, results any) error {
 	out := cmd.OutOrStdout()
 	expression, _ := flagutil.GetStringFlag(cmd, "jq")
 	if expression == "" {
