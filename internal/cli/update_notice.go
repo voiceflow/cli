@@ -7,6 +7,7 @@ package cli
 
 import (
 	"context"
+	"io"
 	"os"
 	"strings"
 
@@ -22,11 +23,39 @@ import (
 // isTerminal is replaced in tests, which have no terminal.
 var isTerminal = func(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 
-// startUpdateNotice starts the background lookup for a run of vf with args,
+// The prompt's input and the notice's output, replaced in tests.
+var (
+	updateNoticeStdin  io.Reader = os.Stdin
+	updateNoticeStderr io.Writer = os.Stderr
+)
+
+// executeWithUpdateNotice runs root with args, as Execute and the explorer do,
+// with the update check around the command.
+func executeWithUpdateNotice(root *cobra.Command, args []string) error {
+	notice := startUpdateNotice(root, args)
+	cmd, err := root.ExecuteC()
+	finishUpdateNotice(notice, cmd, err)
+	return err
+}
+
+// startUpdateNotice starts the background lookup for a run of root with args,
 // or returns nil when there is nothing to check: the check is turned off, the
-// command is one that must stay quiet, or this is a development build.
-func startUpdateNotice(args []string) *update.Notifier {
-	if isTruthy(os.Getenv("VF_NO_UPDATE_CHECK")) || skipsUpdateNotice(firstCommand(args)) {
+// command is one that must stay quiet, it is a dry run, or this is a
+// development build.
+func startUpdateNotice(root *cobra.Command, args []string) *update.Notifier {
+	if isTruthy(os.Getenv("VF_NO_UPDATE_CHECK")) || hasDryRun(args) {
+		return nil
+	}
+	// Shell completion asks through a hidden command that cobra only adds
+	// while executing, and only as the first argument.
+	if len(args) > 0 && strings.HasPrefix(args[0], "__complete") {
+		return nil
+	}
+	// Find knows which flags take values, so `vf -o json update` is update.
+	// cobra also adds the completion command while executing; adding it now
+	// lets Find see it, and executing adds it only once.
+	root.InitDefaultCompletionCmd(args...)
+	if cmd, _, err := root.Find(args); err == nil && skipsUpdateNotice(cmd) {
 		return nil
 	}
 	// Init is idempotent; the command's own call reports a bad config file.
@@ -60,14 +89,23 @@ func finishUpdateNotice(notifier *update.Notifier, cmd *cobra.Command, err error
 	if notifier == nil {
 		return
 	}
-	if cmd != nil && skipsUpdateNotice(cmd.Name()) {
-		return
+	if cmd != nil {
+		if skipsUpdateNotice(cmd) {
+			return
+		}
+		// A dry run promises no changes, and an update is one.
+		if dryRun, _ := flagutil.GetBoolFlag(cmd, "dry-run"); dryRun {
+			return
+		}
+		// Apply an explicit --agent-mode, which a command that returns early
+		// (such as with --usage) never applied.
+		output.InitAgentMode(cmd)
 	}
 	notifier.Finish(context.Background(), update.FinishOptions{
 		Interactive: err == nil && canPromptForUpdate(cmd),
 		Failed:      err != nil,
-		Stdin:       os.Stdin,
-		Stderr:      os.Stderr,
+		Stdin:       updateNoticeStdin,
+		Stderr:      updateNoticeStderr,
 	})
 }
 
@@ -80,6 +118,11 @@ func canPromptForUpdate(cmd *cobra.Command) bool {
 	}
 	if cfg := config.GetConfig(); cfg != nil && cfg.Update.Prompt != nil && !*cfg.Update.Prompt {
 		return false
+	}
+	if cmd != nil {
+		if noInteractive, _ := flagutil.GetBoolFlag(cmd, "no-interactive"); noInteractive {
+			return false
+		}
 	}
 	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) || !isTerminal(os.Stderr) {
 		return false
@@ -114,20 +157,38 @@ func isCI() bool {
 	return value != "" && value != "0" && !strings.EqualFold(value, "false")
 }
 
-// skipsUpdateNotice reports whether the command named name stays quiet:
-// vf update reports for itself, and completion output is read by a shell.
-func skipsUpdateNotice(name string) bool {
-	return name == "update" || name == "completion" || strings.HasPrefix(name, "__complete")
+// skipsUpdateNotice reports whether cmd stays quiet. Only top-level commands
+// do, so `vf project update` is not mistaken for vf update: vf update reports
+// for itself, completion output is read by a shell, and vf explore checks
+// around the command it runs.
+func skipsUpdateNotice(cmd *cobra.Command) bool {
+	for cmd.HasParent() && cmd.Parent().HasParent() {
+		cmd = cmd.Parent()
+	}
+	if !cmd.HasParent() {
+		return false
+	}
+	name := cmd.Name()
+	return name == "update" || name == "completion" || name == "explore" || strings.HasPrefix(name, "__complete")
 }
 
-// firstCommand returns the first argument that is not a flag.
-func firstCommand(args []string) string {
+// hasDryRun reports whether args turn on --dry-run, before the flags are
+// parsed: a dry run must not even look up a release.
+func hasDryRun(args []string) bool {
 	for _, arg := range args {
-		if !strings.HasPrefix(arg, "-") {
-			return arg
+		if arg == "--" {
+			return false
+		}
+		if value, found := strings.CutPrefix(arg, "--dry-run"); found {
+			if value == "" {
+				return true
+			}
+			if value, isValue := strings.CutPrefix(value, "="); isValue {
+				return isTruthy(value)
+			}
 		}
 	}
-	return ""
+	return false
 }
 
 func isTruthy(value string) bool {

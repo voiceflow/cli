@@ -161,11 +161,14 @@ func TestASourceChangeIsLookedUpAgain(t *testing.T) {
 
 func TestAFailedLookupIsNotRetriedUntilTheIntervalPasses(t *testing.T) {
 	f := newNotifyFixture(t)
-	f.checker.GitHubURL = "http://127.0.0.1:1/unreachable"
+	f.github = "not-a-version"
 	f.run(scriptAt("0.360.0"), false, "", nil)
 	f.run(scriptAt("0.360.0"), false, "", nil)
+	if got := f.requests.Load(); got != 1 {
+		t.Fatalf("%d lookups, want 1", got)
+	}
 	state := loadState(f.statePath)
-	if state.CheckedAt.IsZero() || state.Source != SourceGitHub {
+	if state.CheckedAt.IsZero() || state.Source != SourceGitHub || state.LatestVersion != "" {
 		t.Fatalf("state = %+v, want the failed check recorded", state)
 	}
 }
@@ -263,5 +266,38 @@ func TestAcceptingPrintsTheCommandForEveryOtherChannel(t *testing.T) {
 		if !strings.Contains(got.stderr, "The update applies from the next run.") {
 			t.Errorf("%s/%s: stderr %q does not say when the update applies", tc.install.Method, tc.install.PackageManager, got.stderr)
 		}
+	}
+}
+
+func TestALookupThatOutlivesTheCommandIsNotRetried(t *testing.T) {
+	f := newNotifyFixture(t)
+	release := make(chan struct{})
+	var requests atomic.Int32
+	f.checker = testChecker(t, func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		<-release // slower than the command and its exit wait
+	})
+	// Registered after the server's Close, so it runs first: Close waits for
+	// the blocked handler.
+	t.Cleanup(func() { close(release) })
+
+	for range 2 {
+		n := &Notifier{Install: scriptAt("0.360.0"), GOOS: "linux", StatePath: f.statePath, Checker: f.checker, Now: func() time.Time { return f.now }}
+		n.Start(context.Background())
+		var stderr bytes.Buffer
+		n.Finish(context.Background(), FinishOptions{Stdin: strings.NewReader(""), Stderr: &stderr})
+		f.now = f.now.Add(time.Minute)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("%d lookups, want 1: the first attempt should count as the day's check", got)
+	}
+}
+
+func TestTheNoticeSaysWhereToUpdateAProjectDependency(t *testing.T) {
+	f := newNotifyFixture(t)
+	install := Install{Method: MethodNpmLocal, PackageManager: PackageManagerNpm, ProjectDir: "/Users/ada/code/bot", Version: "0.360.0"}
+	got := f.run(install, false, "", nil)
+	if !strings.Contains(got.stderr, "Update with: npm install @voiceflow/cli@0.368.0") || !strings.Contains(got.stderr, "/Users/ada/code/bot") {
+		t.Fatalf("stderr = %q", got.stderr)
 	}
 }
