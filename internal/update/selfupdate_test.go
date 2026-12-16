@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -154,12 +155,15 @@ func TestInstallReplacesTheBinary(t *testing.T) {
 			if got := installed(t, executable); got != "0.368.0" {
 				t.Fatalf("installed %q, want 0.368.0", got)
 			}
-			info, err := os.Stat(executable)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if info.Mode().Perm() != 0o755 {
-				t.Errorf("mode = %v, want 0755", info.Mode().Perm())
+			// Windows file modes have no execute bits to check.
+			if runtime.GOOS != "windows" {
+				info, err := os.Stat(executable)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if info.Mode().Perm() != 0o755 {
+					t.Errorf("mode = %v, want 0755", info.Mode().Perm())
+				}
 			}
 			assertOnlyBinary(t, executable)
 
@@ -256,6 +260,9 @@ func TestInstallLeavesTheBinaryAloneOnFailure(t *testing.T) {
 }
 
 func TestInstallReportsAnUnwritableDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod on Windows sets the read-only attribute, which does not stop files being created")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root can write to any directory")
 	}

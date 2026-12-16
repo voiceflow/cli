@@ -80,4 +80,23 @@ describe('write_receipt', () => {
     const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.config', 'vf', 'install.json'), 'utf8'));
     expect(receipt).toMatchObject({ method: 'script', path: binary, version: '0.368.0' });
   });
+
+  it('records the Windows form of the path under Git Bash, MSYS or Cygwin', async () => {
+    // A stand-in cygpath, as Git Bash provides, that maps /c/... to C:\...
+    const bin = path.join(dir, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, 'cygpath'),
+      '#!/bin/sh\n[ "$1" = "-aw" ] || exit 1\nprintf \'%s\\n\' "$2" | sed -e \'s#^/c/#C:\\\\#\' -e \'s#/#\\\\#g\'\n',
+      { mode: 0o755 },
+    );
+    const result = await $script('write_receipt /c/tools/vf.exe v0.368.0', {
+      HOME: dir,
+      PATH: `${bin}:${process.env.PATH}`,
+    });
+
+    expect(result.exitCode).toBe(0);
+    const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.config', 'vf', 'install.json'), 'utf8'));
+    expect(receipt.path).toBe('C:\\tools\\vf.exe');
+  });
 });
