@@ -122,16 +122,21 @@ func TestCIValuesThatMeanNo(t *testing.T) {
 	}
 }
 
-// stubUnreachableChecker points the lookup at nothing, so a test never
-// reaches the network.
+// unreachableChecker points every lookup at nothing, so a test never reaches
+// the network.
+func unreachableChecker() *update.Checker {
+	checker := update.NewChecker()
+	checker.GitHubURL = "http://127.0.0.1:1/unreachable"
+	checker.NpmURL = "http://127.0.0.1:1/unreachable"
+	checker.GoProxyURL = "http://127.0.0.1:1/unreachable"
+	return checker
+}
+
+// stubUnreachableChecker makes vf use unreachableChecker.
 func stubUnreachableChecker(t *testing.T) {
 	previousChecker := newUpdateChecker
 	t.Cleanup(func() { newUpdateChecker = previousChecker })
-	newUpdateChecker = func() *update.Checker {
-		checker := update.NewChecker()
-		checker.GitHubURL = "http://127.0.0.1:1/unreachable"
-		return checker
-	}
+	newUpdateChecker = unreachableChecker
 }
 
 // realRoot returns the real command tree, so commands are found the way vf
@@ -163,6 +168,8 @@ func TestUpdateCheckIsOff(t *testing.T) {
 		"vf explore, which checks itself": {args: []string{"explore"}},
 		"--dry-run":                       {args: []string{"project", "list", "--dry-run"}},
 		"--dry-run=true":                  {args: []string{"--dry-run=true", "project", "list"}},
+		"--dry-run=t":                     {args: []string{"project", "list", "--dry-run=t"}},
+		"--dry-run after --dry-run=false": {args: []string{"project", "list", "--dry-run=false", "--dry-run"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			noticeEnv(t, tc.config)
@@ -191,6 +198,7 @@ func TestUpdateCheckStarts(t *testing.T) {
 		"an ordinary command":                    {"project", "list"},
 		"a nested command named update":          {"agent", "update", "--project-id", "p"},
 		"--dry-run=false":                        {"project", "list", "--dry-run=false"},
+		"--dry-run=false after --dry-run":        {"project", "list", "--dry-run", "--dry-run=false"},
 		"--dry-run after the end of flags":       {"project", "list", "--", "--dry-run"},
 		"an unknown command, which still checks": {"no-such-command"},
 	} {
@@ -213,7 +221,8 @@ func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) string {
 	if err := os.MkdirAll(filepath.Dir(statePath), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	state := `{"checkedAt":"` + time.Now().UTC().Format(time.RFC3339) + `","source":"github","latestVersion":"0.368.0"}`
+	// The source matches the npm install below, so nothing is looked up.
+	state := `{"checkedAt":"` + time.Now().UTC().Format(time.RFC3339) + `","source":"npm","latestVersion":"0.368.0"}`
 	if err := os.WriteFile(statePath, []byte(state), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +230,7 @@ func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) string {
 		Install:   update.Install{Method: update.MethodNpmGlobal, PackageManager: update.PackageManagerNpm, Version: "0.360.0"},
 		GOOS:      "linux",
 		StatePath: statePath,
-		Checker:   update.NewChecker(),
+		Checker:   unreachableChecker(),
 	}
 	notifier.Start(context.Background())
 

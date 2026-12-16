@@ -71,17 +71,28 @@ func (n *Notifier) Start(ctx context.Context) {
 	}
 	n.state = loadState(n.StatePath)
 	source := SourceFor(n.Install.Method)
-	if n.state.Source == source && n.Now().Sub(n.state.CheckedAt) < CheckInterval && n.state.CheckedAt.Before(n.Now().Add(time.Minute)) {
+	if n.checkedRecently(n.state, source) {
 		return
 	}
 	// Record the attempt before it starts: a lookup that outlives the command
 	// is never saved, and must not be retried by every short command after it.
-	if n.state.Source != source {
-		n.state.LatestVersion = ""
+	launch := false
+	n.update(func(state *State) bool {
+		// Another command may have checked since the state was loaded.
+		if n.checkedRecently(*state, source) {
+			return false
+		}
+		if state.Source != source {
+			state.LatestVersion = ""
+		}
+		state.Source = source
+		state.CheckedAt = n.Now()
+		launch = true
+		return true
+	})
+	if !launch {
+		return
 	}
-	n.state.Source = source
-	n.state.CheckedAt = n.Now()
-	n.save()
 
 	n.done = make(chan struct{})
 	go func() {
@@ -96,20 +107,34 @@ func (n *Notifier) Start(ctx context.Context) {
 	}()
 }
 
+// checkedRecently reports whether state holds a check of source within
+// CheckInterval; a time in the future (a changed clock) does not count.
+func (n *Notifier) checkedRecently(state State, source Source) bool {
+	age := n.Now().Sub(state.CheckedAt)
+	return state.Source == source && age < CheckInterval && age > -time.Minute
+}
+
 // latest returns the newest known version, waiting up to wait for a lookup
 // in flight, and records a finished lookup in the state.
 func (n *Notifier) latest(wait time.Duration) string {
+	source := SourceFor(n.Install.Method)
 	if n.done != nil {
 		select {
 		case <-n.done:
 			if n.fresh != "" {
-				n.state.LatestVersion = n.fresh
-				n.save()
+				n.update(func(state *State) bool {
+					if state.Source != source {
+						return false
+					}
+					state.LatestVersion = n.fresh
+					return true
+				})
+				return n.fresh
 			}
 		case <-time.After(wait):
 		}
 	}
-	if n.state.Source != SourceFor(n.Install.Method) {
+	if n.state.Source != source {
 		return ""
 	}
 	return n.state.LatestVersion
@@ -133,23 +158,36 @@ type FinishOptions struct {
 // Everything goes to stderr.
 func (n *Notifier) Finish(ctx context.Context, opts FinishOptions) {
 	latest := n.latest(finishWait)
-	if opts.Failed || latest == "" || !newerThan(latest, n.Install.Version) || n.state.SkippedVersion == latest {
+	if opts.Failed || latest == "" || !newerThan(latest, n.Install.Version) {
 		return
 	}
 
-	if opts.Interactive && n.state.PromptedVersion != latest {
-		n.state.PromptedVersion = latest
-		n.save()
+	// Decide and reserve under the lock, against the state as it is now: a
+	// command running alongside may have asked, or been told no, meanwhile.
+	var prompt, notice bool
+	n.update(func(state *State) bool {
+		switch {
+		case state.SkippedVersion == latest:
+			return false
+		case opts.Interactive && state.PromptedVersion != latest:
+			state.PromptedVersion = latest
+			prompt = true
+		case state.NoticedVersion == latest && n.Now().Sub(state.NoticedAt) < CheckInterval:
+			return false
+		default:
+			state.NoticedVersion = latest
+			state.NoticedAt = n.Now()
+			notice = true
+		}
+		return true
+	})
+	if prompt {
 		n.prompt(ctx, latest, opts)
 		return
 	}
-
-	if n.state.NoticedVersion == latest && n.Now().Sub(n.state.NoticedAt) < CheckInterval {
+	if !notice {
 		return
 	}
-	n.state.NoticedVersion = latest
-	n.state.NoticedAt = n.Now()
-	n.save()
 	command, note := instructions(n.Install, latest, n.GOOS)
 	fmt.Fprintf(opts.Stderr, "\nvf %s is available (you have %s). Update with: %s\n", latest, n.Install.Version, command)
 	if note != "" {
@@ -172,8 +210,10 @@ func (n *Notifier) prompt(ctx context.Context, latest string, opts FinishOptions
 	case "", "y", "yes":
 		n.accept(ctx, latest, opts.Stderr)
 	default:
-		n.state.SkippedVersion = latest
-		n.save()
+		n.update(func(state *State) bool {
+			state.SkippedVersion = latest
+			return true
+		})
 		fmt.Fprintf(opts.Stderr, "Skipped vf %s; vf will not ask about it again. Update any time with: vf update\n", latest)
 	}
 }
@@ -217,11 +257,60 @@ func loadState(name string) State {
 	return state
 }
 
-// save writes the state; failing to only means a notice may repeat.
-func (n *Notifier) save() {
+// update re-reads the state under an exclusive lock, applies change, and
+// writes the state when change returns true. Commands run in parallel, and a
+// read-modify-write without the lock could ask twice about a version or lose
+// a "no". If the lock cannot be taken, nothing changes and change never runs,
+// so vf stays quiet rather than risk asking twice.
+func (n *Notifier) update(change func(*State) bool) {
 	if n.StatePath == "" {
+		change(&n.state)
 		return
 	}
+	unlock, err := lockState(n.StatePath)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	n.state = loadState(n.StatePath)
+	if change(&n.state) {
+		n.save()
+	}
+}
+
+// lockState takes the state's lock file, waiting at most a second for
+// another command, which holds it only to read and write a small file.
+func lockState(statePath string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(statePath), 0o700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(statePath+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	deadline := time.Now().Add(time.Second)
+	for {
+		locked, err := tryLockFile(file)
+		if err != nil {
+			file.Close()
+			return nil, err
+		}
+		if locked {
+			return func() {
+				_ = unlockFile(file)
+				_ = file.Close()
+			}, nil
+		}
+		if time.Now().After(deadline) {
+			file.Close()
+			return nil, errors.New("timed out waiting for the update state lock")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// save writes the state; the caller holds the lock.
+func (n *Notifier) save() {
 	data, err := json.MarshalIndent(n.state, "", "  ")
 	if err != nil {
 		return

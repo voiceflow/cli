@@ -9,6 +9,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -174,22 +175,23 @@ func skipsUpdateNotice(cmd *cobra.Command) bool {
 }
 
 // hasDryRun reports whether args turn on --dry-run, before the flags are
-// parsed: a dry run must not even look up a release.
+// parsed: a dry run must not even look up a release. Like cobra, the last
+// value given wins.
 func hasDryRun(args []string) bool {
+	dryRun := false
 	for _, arg := range args {
 		if arg == "--" {
-			return false
+			break
 		}
-		if value, found := strings.CutPrefix(arg, "--dry-run"); found {
-			if value == "" {
-				return true
-			}
-			if value, isValue := strings.CutPrefix(value, "="); isValue {
-				return isTruthy(value)
+		if arg == "--dry-run" {
+			dryRun = true
+		} else if value, found := strings.CutPrefix(arg, "--dry-run="); found {
+			if parsed, err := strconv.ParseBool(value); err == nil {
+				dryRun = parsed
 			}
 		}
 	}
-	return false
+	return dryRun
 }
 
 func isTruthy(value string) bool {
