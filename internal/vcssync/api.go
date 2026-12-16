@@ -17,8 +17,8 @@ import (
 // The sync routes. Both take the required query parameters projectID and
 // environmentAlias, an environment ID or alias, and reject any other key.
 const (
-	ExportRoute = "/v1alpha1/vcs/sync/export"
-	ImportRoute = "/v1alpha1/vcs/sync/import"
+	ExportRoute = "/v1/vcs/sync/export"
+	ImportRoute = "/v1/vcs/sync/import"
 )
 
 // HTTPClient sends requests; client.NewHTTPClient returns one with vf's

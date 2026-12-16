@@ -99,7 +99,7 @@ func TestEndpointEncodesLikeEncodeURIComponent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "https://realtime-api.voiceflow.com/v1alpha1/vcs/sync/import?projectID=proj%201%2Fx&environmentAlias=env%3A%C3%BC!"
+	want := "https://realtime-api.voiceflow.com/v1/vcs/sync/import?projectID=proj%201%2Fx&environmentAlias=env%3A%C3%BC!"
 	if endpoint.String() != want {
 		t.Fatalf("endpoint = %s\nwant       %s", endpoint, want)
 	}

@@ -121,7 +121,7 @@ func TestSyncExportWritesTheExport(t *testing.T) {
 		t.Fatalf("stdout = %q, want %q", stdout, want)
 	}
 	if got := (*requests)[0]; got.method != http.MethodGet ||
-		got.uri != "/v1alpha1/vcs/sync/export?projectID=proj&environmentAlias=staging" ||
+		got.uri != "/v1/vcs/sync/export?projectID=proj&environmentAlias=staging" ||
 		got.authorization != "Bearer VF.DM.key" {
 		t.Fatalf("request = %+v", got)
 	}
@@ -189,7 +189,7 @@ func TestSyncApplyImportsAndReports(t *testing.T) {
 	}
 	want := `{"environment":{"name":"VFA apply trunk abc1234"},"documents":[{"version":"vfa/v1","kind":"VariableList","metadata":{"key":"variables"},"spec":{"email":{"color":"blue"}}}],"commit":"abc1234"}`
 	if got := (*requests)[0]; got.method != http.MethodPost ||
-		got.uri != "/v1alpha1/vcs/sync/import?projectID=from-config&environmentAlias=main" || got.body != want {
+		got.uri != "/v1/vcs/sync/import?projectID=from-config&environmentAlias=main" || got.body != want {
 		t.Fatalf("request = %+v", got)
 	}
 }
