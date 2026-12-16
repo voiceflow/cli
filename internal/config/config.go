@@ -39,6 +39,17 @@ type Config struct {
 	Security     SecurityConfig `yaml:"security,omitempty"`
 	OutputFormat string         `yaml:"output_format,omitempty"`
 	Timeout      string         `yaml:"timeout,omitempty"`
+	// Update is hand-written, not generated: it holds the update-check
+	// settings (internal/update), and lives here so SaveConfig keeps them.
+	Update UpdateConfig `yaml:"update,omitempty"`
+}
+
+// UpdateConfig holds the update-check settings. A nil field means the default.
+type UpdateConfig struct {
+	// Check set to false stops vf looking for new releases in the background.
+	Check *bool `yaml:"check,omitempty"`
+	// Prompt set to false replaces the update prompt with a notice on stderr.
+	Prompt *bool `yaml:"prompt,omitempty"`
 }
 
 var (

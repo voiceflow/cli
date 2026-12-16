@@ -263,7 +263,8 @@ func Execute() error {
 		return runExplorer(rootCmd)
 	}
 
-	return renderFlagValueError(rootCmd, rootCmd.Execute()) // see flagerrors.go
+	err = executeWithUpdateNotice(rootCmd, os.Args[1:]) // see update_notice.go
+	return renderFlagValueError(rootCmd, err)           // see flagerrors.go
 }
 
 // shouldAutoExplore returns true when the CLI is invoked with no subcommand
@@ -313,7 +314,7 @@ func runExplorer(root *cobra.Command) error {
 		return err
 	}
 	freshRoot.SetArgs(selectedArgs)
-	return freshRoot.Execute()
+	return executeWithUpdateNotice(freshRoot, selectedArgs) // see update_notice.go
 }
 
 // globalFlagGroupOrder defines the display order for flag groups in help output.
