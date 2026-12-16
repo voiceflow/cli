@@ -78,7 +78,25 @@ func TestInstructions(t *testing.T) {
 		{
 			name:        "pnpm project dependency",
 			install:     Install{Method: MethodNpmLocal, PackageManager: PackageManagerPnpm, ProjectDir: "/p"},
-			wantCommand: "pnpm update @voiceflow/cli@0.368.0",
+			wantCommand: "pnpm update -r @voiceflow/cli@0.368.0",
+		},
+		{
+			name:        "pnpm workspace",
+			install:     Install{Method: MethodNpmLocal, PackageManager: PackageManagerPnpm, ProjectDir: "/p", Workspace: true},
+			wantCommand: "pnpm update -r @voiceflow/cli@0.368.0",
+			wantNote:    "updates every workspace package that depends on vf",
+		},
+		{
+			name:        "yarn berry workspace",
+			install:     Install{Method: MethodNpmLocal, PackageManager: PackageManagerYarnBerry, ProjectDir: "/p", Workspace: true},
+			wantCommand: "yarn up @voiceflow/cli@0.368.0",
+			wantNote:    "updates every workspace package that depends on vf",
+		},
+		{
+			name:        "npm workspace",
+			install:     Install{Method: MethodNpmLocal, PackageManager: PackageManagerNpm, ProjectDir: "/p", Workspace: true},
+			wantCommand: "npm install @voiceflow/cli@0.368.0",
+			wantNote:    "in the workspace package that depends on vf",
 		},
 		{
 			name:        "yarn classic project dependency",

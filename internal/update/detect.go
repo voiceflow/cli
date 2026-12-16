@@ -7,6 +7,7 @@
 package update
 
 import (
+	"encoding/json"
 	"os"
 	"path"
 	"path/filepath"
@@ -61,6 +62,9 @@ type Install struct {
 	PackageManager string
 	// ProjectDir is the project that depends on vf, for npm-local.
 	ProjectDir string
+	// Workspace is set when ProjectDir is a workspace root, whose packages may
+	// depend on vf while the root itself does not.
+	Workspace bool
 	// Formula is the Homebrew formula name, for homebrew.
 	Formula string
 }
@@ -73,6 +77,10 @@ type Environment struct {
 	Home       string
 	Getenv     func(string) string
 	FileExists func(string) bool
+	ReadFile   func(string) ([]byte, error)
+	// EvalSymlinks resolves a directory the way Executable was resolved, so
+	// a symlinked GOBIN still matches. Nil leaves paths as they are.
+	EvalSymlinks func(string) (string, error)
 	// Version and BuildTime are cli.Version and cli.BuildTime. goreleaser sets
 	// both through ldflags, so a non-empty BuildTime marks a release build.
 	Version   string
@@ -85,10 +93,12 @@ type Environment struct {
 // CurrentEnvironment describes the running process.
 func CurrentEnvironment(version, buildTime string) Environment {
 	env := Environment{
-		GOOS:      runtime.GOOS,
-		Getenv:    os.Getenv,
-		Version:   version,
-		BuildTime: buildTime,
+		GOOS:         runtime.GOOS,
+		Getenv:       os.Getenv,
+		ReadFile:     os.ReadFile,
+		EvalSymlinks: filepath.EvalSymlinks,
+		Version:      version,
+		BuildTime:    buildTime,
 		FileExists: func(name string) bool {
 			_, err := os.Stat(name)
 			return err == nil
@@ -183,7 +193,30 @@ func detectNodeInstall(env Environment, p pathInfo, install *Install) bool {
 		install.ProjectDir = owner
 		install.PackageManager = projectPackageManager(env, owner, p)
 	}
+	if install.Method == MethodNpmLocal {
+		install.Workspace = isWorkspaceRoot(env, install.ProjectDir)
+	}
 	return true
+}
+
+// isWorkspaceRoot reports whether dir is the root of a pnpm, npm, yarn or bun
+// workspace. Workspace packages share the root's node_modules, so a binary
+// found there may belong to any of them.
+func isWorkspaceRoot(env Environment, dir string) bool {
+	if env.FileExists(joinPath(env.GOOS, dir, "pnpm-workspace.yaml")) {
+		return true
+	}
+	if env.ReadFile == nil {
+		return false
+	}
+	data, err := env.ReadFile(joinPath(env.GOOS, dir, "package.json"))
+	if err != nil {
+		return false
+	}
+	var manifest struct {
+		Workspaces json.RawMessage `json:"workspaces"`
+	}
+	return json.Unmarshal(data, &manifest) == nil && len(manifest.Workspaces) > 0 && string(manifest.Workspaces) != "null"
 }
 
 // isNpmGlobalPrefix reports whether dir, the directory holding node_modules,
@@ -310,7 +343,7 @@ func (p pathInfo) inGoBin(env Environment) bool {
 	} else if env.Home != "" {
 		candidates = append(candidates, env.Home+"/go/bin")
 	}
-	return p.dirIsOneOf(env.GOOS, candidates)
+	return p.dirIsOneOf(env, candidates)
 }
 
 // inScriptDir reports whether the binary is where the install scripts put it
@@ -319,20 +352,31 @@ func (p pathInfo) inGoBin(env Environment) bool {
 func (p pathInfo) inScriptDir(env Environment) bool {
 	if env.GOOS == "windows" {
 		localAppData := env.Getenv("LOCALAPPDATA")
-		return localAppData != "" && p.dirIsOneOf(env.GOOS, []string{localAppData + `\Programs\vf`})
+		return localAppData != "" && p.dirIsOneOf(env, []string{localAppData + `\Programs\vf`})
 	}
 	candidates := []string{"/usr/local/bin"}
 	if env.Home != "" {
 		candidates = append(candidates, env.Home+"/.local/bin")
 	}
-	return p.dirIsOneOf(env.GOOS, candidates)
+	return p.dirIsOneOf(env, candidates)
 }
 
-func (p pathInfo) dirIsOneOf(goos string, candidates []string) bool {
+// dirIsOneOf reports whether the binary's directory is one of candidates,
+// comparing each candidate both as given and with symlinks resolved, since
+// the executable path is already resolved.
+func (p pathInfo) dirIsOneOf(env Environment, candidates []string) bool {
 	dir := p.dir()
 	for _, candidate := range candidates {
-		if path.Clean(newPathInfo(goos, candidate).match) == dir {
-			return true
+		forms := []string{candidate}
+		if env.EvalSymlinks != nil {
+			if resolved, err := env.EvalSymlinks(candidate); err == nil {
+				forms = append(forms, resolved)
+			}
+		}
+		for _, form := range forms {
+			if path.Clean(newPathInfo(env.GOOS, form).match) == dir {
+				return true
+			}
 		}
 	}
 	return false

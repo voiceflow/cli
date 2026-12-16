@@ -105,3 +105,25 @@ func TestUpdateCheckAppliesJq(t *testing.T) {
 		t.Fatalf("printed %q, want false", got)
 	}
 }
+
+func TestUpdateUsagePrintsTheSchemaWithoutCheckingForUpdates(t *testing.T) {
+	previousDetect := detectInstall
+	t.Cleanup(func() { detectInstall = previousDetect })
+	detectInstall = func() (update.Install, string) {
+		t.Fatal("vf update --usage ran an update check")
+		return update.Install{}, ""
+	}
+
+	root := &cobra.Command{Use: "vf"}
+	root.PersistentFlags().Bool("usage", false, "")
+	initUpdateCmd(root)
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetArgs([]string{"update", "--usage"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("vf update --usage: %v", err)
+	}
+	if got := stdout.String(); !strings.HasPrefix(got, `cmd "update"`) || !strings.Contains(got, `flag "--check"`) {
+		t.Fatalf("printed:\n%s", got)
+	}
+}
