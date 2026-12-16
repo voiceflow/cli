@@ -127,7 +127,7 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 			update.CleanUpOldBinary(install.Executable)
 		}
 		if report.UpdateAvailable {
-			if err := installUpdate(cmd, install, goos, forced, &report); err != nil {
+			if err := installUpdate(cmd, install, goos, &report); err != nil {
 				return err
 			}
 		}
@@ -142,17 +142,18 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 
 // installUpdate replaces the script-installed binary with the report's target
 // release and marks the report updated.
-func installUpdate(cmd *cobra.Command, install update.Install, goos string, forced bool, report *update.Report) error {
+func installUpdate(cmd *cobra.Command, install update.Install, goos string, report *update.Report) error {
 	err := newInstaller().Install(cmd.Context(), install.Executable, updateTarget(*report))
 	if errors.Is(err, update.ErrNotWritable) {
-		// Repeat the request exactly, so a rollback stays a rollback.
+		// Repeat the request exactly, so a rollback stays a rollback. --force
+		// is always added: sudo usually gives the command root's HOME, which
+		// has no install receipt, so a custom install directory would not be
+		// recognised there.
 		args := "update"
 		if report.TargetVersion != "" {
 			args += " --version " + report.TargetVersion
 		}
-		if forced {
-			args += " --force"
-		}
+		args += " --force"
 		retry := "sudo " + update.VFCommand(goos, install.Executable, args)
 		if goos == "windows" {
 			retry = "from a terminal run as administrator: " + update.VFCommand(goos, install.Executable, args)
