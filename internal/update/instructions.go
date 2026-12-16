@@ -85,18 +85,7 @@ func instructions(install Install, version, goos string) (command, note string) 
 		return "npm install -g " + pinned, ""
 
 	case MethodNpmLocal:
-		note = fmt.Sprintf("vf is a dependency of the project in %s, so its version is set there. Run the command in that directory.", install.ProjectDir)
-		switch install.PackageManager {
-		case PackageManagerPnpm:
-			return "pnpm update " + pinned, note
-		case PackageManagerYarn:
-			return "yarn upgrade " + pinned, note
-		case PackageManagerYarnBerry:
-			return "yarn up " + pinned, note
-		case PackageManagerBun:
-			return "bun add " + pinned, note
-		}
-		return "npm install " + pinned, note
+		return localInstructions(install, pinned)
 
 	case MethodNpx:
 		note = "This copy was run from a package runner's cache, which can hold an old version. Ask for the latest version explicitly."
@@ -117,6 +106,36 @@ func instructions(install Install, version, goos string) (command, note string) 
 		note = "vf could not tell how this copy was installed. If you installed it with a package manager, update it there instead. Releases: " + releasesURL
 	}
 	return command, note
+}
+
+// localInstructions returns the command and note for a project dependency.
+// pnpm update -r and yarn up update every workspace package that depends on
+// vf; the other package managers update the package they are run in, so in a
+// workspace the note sends the user to the package that depends on vf.
+func localInstructions(install Install, pinned string) (command, note string) {
+	note = fmt.Sprintf("vf is a dependency of the project in %s, so its version is set there. Run the command in that directory.", install.ProjectDir)
+	switch install.PackageManager {
+	case PackageManagerPnpm:
+		if install.Workspace {
+			note = fmt.Sprintf("vf is a dependency in the workspace at %s. Run the command in that directory; it updates every workspace package that depends on vf.", install.ProjectDir)
+		}
+		return "pnpm update -r " + pinned, note
+	case PackageManagerYarnBerry:
+		if install.Workspace {
+			note = fmt.Sprintf("vf is a dependency in the workspace at %s. Run the command in that directory; it updates every workspace package that depends on vf.", install.ProjectDir)
+		}
+		return "yarn up " + pinned, note
+	}
+	if install.Workspace {
+		note = fmt.Sprintf("vf is installed in the workspace at %s. Run the command in the workspace package that depends on vf.", install.ProjectDir)
+	}
+	switch install.PackageManager {
+	case PackageManagerYarn:
+		return "yarn upgrade " + pinned, note
+	case PackageManagerBun:
+		return "bun add " + pinned, note
+	}
+	return "npm install " + pinned, note
 }
 
 // scriptCommand returns the install script invocation that installs version

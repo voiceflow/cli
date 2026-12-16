@@ -1,6 +1,9 @@
 package update
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 // detectCase describes one install to detect. Release builds are the
 // default; set dev for a binary without goreleaser's ldflags.
@@ -11,12 +14,15 @@ type detectCase struct {
 	home          string
 	env           map[string]string
 	files         []string
+	fileContents  map[string]string
+	symlinks      map[string]string
 	dev           bool
 	moduleVersion string
 
 	wantMethod         Method
 	wantPackageManager string
 	wantProjectDir     string
+	wantWorkspace      bool
 	wantFormula        string
 	wantVersion        string
 }
@@ -27,11 +33,23 @@ func (tc detectCase) environment() Environment {
 		files[f] = true
 	}
 	env := Environment{
-		GOOS:          tc.goos,
-		Executable:    tc.executable,
-		Home:          tc.home,
-		Getenv:        func(name string) string { return tc.env[name] },
-		FileExists:    func(name string) bool { return files[name] },
+		GOOS:       tc.goos,
+		Executable: tc.executable,
+		Home:       tc.home,
+		Getenv:     func(name string) string { return tc.env[name] },
+		FileExists: func(name string) bool { return files[name] || tc.fileContents[name] != "" },
+		ReadFile: func(name string) ([]byte, error) {
+			if contents, ok := tc.fileContents[name]; ok {
+				return []byte(contents), nil
+			}
+			return nil, os.ErrNotExist
+		},
+		EvalSymlinks: func(name string) (string, error) {
+			if target, ok := tc.symlinks[name]; ok {
+				return target, nil
+			}
+			return name, nil
+		},
 		Version:       "0.360.0",
 		BuildTime:     "2026-12-01T00:00:00Z",
 		ModuleVersion: tc.moduleVersion,
@@ -251,6 +269,43 @@ func TestDetect(t *testing.T) {
 			wantVersion:   "0.368.0",
 		},
 		{
+			name:               "pnpm workspace",
+			executable:         "/Users/ada/code/mono/node_modules/.pnpm/@voiceflow+cli-darwin-arm64@0.360.0/node_modules/@voiceflow/cli-darwin-arm64/bin/vf",
+			files:              []string{"/Users/ada/code/mono/package.json", "/Users/ada/code/mono/pnpm-workspace.yaml"},
+			wantMethod:         MethodNpmLocal,
+			wantPackageManager: PackageManagerPnpm,
+			wantProjectDir:     "/Users/ada/code/mono",
+			wantWorkspace:      true,
+		},
+		{
+			name:               "npm workspace",
+			executable:         "/Users/ada/code/mono/node_modules/@voiceflow/cli-darwin-arm64/bin/vf",
+			fileContents:       map[string]string{"/Users/ada/code/mono/package.json": `{"private":true,"workspaces":["packages/*"]}`},
+			wantMethod:         MethodNpmLocal,
+			wantPackageManager: PackageManagerNpm,
+			wantProjectDir:     "/Users/ada/code/mono",
+			wantWorkspace:      true,
+		},
+		{
+			name:               "npm project that is not a workspace",
+			executable:         "/Users/ada/code/bot/node_modules/@voiceflow/cli-darwin-arm64/bin/vf",
+			fileContents:       map[string]string{"/Users/ada/code/bot/package.json": `{"name":"bot","workspaces":null}`},
+			wantMethod:         MethodNpmLocal,
+			wantPackageManager: PackageManagerNpm,
+			wantProjectDir:     "/Users/ada/code/bot",
+		},
+		{
+			name:          "go install into a symlinked GOBIN",
+			goos:          "linux",
+			executable:    "/data/gobin/vf",
+			env:           map[string]string{"GOBIN": "/home/ada/bin"},
+			symlinks:      map[string]string{"/home/ada/bin": "/data/gobin"},
+			dev:           true,
+			moduleVersion: "v0.368.0",
+			wantMethod:    MethodGo,
+			wantVersion:   "0.368.0",
+		},
+		{
 			name:          "go install into GOBIN",
 			goos:          "linux",
 			executable:    "/opt/gobin/vf",
@@ -306,6 +361,7 @@ func TestDetect(t *testing.T) {
 			if got.Method != tc.wantMethod ||
 				got.PackageManager != tc.wantPackageManager ||
 				got.ProjectDir != tc.wantProjectDir ||
+				got.Workspace != tc.wantWorkspace ||
 				got.Formula != tc.wantFormula ||
 				got.Version != wantVersion {
 				t.Fatalf("Detect() = %+v\nwant method %q, package manager %q, project %q, formula %q, version %q",

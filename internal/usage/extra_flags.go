@@ -87,3 +87,24 @@ func stackMatches(stack []usageCmd, path []string) bool {
 	}
 	return true
 }
+
+// AddTopLevelCommand adds the schema of a hand-written top-level command such
+// as 'vf update', which the generated schemas do not know, and adds it to the
+// root schema so 'vf --usage' lists it. Adding a command twice does nothing.
+func AddTopLevelCommand(name, help string, flags ...UsageFlag) {
+	if _, ok := usageSchemas[name]; ok {
+		return
+	}
+	var schema strings.Builder
+	fmt.Fprintf(&schema, "cmd %q help=%q", name, help)
+	if len(flags) > 0 {
+		schema.WriteString(" {\n")
+		for _, flag := range flags {
+			fmt.Fprintf(&schema, "  flag %q help=%q\n", flag.Spec, flag.Help)
+		}
+		schema.WriteString("}")
+	}
+	schema.WriteString("\n")
+	usageSchemas[name] = schema.String()
+	usageSchemas[""] += schema.String()
+}

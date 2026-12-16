@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/update"
+	"github.com/voiceflow/cli/internal/usage"
 )
 
 // newUpdateChecker is replaced in tests to point the checker at a local server.
@@ -41,11 +42,17 @@ Pass --output-format json for a structured report.`,
 		Args: cobra.NoArgs,
 		RunE: runUpdateCmd,
 	}
-	cmd.Flags().Bool("check", false, "Only report whether an update is available; never change the installation")
+	cmd.Flags().Bool("check", false, updateCheckHelp)
 	parent.AddCommand(cmd)
+	usage.AddTopLevelCommand("update", cmd.Short, usage.UsageFlag{Spec: "--check", Help: updateCheckHelp})
 }
 
+const updateCheckHelp = "Only report whether an update is available; never change the installation"
+
 func runUpdateCmd(cmd *cobra.Command, _ []string) error {
+	if usage.UsageRequested(cmd) {
+		return usage.EmitSchema(cmd, cmd.OutOrStdout())
+	}
 	install, goos := detectInstall()
 	report, err := update.Check(cmd.Context(), newUpdateChecker(), install, goos)
 	if err != nil {
