@@ -8,7 +8,10 @@ import "testing"
 // regeneration that drops it would compile, and vf configure would then
 // silently erase the user's update settings; this fails instead.
 func TestSaveConfigKeepsTheUpdateSettings(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	// os.UserHomeDir reads USERPROFILE on Windows and HOME elsewhere.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	Reset()
 	t.Cleanup(Reset)
 	if err := Init("vf", "VF"); err != nil {

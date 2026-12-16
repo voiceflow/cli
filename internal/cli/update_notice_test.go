@@ -1,9 +1,13 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/config"
@@ -118,6 +122,29 @@ func TestCIValuesThatMeanNo(t *testing.T) {
 	}
 }
 
+// stubUnreachableChecker points the lookup at nothing, so a test never
+// reaches the network.
+func stubUnreachableChecker(t *testing.T) {
+	previousChecker := newUpdateChecker
+	t.Cleanup(func() { newUpdateChecker = previousChecker })
+	newUpdateChecker = func() *update.Checker {
+		checker := update.NewChecker()
+		checker.GitHubURL = "http://127.0.0.1:1/unreachable"
+		return checker
+	}
+}
+
+// realRoot returns the real command tree, so commands are found the way vf
+// finds them.
+func realRoot(t *testing.T) *cobra.Command {
+	t.Helper()
+	root, err := NewRootCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 func TestUpdateCheckIsOff(t *testing.T) {
 	for name, tc := range map[string]struct {
 		config string
@@ -125,15 +152,21 @@ func TestUpdateCheckIsOff(t *testing.T) {
 		args   []string
 		dev    bool
 	}{
-		"VF_NO_UPDATE_CHECK":  {env: map[string]string{"VF_NO_UPDATE_CHECK": "true"}},
-		"update.check: false": {config: "update:\n  check: false\n"},
-		"a development build": {dev: true},
-		"vf update":           {args: []string{"update", "--check"}},
-		"vf completion":       {args: []string{"completion", "zsh"}},
-		"shell completion":    {args: []string{"__complete", "pro"}},
+		"VF_NO_UPDATE_CHECK":              {env: map[string]string{"VF_NO_UPDATE_CHECK": "true"}},
+		"update.check: false":             {config: "update:\n  check: false\n"},
+		"a development build":             {dev: true},
+		"vf update":                       {args: []string{"update", "--check"}},
+		"vf update after a global flag":   {args: []string{"--output-format", "json", "update", "--check"}},
+		"vf completion":                   {args: []string{"completion", "zsh"}},
+		"vf completion after a flag":      {args: []string{"-o", "json", "completion", "bash"}},
+		"shell completion":                {args: []string{"__complete", "pro"}},
+		"vf explore, which checks itself": {args: []string{"explore"}},
+		"--dry-run":                       {args: []string{"project", "list", "--dry-run"}},
+		"--dry-run=true":                  {args: []string{"--dry-run=true", "project", "list"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			noticeEnv(t, tc.config)
+			stubUnreachableChecker(t)
 			for key, value := range tc.env {
 				t.Setenv(key, value)
 			}
@@ -146,32 +179,119 @@ func TestUpdateCheckIsOff(t *testing.T) {
 			if args == nil {
 				args = []string{"project", "list"}
 			}
-			if notifier := startUpdateNotice(args); notifier != nil {
+			if notifier := startUpdateNotice(realRoot(t), args); notifier != nil {
 				t.Fatal("the update check started")
 			}
 		})
 	}
 }
 
-func TestUpdateCheckStartsForAnOrdinaryCommand(t *testing.T) {
-	noticeEnv(t, "")
-	// Point the lookup at nothing, so the test never reaches the network.
-	previousChecker := newUpdateChecker
-	t.Cleanup(func() { newUpdateChecker = previousChecker })
-	newUpdateChecker = func() *update.Checker {
-		checker := update.NewChecker()
-		checker.GitHubURL = "http://127.0.0.1:1/unreachable"
-		return checker
+func TestUpdateCheckStarts(t *testing.T) {
+	for name, args := range map[string][]string{
+		"an ordinary command":                    {"project", "list"},
+		"a nested command named update":          {"agent", "update", "--project-id", "p"},
+		"--dry-run=false":                        {"project", "list", "--dry-run=false"},
+		"--dry-run after the end of flags":       {"project", "list", "--", "--dry-run"},
+		"an unknown command, which still checks": {"no-such-command"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			noticeEnv(t, "")
+			stubUnreachableChecker(t)
+			if notifier := startUpdateNotice(realRoot(t), args); notifier == nil {
+				t.Fatal("the update check did not start")
+			}
+		})
 	}
-	if notifier := startUpdateNotice([]string{"project", "list"}); notifier == nil {
-		t.Fatal("the update check did not start")
+}
+
+// finishWithUpdateAvailable runs finishUpdateNotice after cmd with 0.368.0
+// already known, a person answering y, and returns what it printed.
+func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) string {
+	t.Helper()
+	home, _ := os.UserHomeDir()
+	statePath := update.StatePath(home)
+	if err := os.MkdirAll(filepath.Dir(statePath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	state := `{"checkedAt":"` + time.Now().UTC().Format(time.RFC3339) + `","source":"github","latestVersion":"0.368.0"}`
+	if err := os.WriteFile(statePath, []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	notifier := &update.Notifier{
+		Install:   update.Install{Method: update.MethodNpmGlobal, PackageManager: update.PackageManagerNpm, Version: "0.360.0"},
+		GOOS:      "linux",
+		StatePath: statePath,
+		Checker:   update.NewChecker(),
+	}
+	notifier.Start(context.Background())
+
+	var stderr bytes.Buffer
+	previousIn, previousErr := updateNoticeStdin, updateNoticeStderr
+	t.Cleanup(func() { updateNoticeStdin, updateNoticeStderr = previousIn, previousErr })
+	updateNoticeStdin, updateNoticeStderr = strings.NewReader("y\n"), &stderr
+	finishUpdateNotice(notifier, cmd, nil)
+	return stderr.String()
+}
+
+// executedCommand returns a command that ran under a root with the global
+// flags, set by args.
+func executedCommand(t *testing.T, args ...string) *cobra.Command {
+	t.Helper()
+	root := &cobra.Command{Use: "vf"}
+	for _, name := range []string{"dry-run", "no-interactive", "agent-mode"} {
+		root.PersistentFlags().Bool(name, false, "")
+	}
+	root.PersistentFlags().String("output-format", "pretty", "")
+	root.PersistentFlags().String("jq", "", "")
+	var ran *cobra.Command
+	root.AddCommand(&cobra.Command{Use: "list", RunE: func(cmd *cobra.Command, _ []string) error { ran = cmd; return nil }})
+	root.SetArgs(append([]string{"list"}, args...))
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	return ran
+}
+
+func TestFinishPromptsInAnInteractiveTerminal(t *testing.T) {
+	noticeEnv(t, "")
+	if got := finishWithUpdateAvailable(t, executedCommand(t)); !strings.Contains(got, "Update now? [Y/n]") {
+		t.Fatalf("stderr = %q", got)
+	}
+}
+
+func TestFinishFallsBackToTheNotice(t *testing.T) {
+	for name, args := range map[string][]string{
+		"--no-interactive": {"--no-interactive"},
+		"--agent-mode":     {"--agent-mode"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			noticeEnv(t, "")
+			got := finishWithUpdateAvailable(t, executedCommand(t, args...))
+			if strings.Contains(got, "Update now?") || !strings.Contains(got, "Update with: npm install -g @voiceflow/cli@0.368.0") {
+				t.Fatalf("stderr = %q", got)
+			}
+		})
+	}
+}
+
+func TestFinishSaysNothingOnADryRun(t *testing.T) {
+	noticeEnv(t, "")
+	if got := finishWithUpdateAvailable(t, executedCommand(t, "--dry-run")); got != "" {
+		t.Fatalf("stderr = %q", got)
 	}
 }
 
 func TestFinishSkipsCommandsThatStayQuiet(t *testing.T) {
 	noticeEnv(t, "")
-	// A nil notifier and a quiet command both return before touching it.
-	finishUpdateNotice(nil, commandWith(t), nil)
-	finishUpdateNotice(&update.Notifier{}, &cobra.Command{Use: "update"}, nil)
-	finishUpdateNotice(&update.Notifier{}, &cobra.Command{Use: "__complete"}, nil)
+	root := realRoot(t)
+	root.InitDefaultCompletionCmd()
+	for _, args := range [][]string{{"update"}, {"completion", "bash"}} {
+		cmd, _, err := root.Find(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := finishWithUpdateAvailable(t, cmd); got != "" {
+			t.Errorf("%v: stderr = %q", args, got)
+		}
+	}
 }

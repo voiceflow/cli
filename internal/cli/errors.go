@@ -407,7 +407,7 @@ func execute(root *cobra.Command, args []string) error {
 	if cmd, err := repeatedFlag(root, args); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
 		return renderError(cmd, err)
 	}
-	notice := startUpdateNotice(args) // update_notice.go: look up a newer release while the command runs
+	notice := startUpdateNotice(root, args) // update_notice.go: look up a newer release while the command runs
 	cmd, err := root.ExecuteC()
 	finishUpdateNotice(notice, cmd, err)
 	if err != nil {

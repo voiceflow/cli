@@ -74,6 +74,15 @@ func (n *Notifier) Start(ctx context.Context) {
 	if n.state.Source == source && n.Now().Sub(n.state.CheckedAt) < CheckInterval && n.state.CheckedAt.Before(n.Now().Add(time.Minute)) {
 		return
 	}
+	// Record the attempt before it starts: a lookup that outlives the command
+	// is never saved, and must not be retried by every short command after it.
+	if n.state.Source != source {
+		n.state.LatestVersion = ""
+	}
+	n.state.Source = source
+	n.state.CheckedAt = n.Now()
+	n.save()
+
 	n.done = make(chan struct{})
 	go func() {
 		defer close(n.done)
@@ -93,18 +102,10 @@ func (n *Notifier) latest(wait time.Duration) string {
 	if n.done != nil {
 		select {
 		case <-n.done:
-			source := SourceFor(n.Install.Method)
 			if n.fresh != "" {
 				n.state.LatestVersion = n.fresh
-			} else if n.state.Source != source {
-				// Another source's version means nothing for this install.
-				n.state.LatestVersion = ""
+				n.save()
 			}
-			// A failed lookup still counts as a check, so a network that is
-			// down is not retried on every command.
-			n.state.Source = source
-			n.state.CheckedAt = n.Now()
-			n.save()
 		case <-time.After(wait):
 		}
 	}
@@ -149,8 +150,13 @@ func (n *Notifier) Finish(ctx context.Context, opts FinishOptions) {
 	n.state.NoticedVersion = latest
 	n.state.NoticedAt = n.Now()
 	n.save()
-	command, _ := instructions(n.Install, latest, n.GOOS)
+	command, note := instructions(n.Install, latest, n.GOOS)
 	fmt.Fprintf(opts.Stderr, "\nvf %s is available (you have %s). Update with: %s\n", latest, n.Install.Version, command)
+	if note != "" {
+		// For a project dependency the note says where to run the command;
+		// run anywhere else, it would change the wrong project.
+		fmt.Fprintln(opts.Stderr, note)
+	}
 }
 
 // prompt asks to update to latest and acts on the answer.
