@@ -85,7 +85,7 @@ func (c *Checker) Latest(ctx context.Context, source Source) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !isRelease(version) {
+	if !IsRelease(version) {
 		return "", fmt.Errorf("the latest version reported by %s, %q, is not a release version", source, version)
 	}
 	return strings.TrimPrefix(version, "v"), nil

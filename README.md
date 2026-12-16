@@ -77,7 +77,15 @@ Download pre-built binaries for your platform from the [releases page](https://g
 
 ### Updating
 
-`vf update --check` reports whether a newer release is available and prints the command that installs it for the way `vf` was installed: the install script, npm, pnpm, yarn, bun, Volta, npx, `go install` or Homebrew. It never changes your installation. Add `--output-format json` for a structured report, for example `vf update --check --jq .updateAvailable` in CI.
+```bash
+vf update
+```
+
+If you installed `vf` with the install script, `vf update` downloads the latest release, checks it against the release's `checksums.txt`, and replaces the binary in place. The new version applies from the next command. `vf update --version 0.360.0` installs a specific release, including an older one.
+
+For any other install (npm, pnpm, yarn, bun, Volta, npx, `go install` or Homebrew), `vf update` prints the command that updates it there instead.
+
+`vf update --check` only reports whether a newer release is available and never changes your installation. Add `--output-format json` for a structured report, for example `vf update --check --jq .updateAvailable` in CI.
 
 ## Quickstart: zero to a talking agent
 

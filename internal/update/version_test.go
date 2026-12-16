@@ -40,8 +40,8 @@ func TestIsRelease(t *testing.T) {
 		"v0.368":                                 false,
 		"v01.2.3":                                false,
 	} {
-		if got := isRelease(version); got != want {
-			t.Errorf("isRelease(%q) = %v, want %v", version, got, want)
+		if got := IsRelease(version); got != want {
+			t.Errorf("IsRelease(%q) = %v, want %v", version, got, want)
 		}
 	}
 }
