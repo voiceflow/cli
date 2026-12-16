@@ -112,7 +112,7 @@ func TestParseDocsSearchResponseFailsWithoutResults(t *testing.T) {
 	}
 }
 
-// writeJSON runs writeDocsSearchJSON with --jq set to expression, or unset
+// writeJSON runs writeJSONResult with --jq set to expression, or unset
 // when it is empty, and returns what it printed.
 func writeJSON(t *testing.T, results []docsSearchResult, expression string) string {
 	t.Helper()
@@ -125,8 +125,8 @@ func writeJSON(t *testing.T, results []docsSearchResult, expression string) stri
 		}
 	}
 	cmd.SetOut(&stdout)
-	if err := writeDocsSearchJSON(cmd, results); err != nil {
-		t.Fatalf("writeDocsSearchJSON: %v", err)
+	if err := writeJSONResult(cmd, results); err != nil {
+		t.Fatalf("writeJSONResult: %v", err)
 	}
 	return stdout.String()
 }
