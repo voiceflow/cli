@@ -109,6 +109,12 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 		}
 	}
 
+	if forced && report.Command != "" {
+		// Without --force the suggested command would not recognise this
+		// binary as one it can replace.
+		report.Command += " --force"
+	}
+
 	switch {
 	case check || install.Method != update.MethodScript:
 	case dryRun:

@@ -300,3 +300,11 @@ func TestUpdateDryRunLeavesTheWindowsLeftoverAlone(t *testing.T) {
 		t.Fatalf("vf update --dry-run removed %s.old: %v", install.Executable, err)
 	}
 }
+
+func TestUpdateCheckWithForceKeepsForceInTheCommand(t *testing.T) {
+	install := update.Install{Method: update.MethodUnknown, Version: "0.360.0", Executable: "/opt/tools/vf"}
+	got := runUpdate(t, install, "linux", "0.368.0", "--check", "--force")
+	if !strings.Contains(got, "/opt/tools/vf update --version 0.368.0 --force") {
+		t.Fatalf("output:\n%s", got)
+	}
+}
