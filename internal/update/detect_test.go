@@ -138,6 +138,27 @@ func TestDetect(t *testing.T) {
 			wantPackageManager: PackageManagerVolta,
 		},
 		{
+			name:               "Volta on Windows",
+			goos:               "windows",
+			executable:         `C:\Users\Ada\AppData\Local\Volta\tools\image\packages\@voiceflow\cli\node_modules\@voiceflow\cli-win32-x64\bin\vf.exe`,
+			wantMethod:         MethodNpmGlobal,
+			wantPackageManager: PackageManagerVolta,
+		},
+		{
+			name:               "npm global under Homebrew node's keg",
+			executable:         "/opt/homebrew/Cellar/node/24.0.0/lib/node_modules/@voiceflow/cli-darwin-arm64/bin/vf",
+			wantMethod:         MethodNpmGlobal,
+			wantPackageManager: PackageManagerNpm,
+		},
+		{
+			name:               "yarn berry Plug'n'Play project dependency",
+			executable:         "/Users/ada/code/bot/.yarn/unplugged/@voiceflow-cli-darwin-arm64-npm-0.360.0-1a2b3c4d5e/node_modules/@voiceflow/cli-darwin-arm64/bin/vf",
+			files:              []string{"/Users/ada/code/bot/package.json", "/Users/ada/code/bot/yarn.lock", "/Users/ada/code/bot/.yarnrc.yml"},
+			wantMethod:         MethodNpmLocal,
+			wantPackageManager: PackageManagerYarnBerry,
+			wantProjectDir:     "/Users/ada/code/bot",
+		},
+		{
 			name:               "npx",
 			executable:         "/Users/ada/.npm/_npx/2b1c3d/node_modules/@voiceflow/cli-darwin-arm64/bin/vf",
 			wantMethod:         MethodNpx,
