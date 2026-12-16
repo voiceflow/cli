@@ -1,0 +1,73 @@
+// Tests for the checksum and receipt functions in scripts/install.sh. They run
+// the script's functions without its main step, so nothing is downloaded.
+
+import { execa } from 'execa';
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'install.sh');
+
+// Runs a snippet of bash with every function of install.sh defined.
+const $script = (snippet: string, env: Record<string, string> = {}) =>
+  execa({ reject: false, env: { ...process.env, ...env } })('bash', [
+    '-c',
+    // eval rather than source <(...): macOS's bash 3.2 cannot source a pipe.
+    `eval "$(sed 's/^main$//' "${SCRIPT}")"\n${snippet}`,
+  ]);
+
+let dir: string;
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vf-install-script-'));
+});
+
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const sha256 = (data: string) => crypto.createHash('sha256').update(data).digest('hex');
+
+describe('verify_checksum', () => {
+  const archive = 'vf_Linux_x86_64.tar.gz';
+
+  const verify = (checksums: string) => {
+    fs.writeFileSync(path.join(dir, archive), 'archive');
+    fs.writeFileSync(path.join(dir, 'checksums.txt'), checksums);
+    return $script(`verify_checksum "${dir}/${archive}" "${archive}" "${dir}/checksums.txt"`);
+  };
+
+  it('accepts an archive that matches checksums.txt', async () => {
+    const result = await verify(`${'0'.repeat(64)}  vf_Darwin_arm64.tar.gz\n${sha256('archive')}  ${archive}\n`);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('Checksum verified');
+  });
+
+  it('rejects an archive that does not match', async () => {
+    const result = await verify(`${sha256('something else')}  ${archive}\n`);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain('Checksum mismatch');
+  });
+
+  it('rejects an archive that checksums.txt does not list', async () => {
+    const result = await verify(`${sha256('archive')}  vf_Linux_arm64.tar.gz\n`);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toContain('no checksum for');
+  });
+});
+
+describe('write_receipt', () => {
+  it('writes a receipt that vf can parse, whatever the path holds', async () => {
+    const binary = path.join(dir, 'odd "dir" \\ name', 'vf');
+    const result = await $script(`write_receipt '${binary.replace(/'/g, `'\\''`)}' v0.368.0`, { HOME: dir });
+
+    expect(result.exitCode).toBe(0);
+    const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.config', 'vf', 'install.json'), 'utf8'));
+    expect(receipt).toMatchObject({ method: 'script', path: binary, version: '0.368.0' });
+  });
+});

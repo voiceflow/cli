@@ -45,6 +45,53 @@ function Get-LatestVersion {
     }
 }
 
+function Test-Checksum {
+    param(
+        [Parameter(Mandatory = $true)][string]$ArchivePath,
+        [Parameter(Mandatory = $true)][string]$ArchiveName,
+        [Parameter(Mandatory = $true)][string]$ChecksumsPath
+    )
+    $expected = $null
+    foreach ($line in Get-Content $ChecksumsPath) {
+        $fields = $line -split '\s+'
+        if ($fields.Count -eq 2 -and $fields[1].TrimStart('*') -eq $ArchiveName) {
+            $expected = $fields[0].ToLowerInvariant()
+        }
+    }
+    if (-not $expected) {
+        throw "checksums.txt has no checksum for $ArchiveName"
+    }
+    $actual = (Get-FileHash -Path $ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -ne $expected) {
+        throw "Checksum mismatch for $ArchiveName (expected $expected, got $actual)"
+    }
+    Write-ColorOutput "Checksum verified" -Color Green
+}
+
+# Record the install so `vf update` can recognise and replace it, wherever it is
+function Write-InstallReceipt {
+    param(
+        [Parameter(Mandatory = $true)][string]$BinaryPath,
+        [Parameter(Mandatory = $true)][string]$InstalledVersion
+    )
+    try {
+        $receiptDir = Join-Path $HOME ".config\vf"
+        New-Item -ItemType Directory -Path $receiptDir -Force | Out-Null
+        $receipt = [ordered]@{
+            method      = "script"
+            path        = (Resolve-Path $BinaryPath).Path
+            version     = $InstalledVersion.TrimStart('v')
+            installedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        }
+        # WriteAllText writes UTF-8 without the byte order mark that
+        # Windows PowerShell's Out-File would add.
+        [System.IO.File]::WriteAllText((Join-Path $receiptDir "install.json"), ($receipt | ConvertTo-Json))
+    }
+    catch {
+        Write-ColorOutput "Could not write the install receipt: $_" -Color Yellow
+    }
+}
+
 function Get-Architecture {
     $arch = $env:PROCESSOR_ARCHITECTURE
     switch ($arch) {
@@ -72,7 +119,8 @@ function Install-CLI {
 
     # Construct download URL
     $archiveName = "vf_Windows_$arch.zip"
-    $downloadUrl = "https://github.com/$Repo/releases/download/$Version/$archiveName"
+    $releaseUrl = "https://github.com/$Repo/releases/download/$Version"
+    $downloadUrl = "$releaseUrl/$archiveName"
 
     Write-ColorOutput "Downloading from: $downloadUrl" -Color Cyan
 
@@ -93,6 +141,18 @@ function Install-CLI {
         }
 
         Write-ColorOutput "Download complete" -Color Green
+
+        # Verify archive
+        $checksumsPath = Join-Path $tempDir "checksums.txt"
+        try {
+            Invoke-WebRequest -Uri "$releaseUrl/checksums.txt" -OutFile $checksumsPath -UseBasicParsing
+        }
+        catch {
+            Write-ColorOutput "Failed to download $releaseUrl/checksums.txt" -Color Red
+            Write-ColorOutput "Error: $_" -Color Red
+            exit 1
+        }
+        Test-Checksum -ArchivePath $archivePath -ArchiveName $archiveName -ChecksumsPath $checksumsPath
 
         # Extract archive
         Write-ColorOutput "Extracting archive..." -Color Cyan
@@ -116,6 +176,7 @@ function Install-CLI {
         Copy-Item -Path (Join-Path $tempDir $BinaryName) -Destination $binaryPath -Force
 
         Write-ColorOutput "vf $Version has been installed to $binaryPath" -Color Green
+        Write-InstallReceipt -BinaryPath $binaryPath -InstalledVersion $Version
 
         # Add to PATH if not already there
         $userPath = [Environment]::GetEnvironmentVariable("Path", "User")

@@ -19,7 +19,14 @@ func TestInstructions(t *testing.T) {
 			name:        "install script",
 			install:     Install{Method: MethodScript, Executable: "/usr/local/bin/vf"},
 			goos:        "darwin",
-			wantCommand: "curl -fsSL https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.sh | VF_INSTALL_DIR=/usr/local/bin VF_VERSION=v0.368.0 bash",
+			wantCommand: "vf update --version 0.368.0",
+		},
+		{
+			name:        "unknown install",
+			install:     Install{Method: MethodUnknown, Executable: "/opt/tools/vf"},
+			goos:        "linux",
+			wantCommand: "curl -fsSL https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.sh | VF_INSTALL_DIR=/opt/tools VF_VERSION=v0.368.0 bash",
+			wantNote:    "vf update --force",
 		},
 		{
 			name:        "install script in a directory that needs quoting",
@@ -29,8 +36,8 @@ func TestInstructions(t *testing.T) {
 			wantNote:    "could not tell how this copy was installed",
 		},
 		{
-			name:        "install script on Windows",
-			install:     Install{Method: MethodScript, Executable: `C:\Users\Ada\AppData\Local\Programs\vf\vf.exe`},
+			name:        "unknown install on Windows",
+			install:     Install{Method: MethodUnknown, Executable: `C:\Users\Ada\AppData\Local\Programs\vf\vf.exe`},
 			goos:        "windows",
 			wantCommand: `$env:VF_INSTALL_DIR='C:\Users\Ada\AppData\Local\Programs\vf'; $env:VF_VERSION='v0.368.0'; iwr -useb https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.ps1 | iex`,
 		},

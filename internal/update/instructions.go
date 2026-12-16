@@ -18,14 +18,18 @@ const (
 
 // Report is the outcome of an update check.
 type Report struct {
-	CurrentVersion  string `json:"currentVersion"`
-	LatestVersion   string `json:"latestVersion,omitempty"`
+	CurrentVersion string `json:"currentVersion"`
+	LatestVersion  string `json:"latestVersion,omitempty"`
+	// TargetVersion is the version asked for with --version, in place of the latest.
+	TargetVersion   string `json:"targetVersion,omitempty"`
 	UpdateAvailable bool   `json:"updateAvailable"`
-	InstallMethod   Method `json:"installMethod"`
-	PackageManager  string `json:"packageManager,omitempty"`
-	Executable      string `json:"executable,omitempty"`
-	ProjectDir      string `json:"projectDir,omitempty"`
-	Source          Source `json:"source,omitempty"`
+	// Updated is set when vf update replaced the binary.
+	Updated        bool   `json:"updated,omitempty"`
+	InstallMethod  Method `json:"installMethod"`
+	PackageManager string `json:"packageManager,omitempty"`
+	Executable     string `json:"executable,omitempty"`
+	ProjectDir     string `json:"projectDir,omitempty"`
+	Source         Source `json:"source,omitempty"`
 	// Command updates vf when run by the user; empty when there is nothing to run.
 	Command string `json:"command,omitempty"`
 	// Note explains anything about the channel the command alone does not.
@@ -43,8 +47,7 @@ func Check(ctx context.Context, checker *Checker, install Install, goos string) 
 		ProjectDir:     install.ProjectDir,
 	}
 	if install.Method == MethodDev {
-		report.Note = "This is a development build, so there is no release to update to. Build from the latest source, or install a release: " + installDocsURL
-		return report, nil
+		return devReport(install), nil
 	}
 
 	report.Source = SourceFor(install.Method)
@@ -58,6 +61,39 @@ func Check(ctx context.Context, checker *Checker, install Install, goos string) 
 		report.Command, report.Note = instructions(install, latest, goos)
 	}
 	return report, nil
+}
+
+// devReport is the report for a source build, which has no release to update to.
+func devReport(install Install) Report {
+	return Report{
+		CurrentVersion: install.Version,
+		InstallMethod:  install.Method,
+		Executable:     install.Executable,
+		Note:           "This is a development build, so there is no release to update to. Build from the latest source, or install a release: " + installDocsURL,
+	}
+}
+
+// Target builds the report for moving install to a version the user named,
+// which may be older than the running one. Nothing is contacted: whether the
+// release exists is found out when it is downloaded.
+func Target(install Install, version, goos string) Report {
+	version = strings.TrimPrefix(version, "v")
+	if install.Method == MethodDev {
+		return devReport(install)
+	}
+	report := Report{
+		CurrentVersion:  install.Version,
+		TargetVersion:   version,
+		UpdateAvailable: version != install.Version,
+		InstallMethod:   install.Method,
+		PackageManager:  install.PackageManager,
+		Executable:      install.Executable,
+		ProjectDir:      install.ProjectDir,
+	}
+	if report.UpdateAvailable {
+		report.Command, report.Note = instructions(install, version, goos)
+	}
+	return report
 }
 
 // instructions returns the command that installs version through the
@@ -96,16 +132,16 @@ func instructions(install Install, version, goos string) (command, note string) 
 			return "pnpm dlx " + npmPackage + "@latest", note
 		}
 		return "npx -y " + npmPackage + "@latest", note
+
+	case MethodScript:
+		// vf replaces a script install itself.
+		return "vf update --version " + version, ""
 	}
 
-	// The script and unknown methods both reinstall with the install script,
-	// into the directory the binary is in now, so no second copy appears
-	// earlier on PATH.
-	command = scriptCommand(goos, executableDir(goos, install.Executable), version)
-	if install.Method == MethodUnknown {
-		note = "vf could not tell how this copy was installed. If you installed it with a package manager, update it there instead. Releases: " + releasesURL
-	}
-	return command, note
+	// An unknown install reinstalls with the install script, into the
+	// directory the binary is in now, so no second copy appears earlier on PATH.
+	note = "vf could not tell how this copy was installed. If you installed it with a package manager, update it there instead. To replace this binary in place, run: vf update --force. Releases: " + releasesURL
+	return scriptCommand(goos, executableDir(goos, install.Executable), version), note
 }
 
 // localInstructions returns the command and note for a project dependency.
