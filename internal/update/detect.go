@@ -114,12 +114,14 @@ func Detect(env Environment) Install {
 	p := newPathInfo(env.GOOS, env.Executable)
 	install := Install{Executable: env.Executable, Version: strings.TrimPrefix(env.Version, "v")}
 
+	// Node layouts come before Homebrew: npm's global prefix can itself sit in
+	// a Homebrew keg (Cellar/node/...), and there npm owns vf, not brew.
+	if detectNodeInstall(env, p, &install) {
+		return install
+	}
 	if formula, ok := p.homebrewFormula(); ok {
 		install.Method = MethodHomebrew
 		install.Formula = formula
-		return install
-	}
-	if detectNodeInstall(env, p, &install) {
 		return install
 	}
 	if env.BuildTime == "" {
@@ -160,7 +162,13 @@ func detectNodeInstall(env Environment, p pathInfo, install *Install) bool {
 		install.Method, install.PackageManager = MethodNpx, PackageManagerBun
 	case strings.Contains(p.match, "/pnpm/dlx/") || strings.Contains(p.match, "/.pnpm-dlx/"):
 		install.Method, install.PackageManager = MethodNpx, PackageManagerPnpm
-	case strings.Contains(p.match, "/.volta/tools/image/packages/"):
+	case strings.Contains(p.match, "/.yarn/unplugged/"):
+		// Yarn Berry's Plug'n'Play keeps packages with binaries, such as the
+		// platform packages (preferUnplugged), in <project>/.yarn/unplugged.
+		install.Method, install.PackageManager = MethodNpmLocal, PackageManagerYarnBerry
+		install.ProjectDir = p.originalPrefix(strings.Index(p.match, "/.yarn/unplugged/"))
+	// Volta's home is ~/.volta on Unix and %LOCALAPPDATA%\Volta on Windows.
+	case strings.Contains(p.match, "/.volta/tools/image/packages/") || strings.Contains(p.match, "/volta/tools/image/packages/"):
 		install.Method, install.PackageManager = MethodNpmGlobal, PackageManagerVolta
 	case strings.Contains(p.match, "/.bun/install/global/"):
 		install.Method, install.PackageManager = MethodNpmGlobal, PackageManagerBun
