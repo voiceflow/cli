@@ -85,6 +85,9 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 	}
 	check, _ := cmd.Flags().GetBool("check")
 	force, _ := cmd.Flags().GetBool("force")
+	// The global --dry-run previews without side effects, so it reports
+	// like --check, and says what vf update would have replaced.
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	version, _ := cmd.Flags().GetString("version")
 	if version != "" && !update.IsRelease(version) {
 		return fmt.Errorf("--version %q is not a release version — pass one like 0.368.0 (releases: https://github.com/voiceflow/cli/releases)", version)
@@ -105,7 +108,10 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 		}
 	}
 
-	if !check && install.Method == update.MethodScript {
+	if !check && install.Method == update.MethodScript && report.UpdateAvailable && dryRun {
+		report.Command = ""
+		report.Note = fmt.Sprintf("Dry run: vf update would replace %s with vf %s. Nothing was changed.", install.Executable, updateTarget(report))
+	} else if !check && install.Method == update.MethodScript {
 		if goos == "windows" {
 			update.CleanUpOldBinary(install.Executable)
 		}
@@ -126,11 +132,7 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 // installUpdate replaces the script-installed binary with the report's target
 // release and marks the report updated.
 func installUpdate(cmd *cobra.Command, install update.Install, report *update.Report) error {
-	target := report.TargetVersion
-	if target == "" {
-		target = report.LatestVersion
-	}
-	err := newInstaller().Install(cmd.Context(), install.Executable, target)
+	err := newInstaller().Install(cmd.Context(), install.Executable, updateTarget(*report))
 	if errors.Is(err, update.ErrNotWritable) {
 		return fmt.Errorf("vf cannot write to the directory it is installed in, so it cannot replace itself (%w). Run vf update with permission to write there, for example: sudo vf update", err)
 	}
@@ -143,12 +145,18 @@ func installUpdate(cmd *cobra.Command, install update.Install, report *update.Re
 	return nil
 }
 
+// updateTarget is the version report moves to: the one asked for with
+// --version, or else the latest.
+func updateTarget(report update.Report) string {
+	if report.TargetVersion != "" {
+		return report.TargetVersion
+	}
+	return report.LatestVersion
+}
+
 // writeUpdateReport prints report for a person.
 func writeUpdateReport(out io.Writer, report update.Report) {
-	target := report.TargetVersion
-	if target == "" {
-		target = report.LatestVersion
-	}
+	target := updateTarget(report)
 	switch {
 	case report.Updated:
 		fmt.Fprintf(out, "Updated vf %s to %s (%s). The new version applies from the next command.\n", report.CurrentVersion, target, report.Executable)

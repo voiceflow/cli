@@ -140,13 +140,15 @@ func instructions(install Install, version, goos string) (command, note string) 
 		return "npx -y " + pinned, note
 
 	case MethodScript:
-		// vf replaces a script install itself.
-		return "vf update --version " + version, ""
+		// vf replaces a script install itself. The command names this binary
+		// by path: a bare vf could be another copy earlier on PATH, or none.
+		return vfCommand(goos, install.Executable, "update --version "+version), ""
 	}
 
 	// An unknown install reinstalls with the install script, into the
 	// directory the binary is in now, so no second copy appears earlier on PATH.
-	note = "vf could not tell how this copy was installed. If you installed it with a package manager, update it there instead. To replace this binary in place, run: vf update --force. Releases: " + releasesURL
+	note = "vf could not tell how this copy was installed. If you installed it with a package manager, update it there instead. To replace this binary in place, run: " +
+		vfCommand(goos, install.Executable, "update --force") + ". Releases: " + releasesURL
 	return scriptCommand(goos, executableDir(goos, install.Executable), version), note
 }
 
@@ -198,6 +200,15 @@ func executableDir(goos, executable string) string {
 		return "."
 	}
 	return path.Dir(executable)
+}
+
+// vfCommand returns a command line that runs the vf at executable with args,
+// for a POSIX shell or, on Windows, for PowerShell like the install command.
+func vfCommand(goos, executable, args string) string {
+	if goos == "windows" {
+		return "& " + powershellQuote(executable) + " " + args
+	}
+	return shellQuote(executable) + " " + args
 }
 
 // shellQuote quotes s for a POSIX shell when it holds anything but safe characters.

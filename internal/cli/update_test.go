@@ -76,6 +76,7 @@ func runUpdateWith(t *testing.T, installer *fakeInstaller, install update.Instal
 	root := &cobra.Command{Use: "vf"}
 	root.PersistentFlags().String("output-format", "pretty", "")
 	root.PersistentFlags().String("jq", "", "")
+	root.PersistentFlags().Bool("dry-run", false, "")
 	initUpdateCmd(root)
 	var stdout bytes.Buffer
 	root.SetOut(&stdout)
@@ -129,7 +130,7 @@ func TestUpdateCheckPrintsJSON(t *testing.T) {
 		t.Fatalf("output is not JSON: %v\n%s", err, got)
 	}
 	if !report.UpdateAvailable || report.InstallMethod != update.MethodScript || report.LatestVersion != "0.368.0" ||
-		report.Command != "vf update --version 0.368.0" {
+		report.Command != "/usr/local/bin/vf update --version 0.368.0" {
 		t.Fatalf("report = %+v", report)
 	}
 }
@@ -211,7 +212,7 @@ func TestUpdateDoesNothingWhenUpToDate(t *testing.T) {
 
 func TestUpdateCheckNeverReplacesTheBinary(t *testing.T) {
 	got := runVFUpdate(t, scriptInstall(t), "linux", "0.368.0", "--check")
-	if !strings.Contains(got, "vf update --version 0.368.0") {
+	if !strings.Contains(got, "/vf update --version 0.368.0") {
 		t.Fatalf("output:\n%s", got)
 	}
 }
@@ -270,6 +271,14 @@ func TestUpdateKeepsAUnixBackupNamedLikeTheWindowsLeftover(t *testing.T) {
 	runVFUpdate(t, install, "linux", "0.368.0")
 	if _, err := os.Stat(install.Executable + ".old"); err != nil {
 		t.Fatalf("vf update removed %s.old on Linux: %v", install.Executable, err)
+	}
+}
+
+func TestUpdateDryRunReplacesNothing(t *testing.T) {
+	install := scriptInstall(t)
+	got := runVFUpdate(t, install, "linux", "0.368.0", "--dry-run")
+	if !strings.Contains(got, "Dry run: vf update would replace "+install.Executable+" with vf 0.368.0") {
+		t.Fatalf("output:\n%s", got)
 	}
 }
 

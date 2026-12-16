@@ -19,14 +19,26 @@ func TestInstructions(t *testing.T) {
 			name:        "install script",
 			install:     Install{Method: MethodScript, Executable: "/usr/local/bin/vf"},
 			goos:        "darwin",
-			wantCommand: "vf update --version 0.368.0",
+			wantCommand: "/usr/local/bin/vf update --version 0.368.0",
+		},
+		{
+			name:        "install script in a directory that needs quoting",
+			install:     Install{Method: MethodScript, Executable: "/Users/ada/my tools/vf"},
+			goos:        "darwin",
+			wantCommand: "'/Users/ada/my tools/vf' update --version 0.368.0",
+		},
+		{
+			name:        "install script on Windows",
+			install:     Install{Method: MethodScript, Executable: `C:\Users\Ada O'Neil\vf\vf.exe`},
+			goos:        "windows",
+			wantCommand: `& 'C:\Users\Ada O''Neil\vf\vf.exe' update --version 0.368.0`,
 		},
 		{
 			name:        "unknown install",
 			install:     Install{Method: MethodUnknown, Executable: "/opt/tools/vf"},
 			goos:        "linux",
 			wantCommand: "curl -fsSL https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.sh | VF_INSTALL_DIR=/opt/tools VF_VERSION=v0.368.0 bash",
-			wantNote:    "vf update --force",
+			wantNote:    "/opt/tools/vf update --force",
 		},
 		{
 			name:        "install script in a directory that needs quoting",
