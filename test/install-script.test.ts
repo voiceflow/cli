@@ -62,9 +62,19 @@ describe('verify_checksum', () => {
 });
 
 describe('write_receipt', () => {
-  it('writes a receipt that vf can parse, whatever the path holds', async () => {
-    const binary = path.join(dir, 'odd "dir" \\ name', 'vf');
-    const result = await $script(`write_receipt '${binary.replace(/'/g, `'\\''`)}' v0.368.0`, { HOME: dir });
+  // Passed through the environment so no shell quoting stands between the
+  // path and write_receipt.
+  const writeReceipt = (binary: string) =>
+    $script('write_receipt "$VF_TEST_BINARY" v0.368.0', { HOME: dir, VF_TEST_BINARY: binary });
+
+  it.each([
+    ['quotes and backslashes', 'odd "dir" \\ name'],
+    ['a tab, a newline and a carriage return', 'tab\there\nnewline\rreturn'],
+    ['other control characters', 'bell\u0007escape\u001b'],
+    ['non-ASCII characters', 'café 目录'],
+  ])('writes a receipt vf can parse for a path with %s', async (_, name) => {
+    const binary = path.join(dir, name, 'vf');
+    const result = await writeReceipt(binary);
 
     expect(result.exitCode).toBe(0);
     const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.config', 'vf', 'install.json'), 'utf8'));

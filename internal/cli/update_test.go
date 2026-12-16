@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -257,5 +258,17 @@ func TestUpdateRejectsAVersionThatIsNotARelease(t *testing.T) {
 func TestUpdateCheckAndVersionAreExclusive(t *testing.T) {
 	if _, err := runUpdateWith(t, &fakeInstaller{}, scriptInstall(t), "linux", "0.368.0", "--check", "--version", "0.368.0"); err == nil {
 		t.Fatal("vf update --check --version succeeded")
+	}
+}
+
+func TestUpdateKeepsAUnixBackupNamedLikeTheWindowsLeftover(t *testing.T) {
+	install := scriptInstall(t)
+	install.Version = "0.368.0"
+	if err := os.WriteFile(install.Executable+".old", []byte("backup"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runUpdate(t, install, "linux", "0.368.0")
+	if _, err := os.Stat(install.Executable + ".old"); err != nil {
+		t.Fatalf("vf update removed %s.old on Linux: %v", install.Executable, err)
 	}
 }
