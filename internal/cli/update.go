@@ -94,7 +94,8 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 	}
 
 	install, goos := detectInstall()
-	if force && install.Method == update.MethodUnknown {
+	forced := force && install.Method == update.MethodUnknown
+	if forced {
 		install.Method = update.MethodScript
 	}
 
@@ -108,15 +109,19 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 		}
 	}
 
-	if !check && install.Method == update.MethodScript && report.UpdateAvailable && dryRun {
-		report.Command = ""
-		report.Note = fmt.Sprintf("Dry run: vf update would replace %s with vf %s. Nothing was changed.", install.Executable, updateTarget(report))
-	} else if !check && install.Method == update.MethodScript {
+	switch {
+	case check || install.Method != update.MethodScript:
+	case dryRun:
+		if report.UpdateAvailable {
+			report.Command = ""
+			report.Note = fmt.Sprintf("Dry run: vf update would replace %s with vf %s. Nothing was changed.", install.Executable, updateTarget(report))
+		}
+	default:
 		if goos == "windows" {
 			update.CleanUpOldBinary(install.Executable)
 		}
 		if report.UpdateAvailable {
-			if err := installUpdate(cmd, install, &report); err != nil {
+			if err := installUpdate(cmd, install, goos, forced, &report); err != nil {
 				return err
 			}
 		}
@@ -131,10 +136,22 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 
 // installUpdate replaces the script-installed binary with the report's target
 // release and marks the report updated.
-func installUpdate(cmd *cobra.Command, install update.Install, report *update.Report) error {
+func installUpdate(cmd *cobra.Command, install update.Install, goos string, forced bool, report *update.Report) error {
 	err := newInstaller().Install(cmd.Context(), install.Executable, updateTarget(*report))
 	if errors.Is(err, update.ErrNotWritable) {
-		return fmt.Errorf("vf cannot write to the directory it is installed in, so it cannot replace itself (%w). Run vf update with permission to write there, for example: sudo vf update", err)
+		// Repeat the request exactly, so a rollback stays a rollback.
+		args := "update"
+		if report.TargetVersion != "" {
+			args += " --version " + report.TargetVersion
+		}
+		if forced {
+			args += " --force"
+		}
+		retry := "sudo " + update.VFCommand(goos, install.Executable, args)
+		if goos == "windows" {
+			retry = "from a terminal run as administrator: " + update.VFCommand(goos, install.Executable, args)
+		}
+		return fmt.Errorf("vf cannot write to the directory it is installed in, so it cannot replace itself (%w). Run the update with permission to write there, for example %s", err, retry)
 	}
 	if err != nil {
 		return err

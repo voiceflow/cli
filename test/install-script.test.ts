@@ -82,21 +82,33 @@ describe('write_receipt', () => {
   });
 
   it('records the Windows form of the path under Git Bash, MSYS or Cygwin', async () => {
-    // A stand-in cygpath, as Git Bash provides, that maps /c/... to C:\...
+    // A stand-in cygpath, as Git Bash provides: -aw maps /c/... to C:\...,
+    // and -u passes %USERPROFILE% (a Unix path in this test) through.
     const bin = path.join(dir, 'bin');
     fs.mkdirSync(bin);
     fs.writeFileSync(
       path.join(bin, 'cygpath'),
-      '#!/bin/sh\n[ "$1" = "-aw" ] || exit 1\nprintf \'%s\\n\' "$2" | sed -e \'s#^/c/#C:\\\\#\' -e \'s#/#\\\\#g\'\n',
+      [
+        '#!/bin/sh',
+        'case "$1" in',
+        '  -aw) printf \'%s\\n\' "$2" | sed -e \'s#^/c/#C:\\\\#\' -e \'s#/#\\\\#g\' ;;',
+        '  -u) printf \'%s\\n\' "$2" ;;',
+        '  *) exit 1 ;;',
+        'esac',
+        '',
+      ].join('\n'),
       { mode: 0o755 },
     );
+    // Cygwin's $HOME is not %USERPROFILE%, where vf.exe looks for the receipt.
+    const profile = path.join(dir, 'profile');
     const result = await $script('write_receipt /c/tools/vf.exe v0.368.0', {
-      HOME: dir,
+      HOME: path.join(dir, 'cygwin-home'),
+      USERPROFILE: profile,
       PATH: `${bin}:${process.env.PATH}`,
     });
 
     expect(result.exitCode).toBe(0);
-    const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.config', 'vf', 'install.json'), 'utf8'));
+    const receipt = JSON.parse(fs.readFileSync(path.join(profile, '.config', 'vf', 'install.json'), 'utf8'));
     expect(receipt.path).toBe('C:\\tools\\vf.exe');
   });
 });
