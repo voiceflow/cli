@@ -301,6 +301,14 @@ func TestUpdateDryRunLeavesTheWindowsLeftoverAlone(t *testing.T) {
 	}
 }
 
+func TestUpdateCheckWithForceKeepsForceInTheCommand(t *testing.T) {
+	install := update.Install{Method: update.MethodUnknown, Version: "0.360.0", Executable: "/opt/tools/vf"}
+	got := runVFUpdate(t, install, "linux", "0.368.0", "--check", "--force")
+	if !strings.Contains(got, "/opt/tools/vf update --version 0.368.0 --force") {
+		t.Fatalf("output:\n%s", got)
+	}
+}
+
 // A failed lookup with -o json is reported in the JSON error shape every vf
 // command uses (errors.go), on stderr, with a non-zero exit, so a script
 // sees the failure rather than a report it would mistake for an answer.

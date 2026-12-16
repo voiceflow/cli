@@ -38,7 +38,7 @@ func TestInstructions(t *testing.T) {
 			install:     Install{Method: MethodUnknown, Executable: "/opt/tools/vf"},
 			goos:        "linux",
 			wantCommand: "curl -fsSL https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.sh | VF_INSTALL_DIR=/opt/tools VF_VERSION=v0.368.0 bash",
-			wantNote:    "/opt/tools/vf update --force",
+			wantNote:    "/opt/tools/vf update --force --version 0.368.0",
 		},
 		{
 			name:        "install script in a directory that needs quoting",

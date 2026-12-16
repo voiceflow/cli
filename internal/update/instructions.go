@@ -148,7 +148,7 @@ func instructions(install Install, version, goos string) (command, note string) 
 	// An unknown install reinstalls with the install script, into the
 	// directory the binary is in now, so no second copy appears earlier on PATH.
 	note = "vf could not tell how this copy was installed. If you installed it with a package manager, update it there instead. To replace this binary in place, run: " +
-		VFCommand(goos, install.Executable, "update --force") + ". Releases: " + releasesURL
+		VFCommand(goos, install.Executable, "update --force --version "+version) + ". Releases: " + releasesURL
 	return scriptCommand(goos, executableDir(goos, install.Executable), version), note
 }
 
