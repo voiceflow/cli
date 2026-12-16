@@ -263,7 +263,10 @@ func Execute() error {
 		return runExplorer(rootCmd)
 	}
 
-	return renderFlagValueError(rootCmd, rootCmd.Execute()) // see flagerrors.go
+	notice := startUpdateNotice(os.Args[1:]) // see update_notice.go
+	cmd, err := rootCmd.ExecuteC()
+	finishUpdateNotice(notice, cmd, err)
+	return renderFlagValueError(rootCmd, err) // see flagerrors.go
 }
 
 // shouldAutoExplore returns true when the CLI is invoked with no subcommand
