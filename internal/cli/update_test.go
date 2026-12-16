@@ -243,8 +243,15 @@ func TestUpdateForceReplacesAnUnknownInstall(t *testing.T) {
 
 func TestUpdateExplainsAnUnwritableDirectory(t *testing.T) {
 	installer := &fakeInstaller{err: fmt.Errorf("%w: /usr/local/bin", update.ErrNotWritable)}
-	_, err := runUpdateWith(t, installer, scriptInstall(t), "linux", "0.368.0")
-	if !errors.Is(err, update.ErrNotWritable) || !strings.Contains(err.Error(), "sudo vf update") {
+	install := scriptInstall(t)
+	_, err := runUpdateWith(t, installer, install, "linux", "0.368.0")
+	if !errors.Is(err, update.ErrNotWritable) || !strings.Contains(err.Error(), "sudo "+install.Executable+" update") {
+		t.Fatalf("error = %v", err)
+	}
+
+	// A rollback that cannot write is retried as the same rollback.
+	_, err = runUpdateWith(t, installer, install, "linux", "0.368.0", "--version", "0.350.0")
+	if err == nil || !strings.Contains(err.Error(), "sudo "+install.Executable+" update --version 0.350.0") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -279,6 +286,18 @@ func TestUpdateDryRunReplacesNothing(t *testing.T) {
 	got := runVFUpdate(t, install, "linux", "0.368.0", "--dry-run")
 	if !strings.Contains(got, "Dry run: vf update would replace "+install.Executable+" with vf 0.368.0") {
 		t.Fatalf("output:\n%s", got)
+	}
+}
+
+func TestUpdateDryRunLeavesTheWindowsLeftoverAlone(t *testing.T) {
+	install := scriptInstall(t)
+	install.Version = "0.368.0"
+	if err := os.WriteFile(install.Executable+".old", []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runVFUpdate(t, install, "windows", "0.368.0", "--dry-run")
+	if _, err := os.Stat(install.Executable + ".old"); err != nil {
+		t.Fatalf("vf update --dry-run removed %s.old: %v", install.Executable, err)
 	}
 }
 

@@ -142,12 +142,18 @@ json_escape() {
 write_receipt() {
     local binary_path="$1"
     local version="${2#v}"
+    local receipt_home="$HOME"
     # Under Git Bash, MSYS or Cygwin the path is POSIX-style (/c/tools), but
     # vf.exe sees its own path as C:\tools\vf.exe; record the form it sees.
+    # vf.exe also looks for the receipt under %USERPROFILE%, which Cygwin's
+    # $HOME (/home/<user>) is not.
     if command -v cygpath >/dev/null 2>&1; then
         binary_path=$(cygpath -aw "$binary_path")
+        if [ -n "${USERPROFILE:-}" ]; then
+            receipt_home=$(cygpath -u "$USERPROFILE")
+        fi
     fi
-    local receipt_dir="$HOME/.config/vf"
+    local receipt_dir="$receipt_home/.config/vf"
     if ! mkdir -p "$receipt_dir" 2>/dev/null; then
         log_warn "Could not write the install receipt to $receipt_dir"
         return 0
