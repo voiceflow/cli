@@ -10,9 +10,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'install.sh');
 
-// Runs a snippet of bash with every function of install.sh defined.
+// Runs a snippet of bash with every function of install.sh defined. HOME and
+// USERPROFILE point into the test's directory by default, so a receipt can
+// never land in the developer's own (write_receipt uses USERPROFILE where
+// cygpath exists).
 const $script = (snippet: string, env: Record<string, string> = {}) =>
-  execa({ reject: false, env: { ...process.env, ...env } })('bash', [
+  execa({ reject: false, env: { ...process.env, HOME: dir, USERPROFILE: dir, ...env } })('bash', [
     '-c',
     // eval rather than source <(...): macOS's bash 3.2 cannot source a pipe.
     `eval "$(sed 's/^main$//' "${SCRIPT}")"\n${snippet}`,

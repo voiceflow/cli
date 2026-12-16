@@ -245,13 +245,13 @@ func TestUpdateExplainsAnUnwritableDirectory(t *testing.T) {
 	installer := &fakeInstaller{err: fmt.Errorf("%w: /usr/local/bin", update.ErrNotWritable)}
 	install := scriptInstall(t)
 	_, err := runUpdateWith(t, installer, install, "linux", "0.368.0")
-	if !errors.Is(err, update.ErrNotWritable) || !strings.Contains(err.Error(), "sudo "+install.Executable+" update") {
+	if !errors.Is(err, update.ErrNotWritable) || !strings.Contains(err.Error(), "sudo "+install.Executable+" update --force") {
 		t.Fatalf("error = %v", err)
 	}
 
 	// A rollback that cannot write is retried as the same rollback.
 	_, err = runUpdateWith(t, installer, install, "linux", "0.368.0", "--version", "0.350.0")
-	if err == nil || !strings.Contains(err.Error(), "sudo "+install.Executable+" update --version 0.350.0") {
+	if err == nil || !strings.Contains(err.Error(), "sudo "+install.Executable+" update --version 0.350.0 --force") {
 		t.Fatalf("error = %v", err)
 	}
 }
