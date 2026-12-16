@@ -1,0 +1,236 @@
+package update
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const (
+	// CheckInterval is how long a looked-up latest version is trusted, and how
+	// often the same notice may repeat.
+	CheckInterval = 24 * time.Hour
+	// checkTimeout bounds the background lookup.
+	checkTimeout = 5 * time.Second
+	// finishWait is the longest a command waits at exit for a lookup still in
+	// flight. A lookup happens at most once per CheckInterval, so this is the
+	// most any command is slowed, once a day.
+	finishWait = 400 * time.Millisecond
+)
+
+// State is what the update check remembers between runs.
+type State struct {
+	CheckedAt     time.Time `json:"checkedAt"`
+	Source        Source    `json:"source"`
+	LatestVersion string    `json:"latestVersion,omitempty"`
+	// PromptedVersion is the last version the user was asked about; each new
+	// version is asked about once.
+	PromptedVersion string `json:"promptedVersion,omitempty"`
+	// SkippedVersion is a version the user declined; vf stays quiet about it.
+	SkippedVersion string    `json:"skippedVersion,omitempty"`
+	NoticedVersion string    `json:"noticedVersion,omitempty"`
+	NoticedAt      time.Time `json:"noticedAt,omitempty"`
+}
+
+// StatePath returns where the state lives under home, beside config.yaml.
+func StatePath(home string) string {
+	return filepath.Join(home, ".config", "vf", "update-state.json")
+}
+
+// Notifier looks up the latest release in the background while a command
+// runs, and afterwards either asks to update or prints a notice.
+type Notifier struct {
+	Install   Install
+	GOOS      string
+	StatePath string
+	Checker   *Checker
+	// Installer replaces a script install when the user accepts.
+	Installer interface {
+		Install(ctx context.Context, executable, version string) error
+	}
+	Now func() time.Time
+
+	state State
+	done  chan struct{}
+	// fresh is the lookup's result, read only after done is closed.
+	fresh string
+}
+
+// Start loads the saved state and, when it is stale or was for another
+// source, starts looking up the latest version in the background.
+func (n *Notifier) Start(ctx context.Context) {
+	if n.Now == nil {
+		n.Now = time.Now
+	}
+	n.state = loadState(n.StatePath)
+	source := SourceFor(n.Install.Method)
+	if n.state.Source == source && n.Now().Sub(n.state.CheckedAt) < CheckInterval && n.state.CheckedAt.Before(n.Now().Add(time.Minute)) {
+		return
+	}
+	n.done = make(chan struct{})
+	go func() {
+		defer close(n.done)
+		ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+		defer cancel()
+		latest, err := n.Checker.Latest(ctx, source)
+		if err != nil {
+			return
+		}
+		n.fresh = latest
+	}()
+}
+
+// latest returns the newest known version, waiting up to wait for a lookup
+// in flight, and records a finished lookup in the state.
+func (n *Notifier) latest(wait time.Duration) string {
+	if n.done != nil {
+		select {
+		case <-n.done:
+			source := SourceFor(n.Install.Method)
+			if n.fresh != "" {
+				n.state.LatestVersion = n.fresh
+			} else if n.state.Source != source {
+				// Another source's version means nothing for this install.
+				n.state.LatestVersion = ""
+			}
+			// A failed lookup still counts as a check, so a network that is
+			// down is not retried on every command.
+			n.state.Source = source
+			n.state.CheckedAt = n.Now()
+			n.save()
+		case <-time.After(wait):
+		}
+	}
+	if n.state.Source != SourceFor(n.Install.Method) {
+		return ""
+	}
+	return n.state.LatestVersion
+}
+
+// FinishOptions is how a command ended and what the terminal allows.
+type FinishOptions struct {
+	// Interactive is true when vf may ask a question: stdin, stdout and stderr
+	// are terminals, it is not CI or an agent, the output is for a person,
+	// prompting is not turned off, and the command succeeded.
+	Interactive bool
+	// Failed is true when the command failed; vf then says nothing, so the
+	// error stays the last thing printed, and only records the lookup.
+	Failed bool
+	Stdin  io.Reader
+	Stderr io.Writer
+}
+
+// Finish runs after the command: it asks about a new version once, when it
+// may ask, and otherwise prints a notice at most once per CheckInterval.
+// Everything goes to stderr.
+func (n *Notifier) Finish(ctx context.Context, opts FinishOptions) {
+	latest := n.latest(finishWait)
+	if opts.Failed || latest == "" || !newerThan(latest, n.Install.Version) || n.state.SkippedVersion == latest {
+		return
+	}
+
+	if opts.Interactive && n.state.PromptedVersion != latest {
+		n.state.PromptedVersion = latest
+		n.save()
+		n.prompt(ctx, latest, opts)
+		return
+	}
+
+	if n.state.NoticedVersion == latest && n.Now().Sub(n.state.NoticedAt) < CheckInterval {
+		return
+	}
+	n.state.NoticedVersion = latest
+	n.state.NoticedAt = n.Now()
+	n.save()
+	command, _ := instructions(n.Install, latest, n.GOOS)
+	fmt.Fprintf(opts.Stderr, "\nvf %s is available (you have %s). Update with: %s\n", latest, n.Install.Version, command)
+}
+
+// prompt asks to update to latest and acts on the answer.
+func (n *Notifier) prompt(ctx context.Context, latest string, opts FinishOptions) {
+	fmt.Fprintf(opts.Stderr, "\nvf %s is available (you have %s). Update now? [Y/n] ", latest, n.Install.Version)
+	answer, err := bufio.NewReader(opts.Stdin).ReadString('\n')
+	if err != nil && answer == "" {
+		// No answer (end of input): leave it for the notice next time.
+		fmt.Fprintln(opts.Stderr)
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(answer)) {
+	case "", "y", "yes":
+		n.accept(ctx, latest, opts.Stderr)
+	default:
+		n.state.SkippedVersion = latest
+		n.save()
+		fmt.Fprintf(opts.Stderr, "Skipped vf %s; vf will not ask about it again. Update any time with: vf update\n", latest)
+	}
+}
+
+// accept runs the update for the install's channel. Only a script install is
+// updated by vf itself; every other channel gets its exact command.
+func (n *Notifier) accept(ctx context.Context, latest string, stderr io.Writer) {
+	command, note := instructions(n.Install, latest, n.GOOS)
+	if n.Install.Method == MethodScript && n.Installer != nil {
+		err := n.Installer.Install(ctx, n.Install.Executable, latest)
+		switch {
+		case err == nil:
+			fmt.Fprintf(stderr, "Updated vf to %s. The update applies from the next run.\n", latest)
+			return
+		case errors.Is(err, ErrNotWritable):
+			// Escalating is the user's call, so print the command rather than
+			// asking for more permissions.
+			retry := "sudo " + VFCommand(n.GOOS, n.Install.Executable, "update --version "+latest+" --force")
+			if n.GOOS == "windows" {
+				retry = VFCommand(n.GOOS, n.Install.Executable, "update --version "+latest+" --force") + " (from a terminal run as administrator)"
+			}
+			fmt.Fprintf(stderr, "vf cannot write to the directory it is installed in. To update, run: %s\n", retry)
+			return
+		default:
+			fmt.Fprintf(stderr, "Could not update vf: %v\nTo try again, run: %s\n", err, command)
+			return
+		}
+	}
+	fmt.Fprintf(stderr, "To update, run: %s\n", command)
+	if note != "" {
+		fmt.Fprintln(stderr, note)
+	}
+	fmt.Fprintln(stderr, "The update applies from the next run.")
+}
+
+func loadState(name string) State {
+	var state State
+	if data, err := os.ReadFile(name); err == nil {
+		_ = json.Unmarshal(data, &state)
+	}
+	return state
+}
+
+// save writes the state; failing to only means a notice may repeat.
+func (n *Notifier) save() {
+	if n.StatePath == "" {
+		return
+	}
+	data, err := json.MarshalIndent(n.state, "", "  ")
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(n.StatePath), 0o700); err != nil {
+		return
+	}
+	// Write and rename, so two vf processes never leave a torn file.
+	tmp, err := os.CreateTemp(filepath.Dir(n.StatePath), ".update-state-*")
+	if err != nil {
+		return
+	}
+	_, writeErr := tmp.Write(append(data, '\n'))
+	closeErr := tmp.Close()
+	if writeErr != nil || closeErr != nil || os.Rename(tmp.Name(), n.StatePath) != nil {
+		_ = os.Remove(tmp.Name())
+	}
+}
