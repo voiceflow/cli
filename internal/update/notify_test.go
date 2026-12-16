@@ -301,3 +301,31 @@ func TestTheNoticeSaysWhereToUpdateAProjectDependency(t *testing.T) {
 		t.Fatalf("stderr = %q", got.stderr)
 	}
 }
+
+func TestOverlappingCommandsAskAboutAVersionOnce(t *testing.T) {
+	f := newNotifyFixture(t)
+	f.run(scriptAt("0.360.0"), false, "", nil) // the day's lookup and notice
+	f.now = f.now.Add(time.Hour)
+
+	// Two commands load the same state, then finish one after the other.
+	newNotifier := func() *Notifier {
+		n := &Notifier{Install: scriptAt("0.360.0"), GOOS: "linux", StatePath: f.statePath, Checker: f.checker, Installer: &fakeInstaller{}, Now: func() time.Time { return f.now }}
+		n.Start(context.Background())
+		return n
+	}
+	first, second := newNotifier(), newNotifier()
+
+	var firstErr, secondErr bytes.Buffer
+	first.Finish(context.Background(), FinishOptions{Interactive: true, Stdin: strings.NewReader("n\n"), Stderr: &firstErr})
+	second.Finish(context.Background(), FinishOptions{Interactive: true, Stdin: strings.NewReader("y\n"), Stderr: &secondErr})
+
+	if !strings.Contains(firstErr.String(), "Skipped vf 0.368.0") {
+		t.Fatalf("first stderr = %q", firstErr.String())
+	}
+	if secondErr.Len() != 0 {
+		t.Fatalf("the second command asked again or lost the no: %q", secondErr.String())
+	}
+	if state := loadState(f.statePath); state.SkippedVersion != "0.368.0" {
+		t.Fatalf("state = %+v, want 0.368.0 skipped", state)
+	}
+}
