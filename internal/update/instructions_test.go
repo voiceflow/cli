@@ -19,7 +19,26 @@ func TestInstructions(t *testing.T) {
 			name:        "install script",
 			install:     Install{Method: MethodScript, Executable: "/usr/local/bin/vf"},
 			goos:        "darwin",
-			wantCommand: "curl -fsSL https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.sh | VF_INSTALL_DIR=/usr/local/bin VF_VERSION=v0.368.0 bash",
+			wantCommand: "/usr/local/bin/vf update --version 0.368.0",
+		},
+		{
+			name:        "install script in a directory that needs quoting",
+			install:     Install{Method: MethodScript, Executable: "/Users/ada/my tools/vf"},
+			goos:        "darwin",
+			wantCommand: "'/Users/ada/my tools/vf' update --version 0.368.0",
+		},
+		{
+			name:        "install script on Windows",
+			install:     Install{Method: MethodScript, Executable: `C:\Users\Ada O'Neil\vf\vf.exe`},
+			goos:        "windows",
+			wantCommand: `& 'C:\Users\Ada O''Neil\vf\vf.exe' update --version 0.368.0`,
+		},
+		{
+			name:        "unknown install",
+			install:     Install{Method: MethodUnknown, Executable: "/opt/tools/vf"},
+			goos:        "linux",
+			wantCommand: "curl -fsSL https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.sh | VF_INSTALL_DIR=/opt/tools VF_VERSION=v0.368.0 bash",
+			wantNote:    "/opt/tools/vf update --force --version 0.368.0",
 		},
 		{
 			name:        "install script in a directory that needs quoting",
@@ -29,8 +48,8 @@ func TestInstructions(t *testing.T) {
 			wantNote:    "could not tell how this copy was installed",
 		},
 		{
-			name:        "install script on Windows",
-			install:     Install{Method: MethodScript, Executable: `C:\Users\Ada\AppData\Local\Programs\vf\vf.exe`},
+			name:        "unknown install on Windows",
+			install:     Install{Method: MethodUnknown, Executable: `C:\Users\Ada\AppData\Local\Programs\vf\vf.exe`},
 			goos:        "windows",
 			wantCommand: `$env:VF_INSTALL_DIR='C:\Users\Ada\AppData\Local\Programs\vf'; $env:VF_VERSION='v0.368.0'; iwr -useb https://raw.githubusercontent.com/voiceflow/cli/HEAD/scripts/install.ps1 | iex`,
 		},
@@ -116,18 +135,18 @@ func TestInstructions(t *testing.T) {
 		{
 			name:        "npx",
 			install:     Install{Method: MethodNpx, PackageManager: PackageManagerNpm},
-			wantCommand: "npx -y @voiceflow/cli@latest",
+			wantCommand: "npx -y @voiceflow/cli@0.368.0",
 			wantNote:    "cache",
 		},
 		{
 			name:        "bunx",
 			install:     Install{Method: MethodNpx, PackageManager: PackageManagerBun},
-			wantCommand: "bunx @voiceflow/cli@latest",
+			wantCommand: "bunx @voiceflow/cli@0.368.0",
 		},
 		{
 			name:        "pnpm dlx",
 			install:     Install{Method: MethodNpx, PackageManager: PackageManagerPnpm},
-			wantCommand: "pnpm dlx @voiceflow/cli@latest",
+			wantCommand: "pnpm dlx @voiceflow/cli@0.368.0",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -182,5 +201,30 @@ func TestCheckReturnsTheLookupError(t *testing.T) {
 	})
 	if _, err := Check(context.Background(), checker, Install{Method: MethodGo, Version: "0.360.0"}, "linux"); err == nil {
 		t.Fatal("Check succeeded, want the lookup error")
+	}
+}
+
+func TestTargetPinsTheVersionForEveryChannel(t *testing.T) {
+	for _, install := range []Install{
+		{Method: MethodScript, Executable: "/usr/local/bin/vf"},
+		{Method: MethodNpmGlobal, PackageManager: PackageManagerNpm},
+		{Method: MethodNpmLocal, PackageManager: PackageManagerPnpm, ProjectDir: "/p"},
+		{Method: MethodNpx, PackageManager: PackageManagerNpm},
+		{Method: MethodNpx, PackageManager: PackageManagerBun},
+		{Method: MethodGo},
+		{Method: MethodUnknown, Executable: "/opt/tools/vf"},
+	} {
+		install.Version = "0.368.0"
+		report := Target(install, "0.360.0", "linux")
+		if !strings.Contains(report.Command, "0.360.0") {
+			t.Errorf("%s/%s: command %q does not install 0.360.0", install.Method, install.PackageManager, report.Command)
+		}
+	}
+}
+
+func TestTargetExplainsThatHomebrewCannotPin(t *testing.T) {
+	report := Target(Install{Method: MethodHomebrew, Formula: "vf", Version: "0.368.0"}, "0.360.0", "darwin")
+	if report.Command != "" || !strings.Contains(report.Note, "brew upgrade vf") {
+		t.Fatalf("report = %+v, want no command and a note", report)
 	}
 }

@@ -21,7 +21,8 @@ import (
 type Method string
 
 const (
-	// MethodScript is scripts/install.sh or scripts/install.ps1 in its default directory.
+	// MethodScript is scripts/install.sh or scripts/install.ps1, recognised by
+	// its default directory or by the install receipt.
 	MethodScript Method = "script"
 	// MethodNpmGlobal is a global install by npm, pnpm, yarn, bun or Volta.
 	MethodNpmGlobal Method = "npm-global"
@@ -88,6 +89,8 @@ type Environment struct {
 	// ModuleVersion is the main module version from the Go build info: the tag
 	// for go install, a pseudo-version or "(devel)" for a source build.
 	ModuleVersion string
+	// Receipt is the install receipt, or nil when there is none.
+	Receipt *Receipt
 }
 
 // CurrentEnvironment describes the running process.
@@ -111,6 +114,9 @@ func CurrentEnvironment(version, buildTime string) Environment {
 		env.Executable = executable
 	}
 	env.Home, _ = os.UserHomeDir()
+	if env.Home != "" {
+		env.Receipt = readReceipt(os.ReadFile, ReceiptPath(env.Home))
+	}
 	if info, ok := debug.ReadBuildInfo(); ok {
 		env.ModuleVersion = info.Main.Version
 	}
@@ -136,7 +142,7 @@ func Detect(env Environment) Install {
 	}
 	if env.BuildTime == "" {
 		install.Version = strings.TrimPrefix(env.ModuleVersion, "v")
-		if isRelease(env.ModuleVersion) && p.inGoBin(env) {
+		if IsRelease(env.ModuleVersion) && p.inGoBin(env) {
 			install.Method = MethodGo
 		} else {
 			install.Method = MethodDev
@@ -146,7 +152,7 @@ func Detect(env Environment) Install {
 		}
 		return install
 	}
-	if p.inScriptDir(env) {
+	if p.inScriptDir(env) || p.matchesReceipt(env) {
 		install.Method = MethodScript
 	} else {
 		install.Method = MethodUnknown
@@ -359,6 +365,26 @@ func (p pathInfo) inScriptDir(env Environment) bool {
 		candidates = append(candidates, env.Home+"/.local/bin")
 	}
 	return p.dirIsOneOf(env, candidates)
+}
+
+// matchesReceipt reports whether the install receipt names this binary. A
+// receipt for another path, such as a copy the user moved, does not count.
+func (p pathInfo) matchesReceipt(env Environment) bool {
+	if env.Receipt == nil || env.Receipt.Method != MethodScript {
+		return false
+	}
+	forms := []string{env.Receipt.Path}
+	if env.EvalSymlinks != nil {
+		if resolved, err := env.EvalSymlinks(env.Receipt.Path); err == nil {
+			forms = append(forms, resolved)
+		}
+	}
+	for _, form := range forms {
+		if path.Clean(newPathInfo(env.GOOS, form).match) == path.Clean(p.match) {
+			return true
+		}
+	}
+	return false
 }
 
 // dirIsOneOf reports whether the binary's directory is one of candidates,
