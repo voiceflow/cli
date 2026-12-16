@@ -92,6 +92,12 @@ func Target(install Install, version, goos string) Report {
 	}
 	if report.UpdateAvailable {
 		report.Command, report.Note = instructions(install, version, goos)
+		if install.Method == MethodHomebrew {
+			// brew upgrade installs the formula's current version, whatever
+			// was asked for, so it is no answer to a request for another one.
+			report.Command = ""
+			report.Note = "Homebrew installs only the formula's current version, so vf cannot move a Homebrew install to " + version + ". To get the latest, run: brew upgrade " + install.Formula
+		}
 	}
 	return report
 }
@@ -124,14 +130,14 @@ func instructions(install Install, version, goos string) (command, note string) 
 		return localInstructions(install, pinned)
 
 	case MethodNpx:
-		note = "This copy was run from a package runner's cache, which can hold an old version. Ask for the latest version explicitly."
+		note = "This copy was run from a package runner's cache, which can hold an old version. Ask for the version explicitly."
 		switch install.PackageManager {
 		case PackageManagerBun:
-			return "bunx " + npmPackage + "@latest", note
+			return "bunx " + pinned, note
 		case PackageManagerPnpm:
-			return "pnpm dlx " + npmPackage + "@latest", note
+			return "pnpm dlx " + pinned, note
 		}
-		return "npx -y " + npmPackage + "@latest", note
+		return "npx -y " + pinned, note
 
 	case MethodScript:
 		// vf replaces a script install itself.

@@ -209,6 +209,20 @@ func TestInstallLeavesTheBinaryAloneOnFailure(t *testing.T) {
 			},
 			wantErr: "not vf 0.368.0",
 		},
+		"new binary reports a version that only starts the same": {
+			release: release{version: "0.368.0", goos: "darwin", goarch: "arm64"},
+			runVersion: func(context.Context, string) (string, error) {
+				return "vf 0.368.01\nBuilt: now", nil
+			},
+			wantErr: "not vf 0.368.0",
+		},
+		"new binary reports a prerelease": {
+			release: release{version: "0.368.0", goos: "darwin", goarch: "arm64"},
+			runVersion: func(context.Context, string) (string, error) {
+				return "vf 0.368.0-rc.1", nil
+			},
+			wantErr: "not vf 0.368.0",
+		},
 		"unsupported platform": {
 			release: release{version: "0.368.0", goos: "linux", goarch: "amd64"},
 			wantErr: "no release build for freebsd",
@@ -284,6 +298,20 @@ func TestAssetNamesMatchGoreleaser(t *testing.T) {
 		archive, binary, err := assetNames(tc.goos, tc.goarch)
 		if err != nil || archive != tc.archive || binary != tc.binary {
 			t.Errorf("assetNames(%s, %s) = %q, %q, %v; want %q, %q", tc.goos, tc.goarch, archive, binary, err, tc.archive, tc.binary)
+		}
+	}
+}
+
+func TestReportedVersion(t *testing.T) {
+	for output, want := range map[string]string{
+		"vf 0.368.0\n": "0.368.0",
+		"vf v0.368.0\nBuilt: 2026-12-14T22:26:10Z\n": "0.368.0",
+		"vf 0.368.0-rc.1": "0.368.0-rc.1",
+		"something else":  "",
+		"":                "",
+	} {
+		if got := reportedVersion(output); got != want {
+			t.Errorf("reportedVersion(%q) = %q, want %q", output, got, want)
 		}
 	}
 }

@@ -123,7 +123,7 @@ func (i *Installer) Install(ctx context.Context, executable, version string) err
 	if err != nil {
 		return fmt.Errorf("the downloaded vf %s did not run (%w); nothing was changed", version, err)
 	}
-	if !strings.Contains(output, version) {
+	if reported := reportedVersion(output); reported != version {
 		return fmt.Errorf("the downloaded binary reports %q, not vf %s; nothing was changed", strings.TrimSpace(output), version)
 	}
 
@@ -295,6 +295,17 @@ func copyBinary(out io.Writer, in io.Reader, binaryName string) error {
 		return fmt.Errorf("%s is larger than vf expects; nothing was changed", binaryName)
 	}
 	return nil
+}
+
+// reportedVersion returns the version from "vf <version>" in the output of
+// vf version, without a leading "v", or "" when there is no such line.
+func reportedVersion(output string) string {
+	for _, line := range strings.Split(output, "\n") {
+		if fields := strings.Fields(line); len(fields) == 2 && fields[0] == "vf" {
+			return strings.TrimPrefix(fields[1], "v")
+		}
+	}
+	return ""
 }
 
 // runVersion runs binary's version command.

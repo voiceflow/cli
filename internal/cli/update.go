@@ -106,7 +106,9 @@ func runUpdateCmd(cmd *cobra.Command, _ []string) error {
 	}
 
 	if !check && install.Method == update.MethodScript {
-		update.CleanUpOldBinary(install.Executable)
+		if goos == "windows" {
+			update.CleanUpOldBinary(install.Executable)
+		}
 		if report.UpdateAvailable {
 			if err := installUpdate(cmd, install, &report); err != nil {
 				return err

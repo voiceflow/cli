@@ -116,9 +116,26 @@ verify_checksum() {
     log_info "Checksum verified"
 }
 
-# Escape a string for a JSON string literal
+# Escape a string for a JSON string literal: backslash, quote, and the
+# control characters, which JSON forbids unescaped
 json_escape() {
-    printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+    printf '%s' "$1" | LC_ALL=C awk '
+        BEGIN {
+            ORS = ""
+            for (i = 1; i < 32; i++) code[sprintf("%c", i)] = sprintf("\\u%04x", i)
+            code["\t"] = "\\t"; code["\r"] = "\\r"
+        }
+        NR > 1 { print "\\n" }
+        {
+            out = ""
+            for (i = 1; i <= length($0); i++) {
+                c = substr($0, i, 1)
+                if (c == "\\" || c == "\"") out = out "\\" c
+                else if (c in code) out = out code[c]
+                else out = out c
+            }
+            print out
+        }'
 }
 
 # Record the install so `vf update` can recognise and replace it, wherever it is
