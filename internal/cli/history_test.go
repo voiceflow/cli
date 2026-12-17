@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -66,5 +67,38 @@ func TestHistoryIsCutBackToTheNewest(t *testing.T) {
 	got := loadHistory(path)
 	if len(got) != 5 || got[4] != "project get --project-id p11" || got[0] != "project get --project-id p7" {
 		t.Errorf("should keep the newest five, got %q", got)
+	}
+}
+
+// Prompts running at once each keep every line, even across the cut, and
+// leave no lock or temporary file behind.
+func TestHistoryKeepsConcurrentPromptsLines(t *testing.T) {
+	defer func(n int) { historyMax = n }(historyMax)
+	historyMax = 20
+	path := filepath.Join(t.TempDir(), "history")
+	var wg sync.WaitGroup
+	for p := 0; p < 4; p++ {
+		wg.Add(1)
+		go func(p int) {
+			defer wg.Done()
+			for i := 0; i < 15; i++ {
+				saveHistory(path, "project get --project-id p"+strconv.Itoa(p)+"-"+strconv.Itoa(i))
+			}
+		}(p)
+	}
+	wg.Wait()
+	// 60 lines, cut back to 20 when the 41st arrives, then 19 more: 39, unless
+	// a line appended during a cut was lost.
+	data, _ := os.ReadFile(path)
+	if n := strings.Count(string(data), "\n"); n != 39 {
+		t.Errorf("the file has %d lines, want 39:\n%s", n, data)
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	if len(entries) != 1 {
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Errorf("left files behind: %v", names)
 	}
 }
