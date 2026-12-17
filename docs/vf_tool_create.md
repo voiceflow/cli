@@ -49,4 +49,4 @@ vf tool create [flags]
 
 ### SEE ALSO
 
-* [vf tool](vf_tool.md)	 - Operations for tool
+* [vf tool](vf_tool.md)	 - Manage the tools an agent and its playbooks use

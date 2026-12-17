@@ -45,4 +45,4 @@ vf environment update-traffic-split [flags]
 
 ### SEE ALSO
 
-* [vf environment](vf_environment.md)	 - Operations for environment
+* [vf environment](vf_environment.md)	 - Publish, clone, merge and compare environments

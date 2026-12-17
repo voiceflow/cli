@@ -1,10 +1,10 @@
 ## vf knowledge-base
 
-Operations for knowledge-base
+Query the knowledge base
 
 ### Synopsis
 
-Operations for knowledge-base
+Query the knowledge base
 
 ```
 vf knowledge-base [flags]
@@ -36,5 +36,5 @@ vf knowledge-base [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf knowledge-base query](vf_knowledge-base_query.md)	 - Query knowledge base

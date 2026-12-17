@@ -1,10 +1,10 @@
 ## vf conversation
 
-Operations for conversation
+Talk to an agent: send messages, run scripts
 
 ### Synopsis
 
-Operations for conversation
+Talk to an agent: send messages, run scripts
 
 ```
 vf conversation [flags]
@@ -36,6 +36,6 @@ vf conversation [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf conversation send](vf_conversation_send.md)	 - Send
-* [vf conversation state](vf_conversation_state.md)	 - Operations for state
+* [vf conversation state](vf_conversation_state.md)	 - Read and change a user's conversation state

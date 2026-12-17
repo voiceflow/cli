@@ -45,4 +45,4 @@ vf project update [flags]
 
 ### SEE ALSO
 
-* [vf project](vf_project.md)	 - Operations for project
+* [vf project](vf_project.md)	 - Create, list and manage projects

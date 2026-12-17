@@ -49,4 +49,4 @@ vf function create [flags]
 
 ### SEE ALSO
 
-* [vf function](vf_function.md)	 - Operations for function
+* [vf function](vf_function.md)	 - Write, run and manage functions

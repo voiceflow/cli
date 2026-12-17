@@ -1,10 +1,10 @@
 ## vf workspace
 
-Operations for workspace
+Create, list and manage workspaces
 
 ### Synopsis
 
-Operations for workspace
+Create, list and manage workspaces
 
 ```
 vf workspace [flags]
@@ -36,7 +36,7 @@ vf workspace [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf workspace create](vf_workspace_create.md)	 - Create workspace
 * [vf workspace delete](vf_workspace_delete.md)	 - Delete workspace
 * [vf workspace get](vf_workspace_get.md)	 - Get workspace

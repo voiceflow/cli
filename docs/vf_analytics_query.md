@@ -1,10 +1,10 @@
 ## vf analytics query
 
-Operations for query
+Query calls, token use, and tool and document use
 
 ### Synopsis
 
-Operations for query
+Query calls, token use, and tool and document use
 
 ```
 vf analytics query [flags]
@@ -36,7 +36,7 @@ vf analytics query [flags]
 
 ### SEE ALSO
 
-* [vf analytics](vf_analytics.md)	 - Operations for analytics
+* [vf analytics](vf_analytics.md)	 - See how agents are used: calls, tokens, tools
 * [vf analytics query api-tool-usage](vf_analytics_query_api-tool-usage.md)	 - Query API tool usage
 * [vf analytics query call-count](vf_analytics_query_call-count.md)	 - Query call count
 * [vf analytics query call-duration](vf_analytics_query_call-duration.md)	 - Query call duration

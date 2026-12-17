@@ -1,10 +1,10 @@
 ## vf transcript property
 
-Operations for property
+Manage the properties that tag transcripts
 
 ### Synopsis
 
-Operations for property
+Manage the properties that tag transcripts
 
 ```
 vf transcript property [flags]
@@ -36,7 +36,7 @@ vf transcript property [flags]
 
 ### SEE ALSO
 
-* [vf transcript](vf_transcript.md)	 - Operations for transcript
+* [vf transcript](vf_transcript.md)	 - Search and read conversation transcripts
 * [vf transcript property create](vf_transcript_property_create.md)	 - Create property
 * [vf transcript property delete](vf_transcript_property_delete.md)	 - Delete property
 * [vf transcript property get](vf_transcript_property_get.md)	 - Get property

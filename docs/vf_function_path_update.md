@@ -48,4 +48,4 @@ vf function path update [flags]
 
 ### SEE ALSO
 
-* [vf function path](vf_function_path.md)	 - Operations for path
+* [vf function path](vf_function_path.md)	 - Manage a function's paths

@@ -45,4 +45,4 @@ vf variable get [flags]
 
 ### SEE ALSO
 
-* [vf variable](vf_variable.md)	 - Operations for variable
+* [vf variable](vf_variable.md)	 - Manage the variables an agent reads and sets

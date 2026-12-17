@@ -1,10 +1,10 @@
 ## vf api-tool
 
-Operations for api-tool
+Manage API tools: HTTP requests the agent can make
 
 ### Synopsis
 
-Operations for api-tool
+Manage API tools: HTTP requests the agent can make
 
 ```
 vf api-tool [flags]
@@ -36,10 +36,10 @@ vf api-tool [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf api-tool create](vf_api-tool_create.md)	 - Create API tool
 * [vf api-tool delete](vf_api-tool_delete.md)	 - Delete API tool
 * [vf api-tool get](vf_api-tool_get.md)	 - Get API tool
 * [vf api-tool list](vf_api-tool_list.md)	 - List API tools
 * [vf api-tool update](vf_api-tool_update.md)	 - Update API tool
-* [vf api-tool variable](vf_api-tool_variable.md)	 - Operations for api-tool-variable
+* [vf api-tool variable](vf_api-tool_variable.md)	 - Manage an API tool's variables

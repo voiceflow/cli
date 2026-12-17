@@ -1,10 +1,10 @@
 ## vf mcp-tool
 
-Operations for mcp-tool
+List, inspect and run MCP server tools
 
 ### Synopsis
 
-Operations for mcp-tool
+List, inspect and run MCP server tools
 
 ```
 vf mcp-tool [flags]
@@ -36,6 +36,6 @@ vf mcp-tool [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf mcp-tool get](vf_mcp-tool_get.md)	 - Get MCP tool
 * [vf mcp-tool list](vf_mcp-tool_list.md)	 - List MCP tools

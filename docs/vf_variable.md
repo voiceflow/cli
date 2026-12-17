@@ -1,10 +1,10 @@
 ## vf variable
 
-Operations for variable
+Manage the variables an agent reads and sets
 
 ### Synopsis
 
-Operations for variable
+Manage the variables an agent reads and sets
 
 ```
 vf variable [flags]
@@ -36,7 +36,7 @@ vf variable [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf variable create](vf_variable_create.md)	 - Create variable
 * [vf variable delete](vf_variable_delete.md)	 - Delete variable
 * [vf variable get](vf_variable_get.md)	 - Get variable

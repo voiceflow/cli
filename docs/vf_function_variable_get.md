@@ -45,4 +45,4 @@ vf function variable get [flags]
 
 ### SEE ALSO
 
-* [vf function variable](vf_function_variable.md)	 - Operations for function-variable
+* [vf function variable](vf_function_variable.md)	 - Manage a function's variables

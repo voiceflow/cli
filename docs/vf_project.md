@@ -1,10 +1,10 @@
 ## vf project
 
-Operations for project
+Create, list and manage projects
 
 ### Synopsis
 
-Operations for project
+Create, list and manage projects
 
 ```
 vf project [flags]
@@ -36,7 +36,7 @@ vf project [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf project create](vf_project_create.md)	 - Create project
 * [vf project delete](vf_project_delete.md)	 - Delete project
 * [vf project get](vf_project_get.md)	 - Get project

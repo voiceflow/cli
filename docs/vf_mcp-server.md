@@ -1,10 +1,10 @@
 ## vf mcp-server
 
-Operations for mcp-server
+Manage the MCP servers an agent connects to
 
 ### Synopsis
 
-Operations for mcp-server
+Manage the MCP servers an agent connects to
 
 ```
 vf mcp-server [flags]
@@ -36,7 +36,7 @@ vf mcp-server [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf mcp-server create](vf_mcp-server_create.md)	 - Create MCP server
 * [vf mcp-server delete](vf_mcp-server_delete.md)	 - Delete MCP server
 * [vf mcp-server get](vf_mcp-server_get.md)	 - Get MCP server

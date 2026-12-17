@@ -44,4 +44,4 @@ vf mcp-server list [flags]
 
 ### SEE ALSO
 
-* [vf mcp-server](vf_mcp-server.md)	 - Operations for mcp-server
+* [vf mcp-server](vf_mcp-server.md)	 - Manage the MCP servers an agent connects to

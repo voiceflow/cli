@@ -1,10 +1,10 @@
 ## vf agent
 
-Operations for agent
+Configure the agent's instructions, prompt and voice
 
 ### Synopsis
 
-Operations for agent
+Configure the agent's instructions, prompt and voice
 
 ```
 vf agent [flags]
@@ -36,6 +36,6 @@ vf agent [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
 * [vf agent get](vf_agent_get.md)	 - Get agent
 * [vf agent update](vf_agent_update.md)	 - Update agent
