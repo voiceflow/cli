@@ -55,7 +55,10 @@ type Notifier struct {
 	Installer interface {
 		Install(ctx context.Context, executable, version string) error
 	}
-	Now func() time.Time
+	// Runner runs the package manager of an npm, pnpm, Yarn classic or Bun
+	// global install when the user accepts. Nil prints the command instead.
+	Runner CommandRunner
+	Now    func() time.Time
 
 	state State
 	done  chan struct{}
@@ -218,10 +221,25 @@ func (n *Notifier) prompt(ctx context.Context, latest string, opts FinishOptions
 	}
 }
 
-// accept runs the update for the install's channel. Only a script install is
-// updated by vf itself; every other channel gets its exact command.
+// accept runs the update for the install's channel. vf replaces a script
+// install itself and runs the package manager of an npm, pnpm, Yarn classic
+// or Bun global install; every other channel gets its exact command. So does
+// a global install on Windows, where the running vf.exe is locked and the
+// package manager could not replace it.
 func (n *Notifier) accept(ctx context.Context, latest string, stderr io.Writer) {
 	command, note := instructions(n.Install, latest, n.GOOS)
+	if argv := globalCommand(n.Install, latest); argv != nil && n.Runner != nil && n.GOOS != "windows" {
+		if !n.runPackageManager(ctx, argv, latest, stderr) {
+			// The command was printed. Stay quiet about this version until
+			// the next check rather than repeat it as a notice on every run.
+			n.update(func(state *State) bool {
+				state.NoticedVersion = latest
+				state.NoticedAt = n.Now()
+				return true
+			})
+		}
+		return
+	}
 	if n.Install.Method == MethodScript && n.Installer != nil {
 		err := n.Installer.Install(ctx, n.Install.Executable, latest)
 		switch {
