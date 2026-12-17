@@ -21,7 +21,8 @@
 #                                  changes the root's and every group's help
 #                                  text and adds a command to every group:
 #                                  what the next API change can do. Fails on a
-#                                  conflict, or if the result doesn't build.
+#                                  conflict, or if the result doesn't build or pass
+#                                  its tests.
 #
 # Both start from a clean working tree and leave it as they found it.
 # speakeasy (the version pinned in .speakeasy/workflow.yaml) must be on PATH,
@@ -50,6 +51,14 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "regen-check: the working tree has changes; commit or stash them first" >&2
   exit 2
 fi
+# Both are gitignored, so a clean status doesn't mean they're absent, and the
+# cleanup below deletes them.
+for scratch in openapi.stable.json .speakeasy/temp; do
+  if [ -e "$scratch" ]; then
+    echo "regen-check: $scratch exists, and this check would overwrite and delete it; move it first" >&2
+    exit 2
+  fi
+done
 
 # The tree was clean, so anything untracked now came from this run.
 restore() {
@@ -134,17 +143,17 @@ speakeasy run --skip-upload-spec --skip-compile "${versioning[@]}" --output cons
 if [ -n "${REGEN_PATCH:-}" ]; then
   git add -A
   git diff --cached --binary -- . ':!openapi.stable.json' > "$REGEN_PATCH"
-  regenerated=$(git diff --cached --name-only -- . ':!.speakeasy' ':!openapi.stable.json')
   git reset -q
 fi
 
 # The patch's gen.lock names a new generation, which Speakeasy keeps as a
 # local ref: the base the next regeneration merges against. A committed
-# gen.lock must name a ref the next regeneration can fetch, so when the patch
-# has something to commit, CI pushes the ref (REGEN_PUSH_REF=1), conflicts or
-# not. Commit the patch with its conflicts resolved to the generated side.
+# gen.lock must name a ref the next regeneration can fetch, even when the
+# patch changes nothing but .speakeasy/, so CI pushes the ref
+# (REGEN_PUSH_REF=1) whenever the generation changes, conflicts or not.
+# Commit the patch with its conflicts resolved to the generated side.
 new_id=$(awk '/^persistentEdits:/ { p = 1 } p && /generation_id:/ { print $2; exit }' .speakeasy/gen.lock)
-if [ "$mode" = clean ] && [ "${REGEN_PUSH_REF:-}" = 1 ] && [ -n "${regenerated:-}" ] &&
+if [ "$mode" = clean ] && [ "${REGEN_PUSH_REF:-}" = 1 ] &&
   [ "$new_id" != "$gen_id" ] && git rev-parse -q --verify "refs/speakeasy/gen/$new_id" > /dev/null; then
   git push -q origin "refs/speakeasy/gen/$new_id:refs/speakeasy/gen/$new_id"
   echo "regen-check: pushed refs/speakeasy/gen/$new_id, which the patch's gen.lock names"
@@ -173,7 +182,10 @@ if [ "$status" -ne 0 ]; then
 fi
 
 if [ "$mode" = probe ]; then
+  # Tested here, before the trap puts the checkout back: a regeneration that
+  # drops a hand edit can still compile.
   go build ./...
+  go test ./...
   echo "regen-check probe: new commands and help text in every group regenerate without conflicts"
   exit 0
 fi
