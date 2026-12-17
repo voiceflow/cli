@@ -125,6 +125,14 @@ func InitQueryRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initTopicsCmd(QueryCmd); err != nil {
+		return err
+	}
+
+	if err := initTopicDetailsCmd(QueryCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(QueryCmd)
 	return nil
 }

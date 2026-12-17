@@ -220,7 +220,6 @@ type StableToolUpdateRequestV2InputVariables4 struct {
 	Description                 optionalnullable.OptionalNullable[string] `default:"null" json:"description"`
 	DefaultValue                optionalnullable.OptionalNullable[string] `default:"null" json:"defaultValue"`
 	IntegrationToolVariableName string                                    `json:"integrationToolVariableName"`
-	CaptureType                 *ToolNodeCaptureType                      `json:"captureType,omitzero"`
 	// Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.
 	Required *bool `json:"required,omitzero"`
 }
@@ -255,13 +254,6 @@ func (s *StableToolUpdateRequestV2InputVariables4) GetIntegrationToolVariableNam
 		return ""
 	}
 	return s.IntegrationToolVariableName
-}
-
-func (s *StableToolUpdateRequestV2InputVariables4) GetCaptureType() *ToolNodeCaptureType {
-	if s == nil {
-		return nil
-	}
-	return s.CaptureType
 }
 
 func (s *StableToolUpdateRequestV2InputVariables4) GetRequired() *bool {
@@ -612,7 +604,6 @@ type StableToolUpdateRequestV2InputVariables3 struct {
 	Description                optionalnullable.OptionalNullable[string] `default:"null" json:"description"`
 	DefaultValue               optionalnullable.OptionalNullable[string] `default:"null" json:"defaultValue"`
 	McpIntegrationVariableName string                                    `json:"mcpIntegrationVariableName"`
-	CaptureType                *ToolNodeCaptureType                      `json:"captureType,omitzero"`
 	// Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.
 	Required *bool `json:"required,omitzero"`
 }
@@ -647,13 +638,6 @@ func (s *StableToolUpdateRequestV2InputVariables3) GetMcpIntegrationVariableName
 		return ""
 	}
 	return s.McpIntegrationVariableName
-}
-
-func (s *StableToolUpdateRequestV2InputVariables3) GetCaptureType() *ToolNodeCaptureType {
-	if s == nil {
-		return nil
-	}
-	return s.CaptureType
 }
 
 func (s *StableToolUpdateRequestV2InputVariables3) GetRequired() *bool {
@@ -995,7 +979,6 @@ type StableToolUpdateRequestV2InputVariables2 struct {
 	Description             optionalnullable.OptionalNullable[string] `default:"null" json:"description"`
 	DefaultValue            optionalnullable.OptionalNullable[string] `default:"null" json:"defaultValue"`
 	FunctionInputVariableID string                                    `json:"functionInputVariableID"`
-	CaptureType             *ToolNodeCaptureType                      `json:"captureType,omitzero"`
 	// Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.
 	Required *bool `json:"required,omitzero"`
 }
@@ -1030,13 +1013,6 @@ func (s *StableToolUpdateRequestV2InputVariables2) GetFunctionInputVariableID() 
 		return ""
 	}
 	return s.FunctionInputVariableID
-}
-
-func (s *StableToolUpdateRequestV2InputVariables2) GetCaptureType() *ToolNodeCaptureType {
-	if s == nil {
-		return nil
-	}
-	return s.CaptureType
 }
 
 func (s *StableToolUpdateRequestV2InputVariables2) GetRequired() *bool {
@@ -1387,7 +1363,6 @@ type StableToolUpdateRequestV2InputVariables1 struct {
 	Description            optionalnullable.OptionalNullable[string] `default:"null" json:"description"`
 	DefaultValue           optionalnullable.OptionalNullable[string] `default:"null" json:"defaultValue"`
 	APIToolInputVariableID string                                    `json:"apiToolInputVariableID"`
-	CaptureType            *ToolNodeCaptureType                      `json:"captureType,omitzero"`
 	// Whether the agent must supply a value for this input. Omit it and the API infers: false when defaultValue holds a secret reference (the secret is injected and the model is never asked for it), true otherwise. Sending true together with a secret defaultValue is rejected.
 	Required *bool `json:"required,omitzero"`
 }
@@ -1422,13 +1397,6 @@ func (s *StableToolUpdateRequestV2InputVariables1) GetAPIToolInputVariableID() s
 		return ""
 	}
 	return s.APIToolInputVariableID
-}
-
-func (s *StableToolUpdateRequestV2InputVariables1) GetCaptureType() *ToolNodeCaptureType {
-	if s == nil {
-		return nil
-	}
-	return s.CaptureType
 }
 
 func (s *StableToolUpdateRequestV2InputVariables1) GetRequired() *bool {

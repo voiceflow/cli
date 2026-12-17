@@ -33,8 +33,9 @@ func (e *TextRequestType) UnmarshalJSON(data []byte) error {
 }
 
 type Metadata struct {
-	Source     *string  `json:"source,omitzero"`
-	MessageIDs []string `json:"messageIDs,omitzero"`
+	Source               *string        `json:"source,omitzero"`
+	MessageIDs           []string       `json:"messageIDs,omitzero"`
+	AdditionalProperties map[string]any `additionalProperties:"true" json:"-"`
 }
 
 func (m Metadata) MarshalJSON() ([]byte, error) {
@@ -60,6 +61,13 @@ func (m *Metadata) GetMessageIDs() []string {
 		return nil
 	}
 	return m.MessageIDs
+}
+
+func (m *Metadata) GetAdditionalProperties() map[string]any {
+	if m == nil {
+		return nil
+	}
+	return m.AdditionalProperties
 }
 
 // TextRequest - Send the user response as a raw text payload.

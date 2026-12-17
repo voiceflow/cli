@@ -38,6 +38,10 @@ func InitTranscriptRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initDeleteCmd(TranscriptCmd); err != nil {
+		return err
+	}
+
 	if err := initFilesCmd(TranscriptCmd); err != nil {
 		return err
 	}

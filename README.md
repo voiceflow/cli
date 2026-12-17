@@ -494,6 +494,7 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`search`](docs/vf_transcript_search.md) - Search transcripts
 * [`grep`](docs/vf_transcript_grep.md) - Grep transcripts
 * [`get`](docs/vf_transcript_get.md) - Get transcript
+* [`delete`](docs/vf_transcript_delete.md) - Delete transcript
 * [`files`](docs/vf_transcript_files.md) - List transcript files
 * [`query-logs`](docs/vf_transcript_query-logs.md) - Query transcript logs
 
@@ -633,11 +634,11 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`organization-token-usage`](docs/vf_analytics_query_organization-token-usage.md) - Query organization token usage
 * [`workspace-token-usage`](docs/vf_analytics_query_workspace-token-usage.md) - Query workspace token usage
 * [`project-token-usage`](docs/vf_analytics_query_project-token-usage.md) - Query project token usage
-* [`hourly-organization-token-usage`](docs/vf_analytics_query_hourly-organization-token-usage.md) - Query hourly organization token usage
-* [`hourly-project-token-usage`](docs/vf_analytics_query_hourly-project-token-usage.md) - Query hourly project token usage
-* [`daily-token-usage`](docs/vf_analytics_query_daily-token-usage.md) - Query daily token usage
-* [`entity-token-usage`](docs/vf_analytics_query_entity-token-usage.md) - Query entity token usage
-* [`category-token-usage`](docs/vf_analytics_query_category-token-usage.md) - Query category token usage
+* [`hourly-organization-token-usage`](docs/vf_analytics_query_hourly-organization-token-usage.md) - Query hourly organization cost
+* [`hourly-project-token-usage`](docs/vf_analytics_query_hourly-project-token-usage.md) - Query hourly project cost
+* [`daily-token-usage`](docs/vf_analytics_query_daily-token-usage.md) - Query daily cost
+* [`entity-token-usage`](docs/vf_analytics_query_entity-token-usage.md) - Query entity cost
+* [`category-token-usage`](docs/vf_analytics_query_category-token-usage.md) - Query category cost
 * [`playbook-usage`](docs/vf_analytics_query_playbook-usage.md) - Query playbook usage
 * [`workflow-usage`](docs/vf_analytics_query_workflow-usage.md) - Query workflow usage
 * [`prompt-usage`](docs/vf_analytics_query_prompt-usage.md) - Query prompt usage
@@ -649,6 +650,8 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 * [`integration-usage`](docs/vf_analytics_query_integration-usage.md) - Query integration usage
 * [`unique-user-count`](docs/vf_analytics_query_unique-user-count.md) - Query unique user count
 * [`objective-metrics`](docs/vf_analytics_query_objective-metrics.md) - Query objective metrics
+* [`topics`](docs/vf_analytics_query_topics.md) - Query topics
+* [`topic-details`](docs/vf_analytics_query_topic-details.md) - Query topic details
 
 ### [test](docs/vf_test.md)
 
@@ -726,10 +729,14 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 ### [subscription](docs/vf_billing_subscription.md)
 
 * [`get`](docs/vf_billing_subscription_get.md) - Get subscription
+* [`update`](docs/vf_billing_subscription_update.md) - Update subscription
+* [`estimate`](docs/vf_billing_subscription_estimate.md) - Estimate subscription change
 
 ### [billing-credits](docs/vf_billing_billing-credits.md)
 
 * [`get`](docs/vf_billing_billing-credits_get.md) - Get credits
+* [`update`](docs/vf_billing_billing-credits_update.md) - Update credits
+* [`top-up`](docs/vf_billing_billing-credits_top-up.md) - Top up credits
 
 ### [limits](docs/vf_billing_limits.md)
 
@@ -813,6 +820,8 @@ vf --server-url https://custom-api.example.com <command> [arguments]
 
 **Precedence**: `--server-url` > `--server` > default
 <!-- End Server Selection [server] -->
+
+Credentials `vf` stores (the session from `vf auth login`, or a token in the keychain or config file) are only sent to `https://*.voiceflow.com`, or to the API the session was issued for. When `--server-url` or `VF_SERVER_URL` points anywhere else, `vf` refuses to send them. To use another server, pass a token for it with `--token` or `VF_TOKEN`.
 
 <!-- Start Output Formats [output-formats] -->
 ## Output Formats
