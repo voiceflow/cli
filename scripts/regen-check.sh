@@ -99,8 +99,11 @@ if [ "$mode" = probe ]; then
       echo "          responses: { '200': { description: OK } }"
     done
   } > "$probe"
-  awk -v probe="./$probe" '{ print } /overlays:/ { print "            - location: " probe }' \
-    .speakeasy/workflow.yaml > .speakeasy/temp/workflow.yaml
+  # Last, so no overlay of ours puts the help text back.
+  awk -v probe="./$probe" '
+    /^        transformations:/ && !done { print "            - location: " probe; done = 1 }
+    { print }
+    END { if (!done) exit 1 }' .speakeasy/workflow.yaml > .speakeasy/temp/workflow.yaml
   mv .speakeasy/temp/workflow.yaml .speakeasy/workflow.yaml
 fi
 
