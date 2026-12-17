@@ -5,7 +5,6 @@ package components
 
 import (
 	"github.com/voiceflow/cli/internal/sdk/optionalnullable"
-	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
 )
 
 type StableWorkflowPortActionsAddRequest struct {
@@ -19,17 +18,6 @@ type StableWorkflowPortActionsAddRequest struct {
 	ExpectedActions []string `json:"expectedActions"`
 	// The block the path goes to after the actions. Leave it out to keep the current one. Send null to clear it.
 	To optionalnullable.OptionalNullable[string] `json:"to,omitzero"`
-}
-
-func (s StableWorkflowPortActionsAddRequest) MarshalJSON() ([]byte, error) {
-	return utils.MarshalJSON(s, "", false)
-}
-
-func (s *StableWorkflowPortActionsAddRequest) UnmarshalJSON(data []byte) error {
-	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
-		return err
-	}
-	return nil
 }
 
 func (s *StableWorkflowPortActionsAddRequest) GetActions() []StableWorkflowPortActionInput {
