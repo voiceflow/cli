@@ -26,6 +26,10 @@ import (
 func setPromptHelp(root *cobra.Command, u *ui.UI) {
 	standard := root.HelpFunc()
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		// The line reset agent mode, and cobra answers --help before
+		// PersistentPreRunE would set it again, so read it from the line's
+		// own flags and environment here.
+		output.InitAgentMode(cmd)
 		if output.IsAgentMode() {
 			standard(cmd, args)
 			return
