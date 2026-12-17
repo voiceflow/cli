@@ -45,6 +45,10 @@ func InitIntegrationRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(IntegrationCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(IntegrationCmd)
 	return nil
 }

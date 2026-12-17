@@ -26,6 +26,10 @@ func InitAnalyticsRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(AnalyticsCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(AnalyticsCmd)
 	return nil
 }

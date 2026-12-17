@@ -45,6 +45,10 @@ func InitPromptRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(PromptCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(PromptCmd)
 	return nil
 }

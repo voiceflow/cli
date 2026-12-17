@@ -46,6 +46,10 @@ func InitMcpServerRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(McpServerCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(McpServerCmd)
 	return nil
 }
