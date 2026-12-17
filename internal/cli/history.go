@@ -23,9 +23,11 @@ func historyPath() string {
 }
 
 // sensitiveLine matches lines that may carry a credential: a --token flag, a
-// vfp_ token pasted in, anything about secrets or API keys. They are never
-// written to disk; ↑ still reaches them until the prompt closes.
-var sensitiveLine = regexp.MustCompile(`(?i)token|secret|password|passwd|api[-_]?key|authorization|bearer|vfp_`)
+// vfp_ token pasted in, anything about secrets, API or private keys,
+// credentials (an integration's --body-param.*.credentials) or cookies, the
+// names the request redactor hides (internal/client/redact.go). They are
+// never written to disk; ↑ still reaches them until the prompt closes.
+var sensitiveLine = regexp.MustCompile(`(?i)token|secret|password|passwd|api[-_.]?key|private[-_.]?key|credential|cookie|authorization|bearer|vfp_`)
 
 // loadHistory reads the newest historyMax lines, oldest first. A missing or
 // unreadable file is an empty history.

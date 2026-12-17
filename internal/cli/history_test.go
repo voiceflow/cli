@@ -40,6 +40,9 @@ func TestHistoryKeepsNoCredentials(t *testing.T) {
 		"secret create --name db --value hunter2",
 		"workflow get --workflow-id w1 --header 'Authorization: Bearer x'",
 		"variable create --name PASSWORD",
+		"integration connect -i eleven_labs -p p1 --body-param.eleven-labs.credentials abc123",
+		"api-tool create --header 'Cookie: session=abc'",
+		"secret update --private-key abc",
 	} {
 		saveHistory(path, l)
 	}
