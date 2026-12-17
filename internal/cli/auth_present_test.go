@@ -74,6 +74,20 @@ func TestWriteWhoami(t *testing.T) {
 			},
 			unwanted: []string{"⎿", "vfp_saved_token"},
 		},
+		{
+			// No refresh token, so it can't renew: the next command clears it.
+			name: "an expired session that can't renew",
+			setup: func(t *testing.T, home string, _ memKeyring) {
+				writeFile(t, filepath.Join(home, ".config", "vf", "oauth.json"),
+					`{"version":1,"issuer":"https://auth.example","client_id":"c","access_token":"a","expiry":"2020-01-01T00:00:00Z"}`)
+			},
+			want: []string{
+				"⚠ Your browser session has expired\n",
+				"  ⎿ Sign in again with vf auth login\n",
+				"Browser session  expired · ~/.config/vf/oauth.json\n",
+			},
+			unwanted: []string{"Signed in with your browser", "ends now"},
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

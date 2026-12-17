@@ -20,12 +20,22 @@ import (
 // writeWhoami answers "which credential will my next command send?" first,
 // then lists everything stored, so a shadowed credential is visible too.
 func writeWhoami(cmd *cobra.Command, u *ui.UI, out io.Writer) {
-	state := signInState(cmd) // home.go; the client's own order
+	state := signInState(cmd) // signin.go; the client's own order
 	session := oauth.CurrentStatus()
 	token, source := config.ResolveSecurityCredential(cmd, "token")
+	// A session past its expiry with no refresh token can't renew: the next
+	// command clears it and fails, so don't call it signed in.
+	expired := session.LoggedIn && session.Expired && !session.Renews
+	usesSession := source != "flag" && source != "env"
 
-	fmt.Fprintln(out, u.Status(state.kind, state.text))
+	if expired && usesSession {
+		fmt.Fprintln(out, u.Status(ui.StatusWarn, "Your browser session has expired"))
+	} else {
+		fmt.Fprintln(out, u.Status(state.kind, state.text))
+	}
 	switch {
+	case expired && usesSession:
+		fmt.Fprintln(out, u.Under("Sign in again with "+u.Accent("vf auth login")))
 	case !state.signed:
 		fmt.Fprintln(out, u.Under("Sign in with "+u.Accent("vf auth login")+", or create an account with "+u.Accent("vf auth signup")))
 	case source == "env" && session.LoggedIn:
@@ -39,6 +49,8 @@ func writeWhoami(cmd *cobra.Command, u *ui.UI, out io.Writer) {
 	if session.LoggedIn {
 		parts := []string{"signed in"}
 		switch {
+		case expired:
+			parts = []string{"expired"}
 		case session.Renews:
 			parts = append(parts, "renews automatically")
 		case !session.Expiry.IsZero():
