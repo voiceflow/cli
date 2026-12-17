@@ -122,6 +122,16 @@ func reportLoginError(u *ui.UI, out io.Writer, err error, interrupted bool, retr
 		fmt.Fprintln(out, u.Status(ui.StatusFailed, "Sign-in canceled"))
 		return output.AlreadyReported(err)
 	}
+	if errors.Is(err, ErrStoreSession) {
+		// Authorization succeeded and some tokens may already be stored, so
+		// signing in again isn't the first thing to do.
+		fmt.Fprintln(out, u.Status(ui.StatusFailed, "Signed in, but couldn't save the session"))
+		fmt.Fprintln(out, u.Under(err.Error(),
+			"Some credentials may be on this machine: check with "+u.Accent("vf auth whoami")+
+				" and clear them with "+u.Accent("vf auth logout"),
+			"Then make ~/.config/vf writable and run "+u.Accent(retry)+" again"))
+		return output.AlreadyReported(err)
+	}
 	fmt.Fprintln(out, u.Status(ui.StatusFailed, "Couldn't sign in"))
 	fmt.Fprintln(out, u.Under(err.Error(), "Try again: "+u.Accent(retry)))
 	return output.AlreadyReported(err)
