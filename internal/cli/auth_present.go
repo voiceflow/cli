@@ -71,6 +71,11 @@ func writeWhoami(cmd *cobra.Command, u *ui.UI, out io.Writer) {
 		{"Browser session", sessionValue},
 		{"Access token", tokenValue},
 	}
+	// A staging or self-hosted server; the default goes unsaid, as in the
+	// login result.
+	if session.LoggedIn && session.Issuer != "" && session.Issuer != oauth.DefaultIssuer {
+		rows = append(rows, [2]string{"Issuer", session.Issuer})
+	}
 	if session.LoggedIn && session.Scope != "" {
 		rows = append(rows, [2]string{"Scopes", u.Muted(session.Scope)})
 	}

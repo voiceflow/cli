@@ -59,6 +59,7 @@ func TestWriteWhoami(t *testing.T) {
 				"Browser session  signed in · renews automatically · ~/.config/vf/oauth.json\n",
 				"Access token     vf******nv  from VF_TOKEN\n",
 				"Scopes           universal.workspace.read\n",
+				"Issuer           https://auth.example\n",
 			},
 			unwanted: []string{"vfp_from_env"},
 		},
@@ -79,14 +80,14 @@ func TestWriteWhoami(t *testing.T) {
 			name: "an expired session that can't renew",
 			setup: func(t *testing.T, home string, _ memKeyring) {
 				writeFile(t, filepath.Join(home, ".config", "vf", "oauth.json"),
-					`{"version":1,"issuer":"https://auth.example","client_id":"c","access_token":"a","expiry":"2020-01-01T00:00:00Z"}`)
+					`{"version":1,"issuer":"https://auth-api.voiceflow.com","client_id":"c","access_token":"a","expiry":"2020-01-01T00:00:00Z"}`)
 			},
 			want: []string{
 				"⚠ Your browser session has expired\n",
 				"  ⎿ Sign in again with vf auth login\n",
 				"Browser session  expired · ~/.config/vf/oauth.json\n",
 			},
-			unwanted: []string{"Signed in with your browser", "ends now"},
+			unwanted: []string{"Signed in with your browser", "ends now", "Issuer"},
 		},
 	}
 	for _, c := range cases {
