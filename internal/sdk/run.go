@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Run tests, wait for results and read their logs
 type Run struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

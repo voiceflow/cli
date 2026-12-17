@@ -15,8 +15,8 @@ import (
 func InitTestRoot(parent *cobra.Command) error {
 	var TestCmd = &cobra.Command{
 		Use:   "test",
-		Short: "Operations for test",
-		Long:  "Operations for test",
+		Short: "Build and run agent tests",
+		Long:  "Build and run agent tests",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

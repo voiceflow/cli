@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Persona - Manage personas, sets of preset variable values
 type Persona struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

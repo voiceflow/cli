@@ -11,8 +11,8 @@ import (
 func InitPropertyRoot(parent *cobra.Command) error {
 	var PropertyCmd = &cobra.Command{
 		Use:   "property",
-		Short: "Operations for property",
-		Long:  "Operations for property",
+		Short: "Manage the properties that tag transcripts",
+		Long:  "Manage the properties that tag transcripts",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
