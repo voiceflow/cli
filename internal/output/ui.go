@@ -26,13 +26,39 @@ import (
 //
 // Decoration (glyphs now, boxes and motion later) needs a person watching a
 // terminal, so it never follows --color=always or FORCE_COLOR into a pipe.
+//
+// JSON, YAML, TOON and --jq output on stdout is for a program, even at a
+// terminal, so stdout gets neither there (DESIGN.md rule 1). stderr still can.
 func UI(cmd *cobra.Command, w io.Writer) *ui.UI {
+	return ui.New(w, uiOptions(cmd, w, isTerminal(w)))
+}
+
+func uiOptions(cmd *cobra.Command, w io.Writer, terminal bool) ui.Options {
+	if IsAgentMode() || (isStdout(cmd, w) && wantsMachineOutput(cmd)) {
+		return ui.Options{}
+	}
 	colorFlag, _ := flagutil.GetStringFlag(cmd, "color")
-	terminal := isTerminal(w)
-	return ui.New(w, ui.Options{
-		Color:    !IsAgentMode() && wantsColor(colorFlag, terminal),
-		Decorate: !IsAgentMode() && terminal && os.Getenv("TERM") != "dumb",
-	})
+	return ui.Options{
+		Color:    wantsColor(colorFlag, terminal),
+		Decorate: terminal && os.Getenv("TERM") != "dumb",
+	}
+}
+
+// wantsMachineOutput reports whether stdout carries JSON, YAML or TOON, by
+// --output-format or the config file, or a --jq result.
+func wantsMachineOutput(cmd *cobra.Command) bool {
+	if jq, _ := flagutil.GetStringFlag(cmd, "jq"); jq != "" {
+		return true
+	}
+	switch resolveOutputFormat(cmd) {
+	case "json", "yaml", "toon":
+		return true
+	}
+	return false
+}
+
+func isStdout(cmd *cobra.Command, w io.Writer) bool {
+	return w == cmd.OutOrStdout() || w == io.Writer(os.Stdout)
 }
 
 func wantsColor(colorFlag string, terminal bool) bool {
