@@ -524,3 +524,26 @@ func TestViewAtOneColumn(t *testing.T) {
 		_ = m.View()
 	}
 }
+
+// Tab with the cursor inside a word replaces the whole word, keeping what
+// follows it and a flag's attached value.
+func TestTabInsideAWordReplacesIt(t *testing.T) {
+	m := testModel().typed("project lsit --limit 5")
+	m.input.SetCursor(len("project l"))
+	m.refresh()
+	if !m.menuVisible() {
+		t.Fatalf("no menu at project l|sit: %v", labels(m.suggestions))
+	}
+	m.press(tab)
+	if got := m.input.Value(); got != "project list --limit 5" {
+		t.Errorf("got %q", got)
+	}
+
+	m = testModel().typed("project get --proj=abc")
+	m.input.SetCursor(len("project get --proj"))
+	m.refresh()
+	m.press(tab)
+	if got := m.input.Value(); got != "project get --project-id=abc" {
+		t.Errorf("got %q", got)
+	}
+}

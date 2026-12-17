@@ -292,6 +292,21 @@ func (m *model) accept() {
 	s := m.suggestions[m.sel]
 	before, after := m.split()
 	head := before[:min(s.From, len(before))] + s.Label
+	// The rest of the word under the cursor is the end of what the label
+	// replaces: "project l|sit" becomes "project list", not "project list sit".
+	// A flag's attached =value stays.
+	if i := strings.IndexAny(after, " ="); i >= 0 {
+		after = after[i:]
+	} else {
+		after = ""
+	}
+	if strings.HasPrefix(after, "=") {
+		m.input.SetValue(head + after)
+		m.input.SetCursor(utf8.RuneCountInString(head))
+		m.dismissed, m.browsing = false, false
+		m.refresh()
+		return
+	}
 	if !strings.HasPrefix(after, " ") {
 		after = " " + after
 	}
