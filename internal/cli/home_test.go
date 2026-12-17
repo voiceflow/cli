@@ -188,8 +188,9 @@ func TestBareVfOffATerminalPrintsHelp(t *testing.T) {
 
 // Speakeasy names a group with no description "Operations for <group>". The
 // home prompt's / menu and help list every group by its description, so each
-// one needs a real one: edit Short and Long in the group's root.go (persistent
-// edits keep them through regeneration).
+// one needs a real one: add the group's tag to
+// .speakeasy/overlays/help-text.yaml and regenerate. A hand edit to the
+// group's root.go conflicts with the next regeneration.
 func TestEveryGroupHasADescription(t *testing.T) {
 	root, err := NewRootCommand()
 	if err != nil {
@@ -199,7 +200,7 @@ func TestEveryGroupHasADescription(t *testing.T) {
 	check = func(c *cobra.Command) {
 		for _, child := range c.Commands() {
 			if strings.HasPrefix(child.Short, "Operations for ") || strings.HasPrefix(child.Long, "Operations for ") {
-				t.Errorf("%q has the generated description %q; write one in its root.go", child.CommandPath(), child.Short)
+				t.Errorf("%q has the generated description %q; describe it in .speakeasy/overlays/help-text.yaml", child.CommandPath(), child.Short)
 			}
 			check(child)
 		}
