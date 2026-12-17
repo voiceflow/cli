@@ -92,19 +92,33 @@ func writeLogout(u *ui.UI, out io.Writer, hadSession, hadToken bool) {
 	}
 }
 
+// tokenChange is what 'vf auth login --token' or --manual did to the saved
+// token.
+type tokenChange int
+
+const (
+	tokenUnchanged tokenChange = iota // the form was left blank
+	tokenSaved
+	tokenCleared // --token '' asked for no token
+)
+
 // writeTokenSaved reports a token stored by 'vf auth login --token' or
 // --manual.
-func writeTokenSaved(u *ui.UI, out io.Writer, entered, inKeychain bool) {
-	switch {
-	case !entered:
+func writeTokenSaved(u *ui.UI, out io.Writer, change tokenChange, inKeychain bool) {
+	where := u.Muted("In " + ui.ShortPath(config.GetConfigPath()))
+	if inKeychain {
+		where = u.Muted("In the keychain")
+	}
+	switch change {
+	case tokenUnchanged:
 		fmt.Fprintln(out, u.Status(ui.StatusWarn, "No token entered"))
 		fmt.Fprintln(out, u.Under("Nothing changed"))
-	case inKeychain:
-		fmt.Fprintln(out, u.Status(ui.StatusDone, "Saved your access token"))
-		fmt.Fprintln(out, u.Under(u.Muted("In the keychain")))
+	case tokenCleared:
+		fmt.Fprintln(out, u.Status(ui.StatusDone, "Cleared your saved access token"))
+		fmt.Fprintln(out, u.Under(where))
 	default:
 		fmt.Fprintln(out, u.Status(ui.StatusDone, "Saved your access token"))
-		fmt.Fprintln(out, u.Under(u.Muted("In "+ui.ShortPath(config.GetConfigPath()))))
+		fmt.Fprintln(out, u.Under(where))
 	}
 }
 
