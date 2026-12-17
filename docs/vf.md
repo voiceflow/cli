@@ -1,10 +1,10 @@
 ## vf
 
-Build, test, and operate Voiceflow AI agents from your terminal
+vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 
 ### Synopsis
 
-vf is the Voiceflow CLI. Build, test, and operate AI agents on Voiceflow from your terminal, your CI, or your coding agent.
+vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 
 ```
 vf [flags]
@@ -48,7 +48,7 @@ vf [flags]
 * [vf playbook](vf_playbook.md)	 - Build playbooks: instructions, tools and exit paths
 * [vf project](vf_project.md)	 - Create, list and manage projects
 * [vf tool](vf_tool.md)	 - Manage the tools an agent and its playbooks use
-* [vf transcript](vf_transcript.md)	 - Search and read conversation transcripts
+* [vf transcript](vf_transcript.md)	 - Search, read and delete conversation transcripts
 * [vf variable](vf_variable.md)	 - Manage the variables an agent reads and sets
 * [vf version](vf_version.md)	 - Print the CLI version
 * [vf whoami](vf_whoami.md)	 - Display current authentication configuration

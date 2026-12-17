@@ -49,4 +49,4 @@ vf analytics query organization-token-usage [flags]
 
 ### SEE ALSO
 
-* [vf analytics query](vf_analytics_query.md)	 - Query calls, token use, and tool and document use
+* [vf analytics query](vf_analytics_query.md)	 - Query calls, token use, tool and document use, and topics

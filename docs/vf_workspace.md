@@ -36,7 +36,7 @@ vf workspace [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf workspace create](vf_workspace_create.md)	 - Create workspace
 * [vf workspace delete](vf_workspace_delete.md)	 - Delete workspace
 * [vf workspace get](vf_workspace_get.md)	 - Get workspace

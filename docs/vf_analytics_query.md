@@ -1,10 +1,10 @@
 ## vf analytics query
 
-Query calls, token use, and tool and document use
+Query calls, token use, tool and document use, and topics
 
 ### Synopsis
 
-Query calls, token use, and tool and document use
+Query calls, token use, tool and document use, and topics
 
 ```
 vf analytics query [flags]

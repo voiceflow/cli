@@ -36,6 +36,6 @@ vf conversation [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf conversation send](vf_conversation_send.md)	 - Send
 * [vf conversation state](vf_conversation_state.md)	 - Read and change a user's conversation state

@@ -36,7 +36,7 @@ vf document [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf document create-table](vf_document_create-table.md)	 - Create table document
 * [vf document create-text](vf_document_create-text.md)	 - Create text document
 * [vf document create-url](vf_document_create-url.md)	 - Create URL document

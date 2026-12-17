@@ -36,7 +36,7 @@ vf playbook [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf playbook create](vf_playbook_create.md)	 - Create playbook
 * [vf playbook delete](vf_playbook_delete.md)	 - Delete playbook
 * [vf playbook get](vf_playbook_get.md)	 - Get playbook

@@ -36,5 +36,5 @@ vf knowledge-base [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf knowledge-base query](vf_knowledge-base_query.md)	 - Query knowledge base
