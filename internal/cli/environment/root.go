@@ -69,6 +69,10 @@ func InitEnvironmentRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(EnvironmentCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(EnvironmentCmd)
 	return nil
 }

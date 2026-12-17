@@ -33,6 +33,10 @@ func InitWidgetRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(WidgetCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(WidgetCmd)
 	return nil
 }

@@ -74,6 +74,10 @@ func InitDocumentRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(DocumentCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(DocumentCmd)
 	return nil
 }

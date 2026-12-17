@@ -33,6 +33,10 @@ func InitBillingCreditsRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(BillingCreditsCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(BillingCreditsCmd)
 	return nil
 }

@@ -25,6 +25,10 @@ func InitLimitsRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(LimitsCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(LimitsCmd)
 	return nil
 }

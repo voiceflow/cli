@@ -37,6 +37,10 @@ func InitStateRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(StateCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(StateCmd)
 	return nil
 }

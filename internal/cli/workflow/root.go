@@ -125,6 +125,10 @@ func InitWorkflowRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(WorkflowCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(WorkflowCmd)
 	return nil
 }

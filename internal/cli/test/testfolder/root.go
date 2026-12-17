@@ -25,6 +25,10 @@ func InitTestFolderRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(TestFolderCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(TestFolderCmd)
 	return nil
 }

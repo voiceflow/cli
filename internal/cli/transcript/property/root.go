@@ -45,6 +45,10 @@ func InitPropertyRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(PropertyCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(PropertyCmd)
 	return nil
 }

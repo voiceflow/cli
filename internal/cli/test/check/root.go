@@ -41,6 +41,10 @@ func InitCheckRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(CheckCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(CheckCmd)
 	return nil
 }

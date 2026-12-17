@@ -133,6 +133,10 @@ func InitQueryRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(QueryCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(QueryCmd)
 	return nil
 }
