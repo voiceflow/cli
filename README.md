@@ -93,7 +93,7 @@ For any other install (npm, pnpm, yarn, bun, Volta, npx, `go install` or Homebre
 vf 0.369.0 is available (you have 0.368.0). Update now? [Y/n]
 ```
 
-Answering yes updates a script install in place, and for any other install prints the command to run. Answering no skips that version. Everywhere else (CI, scripts, `--output-format json`, `--jq`, AI agents) `vf` prints a one-line notice to stderr instead, at most once a day. Nothing is ever printed to stdout.
+Answering yes updates a script install in place. For a global install by npm, pnpm, Yarn classic or Bun, it runs that package manager's global install of the new version (for example `npm install -g @voiceflow/cli@0.369.0`), shows its output, and then checks the version of the `vf` on your `PATH`. `vf` never runs it with `sudo`: if the global packages directory isn't writable, or the install fails, it prints the command for you to run. For any other install (Volta, npx, project dependencies, `go install`, Homebrew) it prints the command to run. Answering no skips that version. Everywhere else (CI, scripts, `--output-format json`, `--jq`, AI agents) `vf` prints a one-line notice to stderr instead, at most once a day. Nothing is ever printed to stdout.
 
 | To turn off | Environment variable | `~/.config/vf/config.yaml` |
 |---|---|---|

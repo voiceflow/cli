@@ -30,6 +30,9 @@ var (
 	updateNoticeStderr io.Writer = os.Stderr
 )
 
+// newCommandRunner is replaced in tests, so no package manager is ever run.
+var newCommandRunner = func() update.CommandRunner { return update.ExecRunner{} }
+
 // executeWithUpdateNotice runs root with args, as Execute and the explorer do,
 // with the update check around the command.
 func executeWithUpdateNotice(root *cobra.Command, args []string) error {
@@ -79,6 +82,7 @@ func startUpdateNotice(root *cobra.Command, args []string) *update.Notifier {
 		StatePath: update.StatePath(home),
 		Checker:   newUpdateChecker(),
 		Installer: newInstaller(),
+		Runner:    newCommandRunner(),
 	}
 	notifier.Start(context.Background())
 	return notifier

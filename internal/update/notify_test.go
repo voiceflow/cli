@@ -23,6 +23,8 @@ type notifyFixture struct {
 	now       time.Time
 	github    string
 	npm       string
+	// runner is given to every run's Notifier; nil leaves it without one.
+	runner CommandRunner
 }
 
 func newNotifyFixture(t *testing.T) *notifyFixture {
@@ -77,6 +79,7 @@ func (f *notifyFixture) run(install Install, interactive bool, answer string, in
 		StatePath: f.statePath,
 		Checker:   f.checker,
 		Installer: installer,
+		Runner:    f.runner,
 		Now:       func() time.Time { return f.now },
 	}
 	n.Start(context.Background())
@@ -243,10 +246,6 @@ func TestAcceptingPrintsTheCommandForEveryOtherChannel(t *testing.T) {
 		install Install
 		command string
 	}{
-		{Install{Method: MethodNpmGlobal, PackageManager: PackageManagerNpm}, "npm install -g @voiceflow/cli@0.368.0"},
-		{Install{Method: MethodNpmGlobal, PackageManager: PackageManagerPnpm}, "pnpm add -g @voiceflow/cli@0.368.0"},
-		{Install{Method: MethodNpmGlobal, PackageManager: PackageManagerYarn}, "yarn global add @voiceflow/cli@0.368.0"},
-		{Install{Method: MethodNpmGlobal, PackageManager: PackageManagerBun}, "bun add -g @voiceflow/cli@0.368.0"},
 		{Install{Method: MethodNpmGlobal, PackageManager: PackageManagerVolta}, "volta install @voiceflow/cli@0.368.0"},
 		{Install{Method: MethodGo}, "go install github.com/voiceflow/cli/cmd/vf@v0.368.0"},
 		{Install{Method: MethodHomebrew, Formula: "vf"}, "brew upgrade vf"},
@@ -255,8 +254,13 @@ func TestAcceptingPrintsTheCommandForEveryOtherChannel(t *testing.T) {
 		{Install{Method: MethodUnknown, Executable: "/opt/tools/vf"}, "VF_INSTALL_DIR=/opt/tools VF_VERSION=v0.368.0 bash"},
 	} {
 		f := newNotifyFixture(t)
+		runner := &fakeRunner{}
+		f.runner = runner
 		tc.install.Version = "0.360.0"
 		got := f.run(tc.install, true, "y\n", nil)
+		if len(runner.runs) != 0 {
+			t.Errorf("%s/%s: ran %v", tc.install.Method, tc.install.PackageManager, runner.runs)
+		}
 		if got.installer.calls != 0 {
 			t.Errorf("%s/%s: vf replaced itself", tc.install.Method, tc.install.PackageManager)
 		}
