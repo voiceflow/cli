@@ -11,8 +11,8 @@ import (
 func InitEvaluationRoot(parent *cobra.Command) error {
 	var EvaluationCmd = &cobra.Command{
 		Use:   "evaluation",
-		Short: "Create and run evaluations that score transcripts",
-		Long:  "Create and run evaluations that score transcripts",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -46,6 +46,10 @@ func InitEvaluationRoot(parent *cobra.Command) error {
 	}
 
 	if err := initQueueRunsCmd(EvaluationCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(EvaluationCmd); err != nil {
 		return err
 	}
 
