@@ -41,6 +41,10 @@ func InitVariableRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(VariableCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(VariableCmd)
 	return nil
 }

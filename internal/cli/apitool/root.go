@@ -55,6 +55,10 @@ func InitApiToolRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(ApiToolCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(ApiToolCmd)
 	return nil
 }

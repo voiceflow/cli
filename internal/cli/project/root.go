@@ -41,6 +41,10 @@ func InitProjectRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(ProjectCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(ProjectCmd)
 	return nil
 }

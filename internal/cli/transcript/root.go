@@ -50,6 +50,10 @@ func InitTranscriptRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(TranscriptCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(TranscriptCmd)
 	return nil
 }

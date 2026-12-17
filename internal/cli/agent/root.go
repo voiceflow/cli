@@ -97,6 +97,10 @@ func InitAgentRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(AgentCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(AgentCmd)
 	return nil
 }

@@ -41,6 +41,10 @@ func InitEventRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(EventCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(EventCmd)
 	return nil
 }
