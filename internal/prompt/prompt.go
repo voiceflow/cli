@@ -4,6 +4,7 @@ package prompt
 
 import (
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -203,8 +204,9 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			// Finishing a command that takes nothing more runs it, as Enter
 			// on a Claude Code slash command does: "vers" runs version. A
 			// group, or a command with flags to offer, waits for more; so
-			// does a flag, which waits for its value.
-			if len(m.suggestions) > 0 || strings.HasPrefix(picked.Label, "-") {
+			// does a flag, which waits for its value, and a command that
+			// needs an argument, such as "docs get <page>".
+			if len(m.suggestions) > 0 || strings.HasPrefix(picked.Label, "-") || picked.Args {
 				return m, nil
 			}
 		}
@@ -392,12 +394,17 @@ func (m *model) searchRow() string {
 		return ""
 	}
 	line := m.history[m.hit]
-	at := strings.Index(strings.ToLower(line), strings.ToLower(m.query))
-	if m.query == "" || at < 0 {
+	if m.query == "" {
 		return line
 	}
-	end := at + len(m.query)
-	return line[:at] + m.ui.Bold(line[at:end]) + line[end:]
+	// Matched in the line itself, not a lowercased copy: lowercasing can
+	// change a character's length in bytes ("Ⱥ" is 3, "ⱥ" 2), and an offset
+	// into the copy could cut the line mid-character or run past its end.
+	at := regexp.MustCompile("(?i)" + regexp.QuoteMeta(m.query)).FindStringIndex(line)
+	if at == nil {
+		return line
+	}
+	return line[:at[0]] + m.ui.Bold(line[at[0]:at[1]]) + line[at[1]:]
 }
 
 // searchFooter replaces the footer while ctrl-r searches: what is being
@@ -426,6 +433,11 @@ func (m *model) View() string {
 	}
 
 	w := m.boxWidth()
+	if w < 5 {
+		// Too narrow for the borders and a character between them: the
+		// line alone, unboxed.
+		return u.Accent(pointer) + " " + m.input.View()
+	}
 	inner := w - 4
 	row := u.Accent(pointer) + " " + m.input.View()
 	if m.searching {

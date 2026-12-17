@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -469,5 +470,57 @@ func TestAKeyRunsItsWordOnAnEmptyLine(t *testing.T) {
 	m.typed("pro").press(ctrlO)
 	if m.done || m.input.Value() != "pro" {
 		t.Errorf("with text on the line the key does nothing: done=%v %q", m.done, m.input.Value())
+	}
+}
+
+// Enter on a command that needs an argument completes it and waits for the
+// argument, rather than running it without one.
+func TestEnterWaitsForARequiredArgument(t *testing.T) {
+	root := &cobra.Command{Use: "vf"}
+	docs := &cobra.Command{Use: "docs", Short: "Search the docs"}
+	run := func(*cobra.Command, []string) {}
+	docs.AddCommand(&cobra.Command{Use: "get <page>", Short: "Read a page", Run: run},
+		&cobra.Command{Use: "list [section]", Short: "List pages", Run: run})
+	root.AddCommand(docs)
+	m := newModel(Options{UI: ui.New(io.Discard, ui.Options{Decorate: true}), Width: 80, Complete: Commands(root, nil)})
+
+	m.typed("docs g").press(enter)
+	if m.done || m.input.Value() != "docs get " {
+		t.Fatalf("enter should complete docs get and wait for <page>: done=%v %q", m.done, m.input.Value())
+	}
+	m.typed("intro").press(enter)
+	if !m.done || m.line != "docs get intro" {
+		t.Errorf("with its argument it runs: done=%v %q", m.done, m.line)
+	}
+
+	// An optional argument doesn't hold the line.
+	m = newModel(Options{UI: ui.New(io.Discard, ui.Options{Decorate: true}), Width: 80, Complete: Commands(root, nil)})
+	m.typed("docs l").press(enter)
+	if !m.done || strings.TrimSpace(m.line) != "docs list" {
+		t.Errorf("enter on docs list runs it: done=%v %q", m.done, m.line)
+	}
+}
+
+// ctrl-r bolds what matched in the line itself. Lowercasing "Ⱥ" (3 bytes)
+// gives "ⱥ" (2), so an offset into a lowercased copy ran past the end of the
+// line and panicked.
+func TestCtrlRMatchSurvivesCaseFoldingThatChangesLength(t *testing.T) {
+	m := testModel("docs search Ⱥfoo")
+	m.press(ctrlR).typed("FOO")
+	if m.hit < 0 {
+		t.Fatal("no match")
+	}
+	if got := m.searchRow(); !strings.Contains(got, "Ⱥ") || !strings.Contains(got, "foo") {
+		t.Errorf("searchRow = %q", got)
+	}
+}
+
+// A terminal too narrow for the box's borders gets the line unboxed rather
+// than a panic.
+func TestViewAtOneColumn(t *testing.T) {
+	m := testModel().typed("project")
+	for _, w := range []int{1, 2, 3, 4, 5} {
+		m.width = w
+		_ = m.View()
 	}
 }
