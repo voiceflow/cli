@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	accentColor = lipgloss.Color("#38BDF8")
+	accentColor = lipgloss.Color("#397DFF")
 	dimmedColor = lipgloss.Color("#64748B")
 	subtleColor = lipgloss.Color("#475569")
 
