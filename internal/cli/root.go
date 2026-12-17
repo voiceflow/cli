@@ -61,7 +61,7 @@ func NewRootCommand() (*cobra.Command, error) {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
 			}
-			return runHome(cmd) // the home banner at a terminal, help elsewhere; see home.go
+			return cmd.Help()
 		},
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
@@ -241,6 +241,9 @@ func NewRootCommand() (*cobra.Command, error) {
 
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
 
+	if err := applyCommandHooks(rootCmd); err != nil { // hooks.go: vf's hand-written behaviour, by command path
+		return nil, err
+	}
 	return rootCmd, nil
 }
 
