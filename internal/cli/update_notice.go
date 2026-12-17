@@ -32,6 +32,9 @@ var (
 	flushUpdateNoticeInput           = func() { update.FlushTerminalInput(os.Stdin) }
 )
 
+// newCommandRunner is replaced in tests, so no package manager is ever run.
+var newCommandRunner = func() update.CommandRunner { return update.ExecRunner{} }
+
 // executeWithUpdateNotice runs root with args, as the explorer does, with the
 // update check around the command. Execute goes through execute (errors.go),
 // which puts the same check around its command.
@@ -90,6 +93,7 @@ func startUpdateNotice(root *cobra.Command, args []string) *update.Notifier {
 		StatePath: update.StatePath(home),
 		Checker:   newUpdateChecker(),
 		Installer: newInstaller(),
+		Runner:    newCommandRunner(),
 	}
 	notifier.Start(context.Background())
 	return notifier

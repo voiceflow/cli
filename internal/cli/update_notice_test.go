@@ -45,12 +45,13 @@ func noticeEnv(t *testing.T, configYAML string) {
 		output.ResetAgentMode()
 	})
 
-	previousTerminal, previousDetect := isTerminal, detectInstall
-	t.Cleanup(func() { isTerminal, detectInstall = previousTerminal, previousDetect })
+	previousTerminal, previousDetect, previousRunner := isTerminal, detectInstall, newCommandRunner
+	t.Cleanup(func() { isTerminal, detectInstall, newCommandRunner = previousTerminal, previousDetect, previousRunner })
 	isTerminal = func(*os.File) bool { return true }
 	previousFlush := flushUpdateNoticeInput
 	t.Cleanup(func() { flushUpdateNoticeInput = previousFlush })
 	flushUpdateNoticeInput = func() {}
+	newCommandRunner = func() update.CommandRunner { return &recordingRunner{} }
 	detectInstall = func() (update.Install, string) {
 		return update.Install{Method: update.MethodScript, Version: "0.360.0", Executable: "/usr/local/bin/vf"}, "linux"
 	}
@@ -222,9 +223,24 @@ func TestUpdateCheckStarts(t *testing.T) {
 	}
 }
 
+// recordingRunner records the package manager commands vf would run.
+type recordingRunner struct{ runs []string }
+
+func (r *recordingRunner) Run(_ context.Context, name string, args ...string) error {
+	r.runs = append(r.runs, strings.Join(append([]string{name}, args...), " "))
+	return nil
+}
+
+func (r *recordingRunner) Output(context.Context, string, ...string) (string, error) {
+	return "vf 0.368.0\n", nil
+}
+
+func (r *recordingRunner) LookPath(string) (string, error) { return "/usr/local/bin/vf", nil }
+
 // finishWithUpdateAvailable runs finishUpdateNotice after cmd with 0.368.0
-// already known, a person answering y, and returns what it printed.
-func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) string {
+// already known for an npm global install, a person answering y, and returns
+// what it printed and the commands it ran.
+func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) (string, []string) {
 	t.Helper()
 	home, _ := os.UserHomeDir()
 	statePath := update.StatePath(home)
@@ -241,6 +257,7 @@ func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) string {
 		GOOS:      "linux",
 		StatePath: statePath,
 		Checker:   unreachableChecker(),
+		Runner:    &recordingRunner{},
 	}
 	notifier.Start(context.Background())
 
@@ -249,7 +266,7 @@ func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) string {
 	t.Cleanup(func() { updateNoticeStdin, updateNoticeStderr = previousIn, previousErr })
 	updateNoticeStdin, updateNoticeStderr = strings.NewReader("y\n"), &stderr
 	finishUpdateNotice(notifier, cmd, nil)
-	return stderr.String()
+	return stderr.String(), notifier.Runner.(*recordingRunner).runs
 }
 
 // executedCommand returns a command that ran under a root with the global
@@ -273,8 +290,12 @@ func executedCommand(t *testing.T, args ...string) *cobra.Command {
 
 func TestFinishPromptsInAnInteractiveTerminal(t *testing.T) {
 	noticeEnv(t, "")
-	if got := finishWithUpdateAvailable(t, executedCommand(t)); !strings.Contains(got, "Update now? [Y/n]") {
+	got, runs := finishWithUpdateAvailable(t, executedCommand(t))
+	if !strings.Contains(got, "Update now? [Y/n]") || !strings.Contains(got, "Updated vf to 0.368.0.") {
 		t.Fatalf("stderr = %q", got)
+	}
+	if len(runs) != 1 || runs[0] != "npm install -g @voiceflow/cli@0.368.0" {
+		t.Fatalf("ran %q", runs)
 	}
 }
 
@@ -285,18 +306,30 @@ func TestFinishFallsBackToTheNotice(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			noticeEnv(t, "")
-			got := finishWithUpdateAvailable(t, executedCommand(t, args...))
+			got, runs := finishWithUpdateAvailable(t, executedCommand(t, args...))
 			if strings.Contains(got, "Update now?") || !strings.Contains(got, "Update with: npm install -g @voiceflow/cli@0.368.0") {
 				t.Fatalf("stderr = %q", got)
+			}
+			if len(runs) != 0 {
+				t.Fatalf("ran %q", runs)
 			}
 		})
 	}
 }
 
+func TestFinishRunsNothingInCI(t *testing.T) {
+	noticeEnv(t, "")
+	t.Setenv("CI", "true")
+	got, runs := finishWithUpdateAvailable(t, executedCommand(t))
+	if strings.Contains(got, "Update now?") || len(runs) != 0 {
+		t.Fatalf("stderr %q, ran %q", got, runs)
+	}
+}
+
 func TestFinishSaysNothingOnADryRun(t *testing.T) {
 	noticeEnv(t, "")
-	if got := finishWithUpdateAvailable(t, executedCommand(t, "--dry-run")); got != "" {
-		t.Fatalf("stderr = %q", got)
+	if got, runs := finishWithUpdateAvailable(t, executedCommand(t, "--dry-run")); got != "" || len(runs) != 0 {
+		t.Fatalf("stderr %q, ran %q", got, runs)
 	}
 }
 
@@ -309,7 +342,7 @@ func TestFinishSkipsCommandsThatStayQuiet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := finishWithUpdateAvailable(t, cmd); got != "" {
+		if got, _ := finishWithUpdateAvailable(t, cmd); got != "" {
 			t.Errorf("%v: stderr = %q", args, got)
 		}
 	}
