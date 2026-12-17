@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/interactive"
 	"github.com/voiceflow/cli/internal/output"
@@ -67,6 +68,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	defer func() { inPrompt = false }()
 
 	complete := prompt.Commands(cmd.Root(), homeWords)
+	session := sessionFlags(cmd.Root())
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
 	for {
@@ -118,9 +120,30 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			continue
 		}
 		saveHistory(histFile, line)
-		runLine(u, args)
+		runLine(u, append(append([]string(nil), session...), args...))
 		state = signInState(cmd) // a line may have signed in or out
 	}
+}
+
+// sessionFlags are the global flags vf was opened with (`vf --token x`), as
+// arguments every line starts with, so each line's fresh command tree keeps
+// them. They come first, so a line that sets one again wins.
+func sessionFlags(root *cobra.Command) []string {
+	var args []string
+	// Visit the parsed set, which records what was set; keep the global ones.
+	root.Flags().Visit(func(f *pflag.Flag) {
+		if f.Name == "help" || root.PersistentFlags().Lookup(f.Name) == nil {
+			return
+		}
+		if sv, ok := f.Value.(pflag.SliceValue); ok {
+			for _, v := range sv.GetSlice() {
+				args = append(args, "--"+f.Name+"="+v)
+			}
+			return
+		}
+		args = append(args, "--"+f.Name+"="+f.Value.String())
+	})
+	return args
 }
 
 // runLine runs one line as its own vf invocation: a fresh command tree, with

@@ -85,3 +85,34 @@ func TestSignInSurvivesALineThatSkipsSetup(t *testing.T) {
 		}
 	}
 }
+
+// Each prompt line gets a fresh command tree, so the global flags vf was
+// opened with (`vf --token x`) come along as leading arguments, where a line
+// that sets them again still wins.
+func TestPromptLinesKeepTheSessionsGlobalFlags(t *testing.T) {
+	isolate(t)
+	root, err := NewRootCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.ParseFlags([]string{"--token", "vfp_session", "--header", "A: 1", "--header", "B: 2", "--agent-mode=false"}); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(sessionFlags(root), " ")
+	for _, want := range []string{"--token=vfp_session", "--header=A: 1", "--header=B: 2", "--agent-mode=false"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %q", want, got)
+		}
+	}
+
+	line, err := NewRootCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := line.ParseFlags(append(sessionFlags(root), "--token", "vfp_line")); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := line.Flags().GetString("token"); v != "vfp_line" {
+		t.Errorf("the line's own --token should win, got %q", v)
+	}
+}
