@@ -42,12 +42,13 @@ var inPrompt bool
 //
 // Bare `vf` used to open the full-screen explorer. The banner and prompt are
 // inline instead, in the scrollback, as DESIGN.md asks; the explorer is
-// `vf explore`. --no-interactive, or stdin that is not a terminal, leaves the
-// banner alone and returns to the shell.
+// `vf explore`. --no-interactive prints help, as bare `vf --no-interactive`
+// always has; stdin that is not a terminal leaves the banner alone and
+// returns to the shell.
 func runHome(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
-	if !u.Decorated() {
+	if noInteractive, _ := cmd.Flags().GetBool("no-interactive"); noInteractive || !u.Decorated() {
 		return cmd.Help()
 	}
 	state := signInState(cmd)
