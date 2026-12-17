@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -21,7 +22,7 @@ type CommandRunner interface {
 	// Run runs name with args on the terminal: stdin, stdout and stderr are
 	// vf's own, so the user sees the package manager's output.
 	Run(ctx context.Context, name string, args ...string) error
-	// Output runs name with args and returns what it printed.
+	// Output runs name with args and returns its standard output.
 	Output(ctx context.Context, name string, args ...string) (string, error)
 	// LookPath finds name on PATH, as a shell would.
 	LookPath(name string) (string, error)
@@ -44,12 +45,12 @@ func (ExecRunner) Run(ctx context.Context, name string, args ...string) error {
 	return cmd.Run()
 }
 
-// Output runs the command with a time limit, for a version command that
-// should answer at once.
+// Output runs the command with a time limit, for a query such as a version
+// command that should answer at once.
 func (ExecRunner) Output(ctx context.Context, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	output, err := exec.CommandContext(ctx, name, args...).Output()
 	return string(output), err
 }
 
@@ -79,17 +80,49 @@ func globalCommand(install Install, version string) []string {
 	return nil
 }
 
+// globalRootQuery returns the command that prints where manager installs
+// global packages, and turns its output into the node_modules directory that
+// globalPackageDir finds for an install there.
+func globalRootQuery(manager string) ([]string, func(string) string) {
+	switch manager {
+	case PackageManagerYarn:
+		// The global folder, whose node_modules holds the packages.
+		return []string{"yarn", "global", "dir"}, func(dir string) string { return filepath.Join(dir, "node_modules") }
+	case PackageManagerBun:
+		// The global bin folder, <BUN_INSTALL>/bin; packages are in
+		// <BUN_INSTALL>/install/global/node_modules.
+		return []string{"bun", "pm", "bin", "-g"}, func(bin string) string {
+			return filepath.Join(filepath.Dir(bin), "install", "global", "node_modules")
+		}
+	}
+	// npm and pnpm print the node_modules directory itself.
+	return []string{manager, "root", "-g"}, func(dir string) string { return dir }
+}
+
 // npmPermissionsURL explains how to install global npm packages without sudo.
 const npmPermissionsURL = "https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally"
 
 // runPackageManager updates a global install by running its package manager,
-// and checks the result with the version command of the vf now on PATH. vf
-// never adds sudo: when the package directory is not writable it prints the
-// command instead of running it. It reports whether the update was made.
+// and checks the result with the version command of the vf now on PATH. It
+// prints the command instead of running it when the package manager on PATH
+// installs somewhere else (another Node version's prefix, say), and when the
+// package directory is not writable: vf never adds sudo. It reports whether
+// the package manager ran and succeeded.
 func (n *Notifier) runPackageManager(ctx context.Context, argv []string, latest string, stderr io.Writer) bool {
 	command := strings.Join(argv, " ")
 	manager := argv[0]
-	if dir := globalPackageDir(n.GOOS, n.Install.Executable); dir != "" && !dirWritable(dir) {
+	dir := globalPackageDir(n.GOOS, n.Install.Executable)
+	query, toDir := globalRootQuery(n.Install.PackageManager)
+	output, err := n.Runner.Output(ctx, query[0], query[1:]...)
+	if root := lastLine(output); err != nil || root == "" || dir == "" || !sameDir(toDir(root), dir) {
+		where := "somewhere vf could not find out"
+		if err == nil && root != "" {
+			where = toDir(root)
+		}
+		fmt.Fprintf(stderr, "The %s on your PATH installs global packages in %s, but this vf is at %s. To update it, run this with the %s that installed it: %s\n", manager, where, n.Install.Executable, manager, command)
+		return false
+	}
+	if !dirWritable(dir) {
 		fmt.Fprintf(stderr, "%s cannot write to %s without more permissions, and vf does not use sudo. To update, run: %s\n", manager, dir, command)
 		if manager == "npm" {
 			fmt.Fprintf(stderr, "To install global packages without sudo, see %s\n", npmPermissionsURL)
@@ -111,7 +144,7 @@ func (n *Notifier) runPackageManager(ctx context.Context, argv []string, latest 
 	if err != nil {
 		vf = n.Install.Executable
 	}
-	output, err := n.Runner.Output(ctx, vf, "version")
+	output, err = n.Runner.Output(ctx, vf, "version")
 	switch reported := reportedVersion(output); {
 	case err == nil && reported == latest:
 		fmt.Fprintf(stderr, "Updated vf to %s.\n", latest)
@@ -135,13 +168,32 @@ func globalPackageDir(goos, executable string) string {
 	return filepath.Join(p.originalPrefix(i), "node_modules")
 }
 
-// dirWritable reports whether a file can be created in dir. Only a refused
-// permission counts as not writable; any other error is left to the package
-// manager to report.
+// lastLine returns the last non-empty line of output, trimmed, so a warning
+// printed before the answer is ignored.
+func lastLine(output string) string {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
+}
+
+// sameDir reports whether a and b are the same directory, following symlinks
+// where they exist.
+func sameDir(a, b string) bool {
+	resolve := func(dir string) string {
+		if resolved, err := filepath.EvalSymlinks(dir); err == nil {
+			return resolved
+		}
+		return filepath.Clean(dir)
+	}
+	return resolve(a) == resolve(b)
+}
+
+// dirWritable reports whether a file can be created in dir. A refused
+// permission or a read-only file system counts as not writable; any other
+// error is left to the package manager to report.
 func dirWritable(dir string) bool {
 	file, err := os.CreateTemp(dir, ".vf-write-check-*")
 	if err != nil {
-		return !errors.Is(err, os.ErrPermission)
+		return !errors.Is(err, os.ErrPermission) && !errors.Is(err, syscall.EROFS)
 	}
 	name := file.Name()
 	_ = file.Close()

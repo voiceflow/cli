@@ -223,15 +223,22 @@ func TestUpdateCheckStarts(t *testing.T) {
 	}
 }
 
-// recordingRunner records the package manager commands vf would run.
-type recordingRunner struct{ runs []string }
+// recordingRunner records the package manager commands vf would run. root
+// is npm's global node_modules.
+type recordingRunner struct {
+	root string
+	runs []string
+}
 
 func (r *recordingRunner) Run(_ context.Context, name string, args ...string) error {
 	r.runs = append(r.runs, strings.Join(append([]string{name}, args...), " "))
 	return nil
 }
 
-func (r *recordingRunner) Output(context.Context, string, ...string) (string, error) {
+func (r *recordingRunner) Output(_ context.Context, name string, args ...string) (string, error) {
+	if name == "npm" {
+		return r.root + "\n", nil
+	}
 	return "vf 0.368.0\n", nil
 }
 
@@ -252,12 +259,17 @@ func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) (string, []stri
 	if err := os.WriteFile(statePath, []byte(state), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	nodeModules := filepath.Join(t.TempDir(), "lib", "node_modules")
+	if err := os.MkdirAll(nodeModules, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	executable := filepath.Join(nodeModules, "@voiceflow", "cli-linux-x64", "bin", "vf")
 	notifier := &update.Notifier{
-		Install:   update.Install{Method: update.MethodNpmGlobal, PackageManager: update.PackageManagerNpm, Version: "0.360.0"},
+		Install:   update.Install{Method: update.MethodNpmGlobal, PackageManager: update.PackageManagerNpm, Version: "0.360.0", Executable: executable},
 		GOOS:      "linux",
 		StatePath: statePath,
 		Checker:   unreachableChecker(),
-		Runner:    &recordingRunner{},
+		Runner:    &recordingRunner{root: nodeModules},
 	}
 	notifier.Start(context.Background())
 
