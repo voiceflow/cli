@@ -75,13 +75,15 @@ func runStyledLogin(cmd *cobra.Command, signup bool, u *ui.UI, out io.Writer) er
 	var workspaces []Workspace
 	var listErr error
 	if workspaceLister != nil {
+		// This spinner owns the line; the API calls under it draw none.
+		sctx := ui.WithSpinning(ctx)
 		if signupRequested {
 			// A new account's first workspace is created asynchronously.
 			spin = u.Spin(out, "Setting up your first workspace…", "")
-			workspaces, listErr = waitForWorkspaces(ctx, cmd, session.AccessToken)
+			workspaces, listErr = waitForWorkspaces(sctx, cmd, session.AccessToken)
 		} else {
 			spin = u.Spin(out, "Loading your workspaces…", "")
-			wctx, cancel := context.WithTimeout(ctx, loginWorkspaceWait)
+			wctx, cancel := context.WithTimeout(sctx, loginWorkspaceWait)
 			workspaces, listErr = workspaceLister(wctx, cmd, session.AccessToken)
 			cancel()
 		}

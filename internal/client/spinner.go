@@ -58,6 +58,9 @@ type spinnerClient struct {
 // Do runs the request under a spinner. The spinner stops when the response
 // headers arrive, so a streamed body is never drawn over.
 func (c *spinnerClient) Do(req *http.Request) (*http.Response, error) {
+	if ui.Spinning(req.Context()) {
+		return c.inner.Do(req) // the caller's spinner is already on this line
+	}
 	s := c.u.SpinAfter(c.w, c.delay, c.msg, "ctrl-c to cancel")
 	defer s.Stop()
 	return c.inner.Do(req)

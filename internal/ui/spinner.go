@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"sync"
@@ -55,6 +56,21 @@ func (u *UI) SpinAfter(w io.Writer, delay time.Duration, msg, hint string) *Spin
 	}
 	go s.run(delay)
 	return s
+}
+
+type spinningKey struct{}
+
+// WithSpinning marks ctx as already having a spinner on screen, so work done
+// under it (an API call's own spinner, internal/client/spinner.go) draws no
+// second one on the same line.
+func WithSpinning(ctx context.Context) context.Context {
+	return context.WithValue(ctx, spinningKey{}, true)
+}
+
+// Spinning reports whether ctx was marked by WithSpinning.
+func Spinning(ctx context.Context) bool {
+	on, _ := ctx.Value(spinningKey{}).(bool)
+	return on
 }
 
 // Active reports whether the spinner is drawing, which it does only at a
