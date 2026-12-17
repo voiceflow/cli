@@ -19060,6 +19060,15 @@ components:
         explainResults:
           description: Whether each result includes a written explanation. Text evaluations always do.
           type: boolean
+        maxSelections:
+          description: How many options one transcript can be given when any option has a path. The first is the result value and the rest are listed at the end of the reason.
+          type: integer
+          minimum: 1
+          maximum: 3
+        color:
+          description: The colour every option without its own colour is shown as a shade of, as a hex code. Display only.
+          type: string
+          pattern: ^#[\da-f]{6}$
       additionalProperties: false
     TranscriptEvaluationRunScope:
       type: string
@@ -19074,6 +19083,11 @@ components:
     TranscriptEvaluationOptionSchema:
       type: object
       properties:
+        id:
+          description: Stable identifier of the option. Renaming an option with the same id keeps its past results. When any option has a path, the server gives an option without one an id.
+          type: string
+          minLength: 1
+          maxLength: 40
         value:
           type: string
           minLength: 1
@@ -19086,6 +19100,21 @@ components:
           type: boolean
         color:
           type: string
+        path:
+          description: Ancestor labels from the top level down, not including the option's own value.
+          minItems: 1
+          maxItems: 5
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+        fields:
+          description: Extra columns that ride along with the option.
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 300
       required:
         - value
         - prompt
@@ -19120,6 +19149,43 @@ components:
           type: array
           items:
             type: string
+        sectionSizes:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              columns:
+                anyOf:
+                  - type: number
+                    enum:
+                      - 1
+                    x-enumNames:
+                      - "1"
+                  - type: number
+                    enum:
+                      - 2
+                    x-enumNames:
+                      - "2"
+                  - type: number
+                    enum:
+                      - 4
+                    x-enumNames:
+                      - "4"
+              rows:
+                anyOf:
+                  - type: number
+                    enum:
+                      - 1
+                    x-enumNames:
+                      - "1"
+                  - type: number
+                    enum:
+                      - 2
+                    x-enumNames:
+                      - "2"
+            required:
+              - columns
+              - rows
     VersionSettingsTime:
       type: object
       properties:
@@ -42991,11 +43057,11 @@ components:
                       - OPTION
                   options:
                     minItems: 1
-                    maxItems: 20
+                    maxItems: 1000
                     type: array
                     items:
                       $ref: '#/components/schemas/TranscriptEvaluationOptionSchema'
-                    description: The options that should be evaluated for.
+                    description: The options that should be evaluated for. At most 20, or 1000 with unique values and at most 100 top-level entries when any option has a path.
                   systemTag:
                     nullable: true
                     type: string
