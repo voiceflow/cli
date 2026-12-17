@@ -13,8 +13,8 @@ import (
 func InitFunctionRoot(parent *cobra.Command) error {
 	var FunctionCmd = &cobra.Command{
 		Use:   "function",
-		Short: "Operations for function",
-		Long:  "Operations for function",
+		Short: "Write, run and manage functions",
+		Long:  "Write, run and manage functions",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

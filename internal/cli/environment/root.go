@@ -11,8 +11,8 @@ import (
 func InitEnvironmentRoot(parent *cobra.Command) error {
 	var EnvironmentCmd = &cobra.Command{
 		Use:   "environment",
-		Short: "Operations for environment",
-		Long:  "Operations for environment",
+		Short: "Publish, clone, merge and compare environments",
+		Long:  "Publish, clone, merge and compare environments",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Event - Manage the events clients can send to the agent
 type Event struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

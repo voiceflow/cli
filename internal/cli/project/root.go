@@ -11,8 +11,8 @@ import (
 func InitProjectRoot(parent *cobra.Command) error {
 	var ProjectCmd = &cobra.Command{
 		Use:   "project",
-		Short: "Operations for project",
-		Long:  "Operations for project",
+		Short: "Create, list and manage projects",
+		Long:  "Create, list and manage projects",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

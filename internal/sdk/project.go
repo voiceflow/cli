@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Project - Create, list and manage projects
 type Project struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

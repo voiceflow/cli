@@ -11,8 +11,8 @@ import (
 func InitSecretRoot(parent *cobra.Command) error {
 	var SecretCmd = &cobra.Command{
 		Use:   "secret",
-		Short: "Operations for secret",
-		Long:  "Operations for secret",
+		Short: "Manage secrets and their values",
+		Long:  "Manage secrets and their values",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

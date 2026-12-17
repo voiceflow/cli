@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// FunctionVariable - Manage a function's variables
 type FunctionVariable struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

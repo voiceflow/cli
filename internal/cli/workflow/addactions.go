@@ -23,6 +23,7 @@ var addActionsCmdMeta = []flagutil.FlagMeta{
 	{FlagName: "environment-alias", FieldPath: "EnvironmentAlias", Kind: flagutil.FlagKindString, Required: true, Description: "[required]"},
 	{FlagName: "actions", FieldPath: "Body.Actions", Kind: flagutil.FlagKindJSON, Required: true, Annotations: `json:"actions"`, Description: "1 to 10 actions to add, in run order. [required]"},
 	{FlagName: "after-action-id", FieldPath: "Body.AfterActionID", Kind: flagutil.FlagKindString, Optional: true, Description: "Add them after this action. Leave out afterActionID and atStart to add them at the end, before an action that ends the path."},
+	{FlagName: "at-start", FieldPath: "Body.AtStart", Kind: flagutil.FlagKindBool, Optional: true, Description: "Add them before every other action on this exit."},
 	{FlagName: "expected-actions", FieldPath: "Body.ExpectedActions", Kind: flagutil.FlagKindStringArray, Required: true, Description: "The IDs in this exit's actions from your last read, in order. Send [] when it has none. [required]"},
 	{FlagName: "to", Shorthand: "t", FieldPath: "Body.To", Kind: flagutil.FlagKindJSON, Optional: true, Annotations: `json:"to,omitempty"`, Description: "The block the path goes to after the actions. Leave it out to keep the current one. Send null to clear it."},
 }

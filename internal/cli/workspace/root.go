@@ -11,8 +11,8 @@ import (
 func InitWorkspaceRoot(parent *cobra.Command) error {
 	var WorkspaceCmd = &cobra.Command{
 		Use:   "workspace",
-		Short: "Operations for workspace",
-		Long:  "Operations for workspace",
+		Short: "Create, list and manage workspaces",
+		Long:  "Create, list and manage workspaces",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
