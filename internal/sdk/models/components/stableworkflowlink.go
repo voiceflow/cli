@@ -5,7 +5,6 @@ package components
 
 import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-	"github.com/voiceflow/cli/internal/sdk/types"
 )
 
 type StableWorkflowLink struct {
@@ -17,8 +16,7 @@ type StableWorkflowLink struct {
 	// The port actions this exit runs, in order, before it reaches to.
 	Actions []StableWorkflowPortAction `json:"actions,omitzero"`
 	// Present when this link does not run, because the step is not the last of its block.
-	//lint:ignore U1000 accessed via reflection for JSON marshaling
-	overridden *bool `const:"true" json:"overridden,omitzero"`
+	Overridden *bool `json:"overridden,omitzero"`
 	// With overridden: the step that runs instead.
 	EffectiveTo *string `json:"effectiveTo,omitzero"`
 }
@@ -63,7 +61,10 @@ func (s *StableWorkflowLink) GetActions() []StableWorkflowPortAction {
 }
 
 func (s *StableWorkflowLink) GetOverridden() *bool {
-	return types.Pointer(true)
+	if s == nil {
+		return nil
+	}
+	return s.Overridden
 }
 
 func (s *StableWorkflowLink) GetEffectiveTo() *string {
