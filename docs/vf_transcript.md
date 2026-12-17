@@ -1,10 +1,10 @@
 ## vf transcript
 
-Search and read conversation transcripts
+Search, read and delete conversation transcripts
 
 ### Synopsis
 
-Search and read conversation transcripts
+Search, read and delete conversation transcripts
 
 ```
 vf transcript [flags]
@@ -36,7 +36,7 @@ vf transcript [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf transcript get](vf_transcript_get.md)	 - Get transcript
 * [vf transcript property](vf_transcript_property.md)	 - Manage the properties that tag transcripts
 * [vf transcript search](vf_transcript_search.md)	 - Search transcripts

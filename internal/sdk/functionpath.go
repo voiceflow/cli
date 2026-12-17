@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// FunctionPath - Manage a function's paths
 type FunctionPath struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

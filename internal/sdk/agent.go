@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Agent - Configure the agent's instructions, prompt and voice
 type Agent struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

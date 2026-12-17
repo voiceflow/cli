@@ -44,4 +44,4 @@ vf transcript get [flags]
 
 ### SEE ALSO
 
-* [vf transcript](vf_transcript.md)	 - Search and read conversation transcripts
+* [vf transcript](vf_transcript.md)	 - Search, read and delete conversation transcripts
