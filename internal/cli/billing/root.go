@@ -34,6 +34,10 @@ func InitBillingRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(BillingCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(BillingCmd)
 	return nil
 }

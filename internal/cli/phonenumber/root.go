@@ -50,6 +50,10 @@ func InitPhoneNumberRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(PhoneNumberCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(PhoneNumberCmd)
 	return nil
 }

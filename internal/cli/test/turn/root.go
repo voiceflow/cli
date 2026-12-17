@@ -41,6 +41,10 @@ func InitTurnRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(TurnCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(TurnCmd)
 	return nil
 }

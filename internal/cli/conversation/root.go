@@ -34,6 +34,10 @@ func InitConversationRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(ConversationCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(ConversationCmd)
 	return nil
 }

@@ -41,6 +41,10 @@ func InitSecretRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(SecretCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(SecretCmd)
 	return nil
 }
