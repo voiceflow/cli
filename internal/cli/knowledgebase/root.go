@@ -26,6 +26,10 @@ func InitKnowledgeBaseRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(KnowledgeBaseCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(KnowledgeBaseCmd)
 	return nil
 }

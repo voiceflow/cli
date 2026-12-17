@@ -41,6 +41,10 @@ func InitWorkspaceRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(WorkspaceCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(WorkspaceCmd)
 	return nil
 }

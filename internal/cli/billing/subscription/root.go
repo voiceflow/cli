@@ -33,6 +33,10 @@ func InitSubscriptionRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(SubscriptionCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(SubscriptionCmd)
 	return nil
 }

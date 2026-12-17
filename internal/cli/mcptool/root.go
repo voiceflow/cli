@@ -38,6 +38,10 @@ func InitMcpToolRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(McpToolCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(McpToolCmd)
 	return nil
 }

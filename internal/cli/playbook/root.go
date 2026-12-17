@@ -74,6 +74,10 @@ func InitPlaybookRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(PlaybookCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(PlaybookCmd)
 	return nil
 }

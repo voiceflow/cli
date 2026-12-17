@@ -25,6 +25,10 @@ func InitCreditsRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(CreditsCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(CreditsCmd)
 	return nil
 }
