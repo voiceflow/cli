@@ -11,8 +11,8 @@ import (
 func InitEvaluationRoot(parent *cobra.Command) error {
 	var EvaluationCmd = &cobra.Command{
 		Use:   "evaluation",
-		Short: "Operations for evaluation",
-		Long:  "Operations for evaluation",
+		Short: "Create and run evaluations that score transcripts",
+		Long:  "Create and run evaluations that score transcripts",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

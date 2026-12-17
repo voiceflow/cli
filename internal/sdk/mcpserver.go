@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// McpServer - Manage the MCP servers an agent connects to
 type McpServer struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

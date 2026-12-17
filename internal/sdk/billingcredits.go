@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// BillingCredits - Check and top up an organization's credits
 type BillingCredits struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

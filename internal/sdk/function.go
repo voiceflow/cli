@@ -17,9 +17,12 @@ import (
 	"net/url"
 )
 
+// Function - Write, run and manage functions
 type Function struct {
+	// Manage a function's variables
 	Variable *FunctionVariable
-	Path     *FunctionPath
+	// Manage a function's paths
+	Path *FunctionPath
 
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration
