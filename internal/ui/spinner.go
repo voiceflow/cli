@@ -7,6 +7,8 @@ import (
 	"io"
 	"sync"
 	"time"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 // SpinnerFrames are the Working glyph's animation, Claude Code's: a dot that
@@ -91,13 +93,37 @@ func (s *Spinner) run(delay time.Duration) {
 }
 
 func (s *Spinner) draw(frame int) {
-	line := s.u.Accent(SpinnerFrames[frame%len(SpinnerFrames)]) + " " + s.msg + " " +
-		s.u.Muted(formatElapsed(time.Since(s.start)))
-	if s.hint != "" {
-		line += s.u.Muted(" " + Separator.Symbol() + " " + s.hint)
+	elapsed := formatElapsed(time.Since(s.start))
+	msg, hint := fitSpinner(TerminalWidth(s.w), s.msg, elapsed, s.hint)
+	line := s.u.Accent(SpinnerFrames[frame%len(SpinnerFrames)]) + " " + msg + " " + s.u.Muted(elapsed)
+	if hint != "" {
+		line += s.u.Muted(" " + Separator.Symbol() + " " + hint)
 	}
 	// Erase the line first, so a shorter redraw leaves nothing behind.
 	fmt.Fprint(s.w, "\r\x1b[2K"+line)
+}
+
+// fitSpinner shortens the spinner's message and hint to fit one row of a
+// terminal columns wide. A line that wraps can't be redrawn in place: \r and
+// ESC[2K reach only its last row, so each frame would leave another behind.
+// The hint goes first, then the message loses its end to "…". The last
+// column stays empty, since some terminals wrap on writing to it.
+func fitSpinner(columns int, msg, elapsed, hint string) (string, string) {
+	room := columns - 1 - lipgloss.Width("✻ "+" "+elapsed)
+	if hint != "" && lipgloss.Width(msg+" · "+hint) <= room {
+		return msg, hint
+	}
+	if lipgloss.Width(msg) <= room {
+		return msg, ""
+	}
+	if room < 2 {
+		return "", ""
+	}
+	runes := []rune(msg)
+	for len(runes) > 0 && lipgloss.Width(string(runes)+"…") > room {
+		runes = runes[:len(runes)-1]
+	}
+	return string(runes) + "…", ""
 }
 
 // formatElapsed is 0s, 12s, 1m 05s: whole seconds, the way Claude Code counts.

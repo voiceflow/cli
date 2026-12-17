@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestSpinnerDrawsThenErasesItsLine(t *testing.T) {
@@ -85,5 +87,32 @@ func TestSpinAfterStoppedEarlyDrawsNothing(t *testing.T) {
 	New(&out, Options{Decorate: true}).SpinAfter(&out, time.Second, "Listing…", "").Stop()
 	if out.Len() != 0 {
 		t.Errorf("got %q", out.String())
+	}
+}
+
+// A spinner line that wraps can't be redrawn in place, so it fits one row:
+// the hint goes first, then the message loses its end.
+func TestFitSpinnerKeepsToOneRow(t *testing.T) {
+	const msg, hint = "Query knowledge base document usage…", "ctrl-c to cancel"
+	for _, c := range []struct {
+		columns   int
+		msg, hint string
+	}{
+		{100, msg, hint},
+		{50, msg, ""},
+		{30, "Query knowledge base d…", ""},
+		{8, "", ""},
+	} {
+		gotMsg, gotHint := fitSpinner(c.columns, msg, "12s", hint)
+		if gotMsg != c.msg || gotHint != c.hint {
+			t.Errorf("%d columns: got %q, %q; want %q, %q", c.columns, gotMsg, gotHint, c.msg, c.hint)
+		}
+		line := "✻ " + gotMsg + " 12s"
+		if gotHint != "" {
+			line += " · " + gotHint
+		}
+		if w := lipgloss.Width(line); w > c.columns-1 && gotMsg != "" {
+			t.Errorf("%d columns: %q is %d wide", c.columns, line, w)
+		}
 	}
 }
