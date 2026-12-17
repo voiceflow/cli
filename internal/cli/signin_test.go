@@ -74,7 +74,7 @@ func TestSignInStateFollowsClientPrecedence(t *testing.T) {
 		{"nothing stored", func(*testing.T, string, memKeyring) {}, nil, "Not signed in"},
 		{"config file", func(t *testing.T, home string, _ memKeyring) {
 			writeFile(t, filepath.Join(home, ".config", "vf", "config.yaml"), "security:\n  token: vfp_file\n")
-		}, nil, "Using the access token in ~/.config/vf/config.yaml"},
+		}, nil, "Using the access token in " + filepath.Join("~", ".config", "vf", "config.yaml")},
 		{"keychain beats the config file", func(t *testing.T, home string, kr memKeyring) {
 			writeFile(t, filepath.Join(home, ".config", "vf", "config.yaml"), "security:\n  token: vfp_file\n")
 			kr["vf/token"] = "vfp_keychain"
