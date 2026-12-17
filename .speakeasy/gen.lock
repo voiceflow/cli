@@ -1,16 +1,16 @@
 lockVersion: 2.0.0
 id: dc2c0508-b612-415b-b8a2-ee24d48dde4f
 management:
-  docChecksum: bee4b26e1a23974f5ed8d552c87e49a7
+  docChecksum: 5a6fcfa34827d8f456be9c890b96c22e
   docVersion: 1.0.0
   speakeasyVersion: 1.796.2
   generationVersion: 2.933.0
   releaseVersion: 0.2.368
   configChecksum: 8ed4f83cd640160bf5204051d0734755
 persistentEdits:
-  generation_id: 1e997612-5764-4b0d-abfa-dc111b9f9067
-  pristine_commit_hash: 571f1a11e6280666c4c38f18777e794665a4cd97
-  pristine_tree_hash: 38073641103769f70c88c60e2a88b1d301944e99
+  generation_id: 180e8c04-a30d-4609-8aeb-d5580df0a358
+  pristine_commit_hash: 5d0e9235965d60da59e93d480a30fd5797fc4c17
+  pristine_tree_hash: acbc378997fc5e150c72695660dcbd35511f0b66
 features:
   cli:
     additionalProperties: 0.0.1
@@ -1250,8 +1250,8 @@ trackedFiles:
     pristine_git_object: 21cf17ccfd5d9c2fdc8fef6c84665bd2e4b3d3ca
   internal/cli/workflow/addactions.go:
     id: 8cff2655db0e
-    last_write_checksum: sha1:26d5e670a8d5ee6133e7e6aced814dda06b602a4
-    pristine_git_object: 7a6a6a3ffd4121b8f2ec081b0997bc257c592f5b
+    last_write_checksum: sha1:c1201c74790a34df08d51e13a7df953bea8270bf
+    pristine_git_object: 518c1a70bbfe0f443aec88e813bda6e6f559bfe4
   internal/cli/workflow/addblocks.go:
     id: 1e56a38cb7df
     last_write_checksum: sha1:196554a2a4274fd269233fa24f46e832066eb4e7
@@ -1306,8 +1306,8 @@ trackedFiles:
     pristine_git_object: 0df138f5cc8c0419efab6d20736d2fccace1203f
   internal/cli/workflow/insertstep.go:
     id: 91bdc00fa138
-    last_write_checksum: sha1:f8cf3f266da56a85d5f3eeb4311a00fd06f5cff0
-    pristine_git_object: f55465c226c12a43e14a6d6f5dbf42c3a81d12e5
+    last_write_checksum: sha1:a3884f9dd12decd0a8d7c5759ee3c2f3c9385591
+    pristine_git_object: 1102e91bffefb5a08fd691bd58fb86971b783f10
   internal/cli/workflow/link.go:
     id: 01a7aec5393c
     last_write_checksum: sha1:8420962470d190254784fb723ef4e32a9c45d91d
@@ -2814,8 +2814,8 @@ trackedFiles:
     pristine_git_object: 62ce758ec672f1d2a08301e3bfdb7c2dc49a7204
   internal/sdk/models/components/stableenvironmentsearchtextreadresponse.go:
     id: 8552b56628d4
-    last_write_checksum: sha1:197fd2f3e063398cf17fb0e0c8291e2e212461ca
-    pristine_git_object: 3a8e52c96077bad1becfa1a9a32a9de25e19e50a
+    last_write_checksum: sha1:0e747824b28c57c90847dc9a84c0b4bb3f6e4290
+    pristine_git_object: 50803ed7c4873e5a719f82ae2940a6cf5c265e58
   internal/sdk/models/components/stableenvironmentsearchtextrequest.go:
     id: cd05b7abf718
     last_write_checksum: sha1:30dafbf9b5f413cba967c95b61b175844dae801d
@@ -3666,8 +3666,8 @@ trackedFiles:
     pristine_git_object: e9dc935535af5f8d08a9dac23b1b048a8eab0e61
   internal/sdk/models/components/stabletranscriptgrepresponse.go:
     id: 9eab7fe1f3be
-    last_write_checksum: sha1:5b47a886dfde2be041522bfe79c250e6b7f383ed
-    pristine_git_object: 7b2be0f78c0d6fb488aced3f4cfdece0685f9112
+    last_write_checksum: sha1:1e4eaf0c1ee1bfbfa2a19848a79bbebe7233acde
+    pristine_git_object: 33afe71260dbe48e0c58840d1b5c3d0cffae03f2
   internal/sdk/models/components/stabletranscriptproperty.go:
     id: f762e5045e4c
     last_write_checksum: sha1:f7a867eee0725d9cdca52cbf24b5079ae89cb4f2
@@ -3926,8 +3926,8 @@ trackedFiles:
     pristine_git_object: 1e576f2f46f7c64ca58d565d813ee56296ed9df4
   internal/sdk/models/components/stableworkflowlink.go:
     id: a9c168e8100e
-    last_write_checksum: sha1:51b2738bddd137c2eea7629bcd73bcb6ee53f00d
-    pristine_git_object: ef6429098abbddabe96511f25db366e41584c513
+    last_write_checksum: sha1:3f2e6625dd5fdd212839afcc3b187ef5b48c6344
+    pristine_git_object: a9b102862529a5cff6d34cad28338298dd9509e7
   internal/sdk/models/components/stableworkflowlinkedexit.go:
     id: 1b37b36f8748
     last_write_checksum: sha1:cd9f6d7f3e3413132e231834d36376b16bfdc40d
@@ -3966,8 +3966,8 @@ trackedFiles:
     pristine_git_object: 8ad2a770ebf207922d231bcd41a42945b6db5dbe
   internal/sdk/models/components/stableworkflowportactionsaddrequest.go:
     id: a055e3cfcb2e
-    last_write_checksum: sha1:b3b78fb33343be4aeb8d376945fef18cd7bfb0f8
-    pristine_git_object: 6099322012f414a0799b44470ca13220137f7c07
+    last_write_checksum: sha1:c6d835bff1766bb54fd32f004869c38a9091f4e2
+    pristine_git_object: adaed7a64849e2ddd5fe0c91ed0b128766ef2640
   internal/sdk/models/components/stableworkflowportactionsorderresponse.go:
     id: 5b67d7bf2658
     last_write_checksum: sha1:2076fbdfa5012f2e1d69a2275ee1ac041e1d998c
@@ -4170,8 +4170,8 @@ trackedFiles:
     pristine_git_object: 0944f24b8fb75e3cf2bca81b83cf67b34d64a751
   internal/sdk/models/components/stableworkflowstepinsertrequest.go:
     id: 15077b1f6ce4
-    last_write_checksum: sha1:ee73bcb03408304db055c7bb4eec5a10d8665351
-    pristine_git_object: 2a063c4f882ab406cb57b39a48dbe7f693b7ce6e
+    last_write_checksum: sha1:b7a198539d743e3039253d255b79395d023a1220
+    pristine_git_object: a817643e8c391deb21a42718c75ffa967f6c88b1
   internal/sdk/models/components/stableworkflowstepintegrationcontent.go:
     id: a0605e883958
     last_write_checksum: sha1:ea530d38ad0af90e1ff47bfac4832bb4d95c8744
@@ -5882,8 +5882,8 @@ trackedFiles:
     pristine_git_object: 7e1f465c87ec82286f5efb5c1be95501ba0a1cc8
   internal/usage/schema.go:
     id: 0f40f4612437
-    last_write_checksum: sha1:ad0b45d0d5cea1240196584b81e22cf387825b3c
-    pristine_git_object: e46da63930b2d8637afcdb538400d6e86da0c508
+    last_write_checksum: sha1:509394e5559436f1730399d339a350ba704178f4
+    pristine_git_object: 812124b1d6814288ccc4282a7fae4852d593f21c
   scripts/install.ps1:
     id: fee0853709e9
     last_write_checksum: sha1:4aa247cd0b0e8742ff553a6d50f060a05b77ae75
@@ -8692,7 +8692,7 @@ examples:
           projectID: "<id>"
           environmentAlias: "<value>"
       requestBody:
-        application/json: {"atStart": true, "step": {"kind": "carousel", "content": {"cards": [{}]}}, "expectedSteps": ["<value 1>", "<value 2>", "<value 3>"]}
+        application/json: {"step": {"kind": "carousel", "content": {"cards": [{}]}}, "expectedSteps": ["<value 1>", "<value 2>", "<value 3>"]}
       responses:
         "201":
           application/json: {"message": "<value>", "blockID": "<id>", "step": {"id": "<id>", "kind": "callForward", "exitClass": "terminal", "content": {"apiToolID": "<id>", "apiToolName": "<value>", "description": null, "inputs": [], "captureResponse": [], "failPath": true, "asyncExecution": true}, "fallsThroughTo": "<value>", "suppressedPorts": ["<value 1>"], "links": []}}
@@ -8749,10 +8749,10 @@ examples:
           projectID: "<id>"
           environmentAlias: "<value>"
       requestBody:
-        application/json: {"actions": [], "atStart": true, "expectedActions": ["<value 1>"]}
+        application/json: {"actions": [], "expectedActions": ["<value 1>"]}
       responses:
         "201":
-          application/json: {"message": "<value>", "stepID": "<id>", "port": "<value>", "link": {"port": "<value>", "label": "<value>", "to": "<value>", "overridden": true}}
+          application/json: {"message": "<value>", "stepID": "<id>", "port": "<value>", "link": {"port": "<value>", "label": "<value>", "to": "<value>"}}
   StableWorkflowController_reorderActions:
     speakeasy-default-stable-workflow-controller-reorder-actions:
       parameters:
@@ -9059,7 +9059,7 @@ examples:
         application/json: {"pattern": "<value>"}
       responses:
         "200":
-          application/json: {"hits": [{"resourceType": "agent_tool", "resourceID": "<id>", "field": "<value>", "line": 182249, "count": 951241, "snippet": "<value>"}], "totalMatches": 16974, "byResourceType": {"key": 356005, "key1": 481050, "key2": 567537}, "hasMore": true, "incomplete": true, "notSearched": ["<value 1>", "<value 2>"]}
+          application/json: {"hits": [{"resourceType": "agent_tool", "resourceID": "<id>", "field": "<value>", "line": 182249, "count": 951241, "snippet": "<value>"}], "totalMatches": 16974, "byResourceType": {"key": 356005, "key1": 481050, "key2": 567537}, "hasMore": true, "notSearched": ["<value 1>", "<value 2>"]}
   StableWorkflowController_getRaw:
     speakeasy-default-stable-workflow-controller-get-raw:
       parameters:
@@ -9136,7 +9136,7 @@ examples:
         application/json: {"action": {"kind": "workflow", "content": {"targetWorkflowID": "<id>"}}, "expectedActions": []}
       responses:
         "200":
-          application/json: {"message": "<value>", "stepID": "<id>", "port": "<value>", "link": {"port": "<value>", "label": "<value>", "to": "<value>", "overridden": true}}
+          application/json: {"message": "<value>", "stepID": "<id>", "port": "<value>", "link": {"port": "<value>", "label": "<value>", "to": "<value>"}}
   StablePlaybookController_duplicate:
     speakeasy-default-stable-playbook-controller-duplicate:
       parameters:
@@ -9202,7 +9202,7 @@ examples:
         application/json: {"pattern": "<value>", "limit": 25}
       responses:
         "200":
-          application/json: {"pattern": "<value>", "scanned": 737782, "matched": 235701, "literalText": true, "hits": [{"transcriptID": "<id>", "matches": 594469, "snippets": ["<value 1>"]}]}
+          application/json: {"pattern": "<value>", "scanned": 737782, "matched": 235701, "hits": [{"transcriptID": "<id>", "matches": 594469, "snippets": ["<value 1>"]}]}
   StableTranscriptController_getV2:
     speakeasy-default-stable-transcript-controller-get-v2:
       parameters:
