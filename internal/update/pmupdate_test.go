@@ -41,6 +41,9 @@ func (r *fakeRunner) Output(_ context.Context, name string, args ...string) (str
 	if r.root == "" {
 		return "", errors.New("exit status 1")
 	}
+	if strings.HasPrefix(name, "bun") {
+		return r.root + "\n", nil
+	}
 	return "a warning first\n" + r.root + "\n", nil
 }
 
@@ -69,7 +72,7 @@ func globalInstall(t *testing.T, manager string, runner *fakeRunner) (Install, s
 		runner.root = filepath.Dir(nodeModules)
 	case PackageManagerBun:
 		nodeModules = filepath.Join(prefix, ".bun", "install", "global", "node_modules")
-		runner.root = filepath.Join(prefix, ".bun", "bin")
+		runner.root = filepath.Join(prefix, ".bun", "install", "global") + " node_modules (2)\n└── @voiceflow/cli@0.360.0"
 	default:
 		nodeModules = filepath.Join(prefix, "lib", "node_modules")
 		runner.root = nodeModules
@@ -80,7 +83,8 @@ func globalInstall(t *testing.T, manager string, runner *fakeRunner) (Install, s
 	if err := os.MkdirAll(filepath.Dir(binary), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return Install{Method: MethodNpmGlobal, PackageManager: manager, Version: "0.360.0", Executable: binary}, nodeModules
+	// The runs simulate Linux, so the path is too, even on Windows.
+	return Install{Method: MethodNpmGlobal, PackageManager: manager, Version: "0.360.0", Executable: filepath.ToSlash(binary)}, nodeModules
 }
 
 func TestAcceptingRunsTheGlobalPackageManager(t *testing.T) {
@@ -88,7 +92,7 @@ func TestAcceptingRunsTheGlobalPackageManager(t *testing.T) {
 		PackageManagerNpm:  {"npm root -g", "npm install -g @voiceflow/cli@0.368.0"},
 		PackageManagerPnpm: {"pnpm root -g", "pnpm add -g @voiceflow/cli@0.368.0"},
 		PackageManagerYarn: {"yarn global dir", "yarn global add @voiceflow/cli@0.368.0"},
-		PackageManagerBun:  {"bun pm bin -g", "bun add -g @voiceflow/cli@0.368.0"},
+		PackageManagerBun:  {"bun pm ls -g", "bun add -g @voiceflow/cli@0.368.0"},
 	} {
 		command := tc.command
 		t.Run(manager, func(t *testing.T) {
@@ -185,25 +189,28 @@ func TestAFailedPackageManagerRunPrintsTheCommandAndStaysQuiet(t *testing.T) {
 
 func TestAPackageManagerThatInstallsElsewhereIsNotRun(t *testing.T) {
 	other := filepath.Join(t.TempDir(), "node-22", "lib", "node_modules")
-	for name, root := range map[string]string{
-		"another prefix":    other,
-		"no answer (Berry)": "",
+	for name, tc := range map[string]struct {
+		manager, root, command string
+	}{
+		"another npm prefix":     {PackageManagerNpm, other, "npm install -g @voiceflow/cli@0.368.0"},
+		"no answer (Yarn Berry)": {PackageManagerYarn, "", "yarn global add @voiceflow/cli@0.368.0"},
+		"another bun folder":     {PackageManagerBun, filepath.Dir(other) + " node_modules (1)", "bun add -g @voiceflow/cli@0.368.0"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newNotifyFixture(t)
 			runner := &fakeRunner{}
 			f.runner = runner
-			install, _ := globalInstall(t, PackageManagerNpm, runner)
-			runner.root = root
+			install, _ := globalInstall(t, tc.manager, runner)
+			runner.root = tc.root
 			got := f.run(install, true, "y\n", nil)
 			if len(runner.runs) != 0 {
 				t.Fatalf("ran %v", runner.runs)
 			}
 			if !strings.Contains(got.stderr, "but this vf is at "+install.Executable) ||
-				!strings.Contains(got.stderr, "run this with the npm that installed it: npm install -g @voiceflow/cli@0.368.0") {
+				!strings.Contains(got.stderr, "run this with the "+tc.manager+" that installed it: "+tc.command) {
 				t.Fatalf("stderr = %q", got.stderr)
 			}
-			if root != "" && !strings.Contains(got.stderr, "installs global packages in "+other) {
+			if tc.root != "" && !strings.Contains(got.stderr, "installs global packages in "+other) {
 				t.Fatalf("stderr = %q", got.stderr)
 			}
 		})

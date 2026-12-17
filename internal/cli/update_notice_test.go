@@ -263,7 +263,8 @@ func finishWithUpdateAvailable(t *testing.T, cmd *cobra.Command) (string, []stri
 	if err := os.MkdirAll(nodeModules, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	executable := filepath.Join(nodeModules, "@voiceflow", "cli-linux-x64", "bin", "vf")
+	// The notifier simulates Linux, so the path is too, even on Windows.
+	executable := filepath.ToSlash(filepath.Join(nodeModules, "@voiceflow", "cli-linux-x64", "bin", "vf"))
 	notifier := &update.Notifier{
 		Install:   update.Install{Method: update.MethodNpmGlobal, PackageManager: update.PackageManagerNpm, Version: "0.360.0", Executable: executable},
 		GOOS:      "linux",

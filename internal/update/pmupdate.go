@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -80,23 +81,36 @@ func globalCommand(install Install, version string) []string {
 	return nil
 }
 
+// bunGlobalHeader is the first line of bun pm ls -g: the global folder, then
+// "node_modules" and the package count.
+var bunGlobalHeader = regexp.MustCompile(`^(.+) node_modules \(\d+\)$`)
+
 // globalRootQuery returns the command that prints where manager installs
-// global packages, and turns its output into the node_modules directory that
-// globalPackageDir finds for an install there.
+// global packages, and a function that reads the node_modules directory that
+// globalPackageDir finds for an install there from its output, or "".
 func globalRootQuery(manager string) ([]string, func(string) string) {
 	switch manager {
 	case PackageManagerYarn:
 		// The global folder, whose node_modules holds the packages.
-		return []string{"yarn", "global", "dir"}, func(dir string) string { return filepath.Join(dir, "node_modules") }
+		return []string{"yarn", "global", "dir"}, func(output string) string {
+			if dir := lastLine(output); dir != "" {
+				return filepath.Join(dir, "node_modules")
+			}
+			return ""
+		}
 	case PackageManagerBun:
-		// The global bin folder, <BUN_INSTALL>/bin; packages are in
-		// <BUN_INSTALL>/install/global/node_modules.
-		return []string{"bun", "pm", "bin", "-g"}, func(bin string) string {
-			return filepath.Join(filepath.Dir(bin), "install", "global", "node_modules")
+		// Bun has no query for its global folder, and its bin folder is set
+		// separately, but listing the global packages names the folder.
+		return []string{"bun", "pm", "ls", "-g"}, func(output string) string {
+			first, _, _ := strings.Cut(strings.TrimSpace(output), "\n")
+			if match := bunGlobalHeader.FindStringSubmatch(strings.TrimSpace(first)); match != nil {
+				return filepath.Join(match[1], "node_modules")
+			}
+			return ""
 		}
 	}
 	// npm and pnpm print the node_modules directory itself.
-	return []string{manager, "root", "-g"}, func(dir string) string { return dir }
+	return []string{manager, "root", "-g"}, lastLine
 }
 
 // npmPermissionsURL explains how to install global npm packages without sudo.
@@ -112,12 +126,16 @@ func (n *Notifier) runPackageManager(ctx context.Context, argv []string, latest 
 	command := strings.Join(argv, " ")
 	manager := argv[0]
 	dir := globalPackageDir(n.GOOS, n.Install.Executable)
-	query, toDir := globalRootQuery(n.Install.PackageManager)
+	query, readRoot := globalRootQuery(n.Install.PackageManager)
 	output, err := n.Runner.Output(ctx, query[0], query[1:]...)
-	if root := lastLine(output); err != nil || root == "" || dir == "" || !sameDir(toDir(root), dir) {
-		where := "somewhere vf could not find out"
-		if err == nil && root != "" {
-			where = toDir(root)
+	root := ""
+	if err == nil {
+		root = readRoot(output)
+	}
+	if root == "" || dir == "" || !sameDir(root, dir) {
+		where := root
+		if where == "" {
+			where = "a folder vf could not find out"
 		}
 		fmt.Fprintf(stderr, "The %s on your PATH installs global packages in %s, but this vf is at %s. To update it, run this with the %s that installed it: %s\n", manager, where, n.Install.Executable, manager, command)
 		return false
