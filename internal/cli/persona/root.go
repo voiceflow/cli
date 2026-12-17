@@ -41,6 +41,10 @@ func InitPersonaRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(PersonaCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(PersonaCmd)
 	return nil
 }

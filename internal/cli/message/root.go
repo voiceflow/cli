@@ -53,6 +53,10 @@ func InitMessageRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(MessageCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(MessageCmd)
 	return nil
 }
