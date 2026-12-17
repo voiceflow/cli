@@ -12,7 +12,15 @@ info:
 # A group's first sentence is its one-line help (Short), and the whole
 # description its long help, so keep each to one sentence without a period.
 # internal/cli/home_test.go fails on a group left without a description.
+#
+# The tags are removed before they are set, because an update appends to an
+# array. The API's spec sends `tags: []` today; without the remove, applying
+# this overlay to a spec that already has these tags (scripts/regen-check.sh
+# does, to .speakeasy/out.openapi.yaml) would list each one twice. Tags the
+# API adds later are dropped here too, so add them to this list.
 actions:
+  - target: $.tags
+    remove: true
   - target: $.info
     update:
       title: vf
