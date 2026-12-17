@@ -99,7 +99,9 @@ func (n *Notifier) runPackageManager(ctx context.Context, argv []string, latest 
 
 	fmt.Fprintf(stderr, "Running: %s\n", command)
 	if err := n.Runner.Run(ctx, argv[0], argv[1:]...); err != nil {
-		fmt.Fprintf(stderr, "Could not update vf with %s (%v). vf %s is still installed. To update, run: %s\n", manager, err, n.Install.Version, command)
+		// A run that fails part way may already have changed the install,
+		// so say nothing about which version is left.
+		fmt.Fprintf(stderr, "Could not update vf with %s (%v). To update, run: %s\n", manager, err, command)
 		return false
 	}
 

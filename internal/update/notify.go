@@ -271,10 +271,12 @@ func readAnswer(stdin io.Reader) (string, bool) {
 
 // accept runs the update for the install's channel. vf replaces a script
 // install itself and runs the package manager of an npm, pnpm, Yarn classic
-// or Bun global install; every other channel gets its exact command.
+// or Bun global install; every other channel gets its exact command. So does
+// a global install on Windows, where the running vf.exe is locked and the
+// package manager could not replace it.
 func (n *Notifier) accept(ctx context.Context, latest string, stderr io.Writer) {
 	command, note := instructions(n.Install, latest, n.GOOS)
-	if argv := globalCommand(n.Install, latest); argv != nil && n.Runner != nil {
+	if argv := globalCommand(n.Install, latest); argv != nil && n.Runner != nil && n.GOOS != "windows" {
 		if !n.runPackageManager(ctx, argv, latest, stderr) {
 			// The command was printed. Stay quiet about this version until
 			// the next check rather than repeat it as a notice on every run.

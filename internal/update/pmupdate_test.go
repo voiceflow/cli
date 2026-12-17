@@ -102,6 +102,20 @@ func TestNothingIsRunWithoutAPrompt(t *testing.T) {
 	}
 }
 
+func TestWindowsGlobalInstallsPrintTheCommand(t *testing.T) {
+	f := newNotifyFixture(t)
+	runner := &fakeRunner{}
+	f.runner, f.goos = runner, "windows"
+	install := Install{Method: MethodNpmGlobal, PackageManager: PackageManagerNpm, Version: "0.360.0", Executable: `C:\Users\ada\AppData\Roaming\npm\node_modules\@voiceflow\cli-win32-x64\bin\vf.exe`}
+	got := f.run(install, true, "y\n", nil)
+	if len(runner.runs) != 0 {
+		t.Fatalf("ran %v", runner.runs)
+	}
+	if !strings.Contains(got.stderr, "To update, run: npm install -g @voiceflow/cli@0.368.0") {
+		t.Fatalf("stderr = %q", got.stderr)
+	}
+}
+
 func TestDecliningRunsNothing(t *testing.T) {
 	f := newNotifyFixture(t)
 	runner := &fakeRunner{}
@@ -119,7 +133,7 @@ func TestAFailedPackageManagerRunPrintsTheCommandAndStaysQuiet(t *testing.T) {
 	f.runner = runner
 	install, _ := globalInstall(t, PackageManagerNpm)
 	got := f.run(install, true, "y\n", nil)
-	if !strings.Contains(got.stderr, "Could not update vf with npm (exit status 1). vf 0.360.0 is still installed. To update, run: npm install -g @voiceflow/cli@0.368.0") {
+	if !strings.Contains(got.stderr, "Could not update vf with npm (exit status 1). To update, run: npm install -g @voiceflow/cli@0.368.0") {
 		t.Fatalf("stderr = %q", got.stderr)
 	}
 	if runner.versionOf != "" {
