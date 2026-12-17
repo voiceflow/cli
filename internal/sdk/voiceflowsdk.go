@@ -48,7 +48,7 @@ func Float64(f float64) *float64 { return &f }
 // Pointer provides a helper function to return a pointer to a type
 func Pointer[T any](v T) *T { return &v }
 
-// VoiceflowSDK - Realtime: Realtime gateway API service
+// VoiceflowSDK - Regen probe: Regen probe root help
 type VoiceflowSDK struct {
 	SDKVersion    string
 	Agent         *Agent

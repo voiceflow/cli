@@ -41,6 +41,10 @@ func InitApiToolVariableRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(ApiToolVariableCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(ApiToolVariableCmd)
 	return nil
 }

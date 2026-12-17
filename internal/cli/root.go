@@ -54,8 +54,8 @@ func NewRootCommand() (*cobra.Command, error) {
 	cobra.AddTemplateFunc("groupedGlobalFlagUsages", groupedGlobalFlagUsages)
 	rootCmd := &cobra.Command{
 		Use:           "vf",
-		Short:         "Realtime: Realtime gateway API service",
-		Long:          "Realtime: Realtime gateway API service",
+		Short:         "Regen probe: Regen probe root help",
+		Long:          "Regen probe: Regen probe root help",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {

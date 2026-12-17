@@ -45,6 +45,10 @@ func InitToolRoot(parent *cobra.Command) error {
 		return err
 	}
 
+	if err := initRegenProbeCmd(ToolCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(ToolCmd)
 	return nil
 }
