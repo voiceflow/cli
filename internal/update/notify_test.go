@@ -25,6 +25,8 @@ type notifyFixture struct {
 	npm       string
 	// runner is given to every run's Notifier; nil leaves it without one.
 	runner CommandRunner
+	// goos is the platform runs are on; empty is linux.
+	goos string
 }
 
 func newNotifyFixture(t *testing.T) *notifyFixture {
@@ -73,9 +75,13 @@ type runResult struct {
 func (f *notifyFixture) run(install Install, interactive bool, answer string, installErr error) runResult {
 	f.t.Helper()
 	installer := &fakeInstaller{err: installErr}
+	goos := f.goos
+	if goos == "" {
+		goos = "linux"
+	}
 	n := &Notifier{
 		Install:   install,
-		GOOS:      "linux",
+		GOOS:      goos,
 		StatePath: f.statePath,
 		Checker:   f.checker,
 		Installer: installer,
