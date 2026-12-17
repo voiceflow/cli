@@ -124,7 +124,20 @@ speakeasy run --skip-upload-spec --skip-compile "${versioning[@]}" --output cons
 if [ -n "${REGEN_PATCH:-}" ]; then
   git add -A
   git diff --cached --binary -- . ':!openapi.stable.json' > "$REGEN_PATCH"
+  regenerated=$(git diff --cached --name-only -- . ':!.speakeasy' ':!openapi.stable.json')
   git reset -q
+fi
+
+# The patch's gen.lock names a new generation, which Speakeasy keeps as a
+# local ref: the base the next regeneration merges against. A committed
+# gen.lock must name a ref the next regeneration can fetch, so when the patch
+# has something to commit, CI pushes the ref (REGEN_PUSH_REF=1), conflicts or
+# not. Commit the patch with its conflicts resolved to the generated side.
+new_id=$(awk '/^persistentEdits:/ { p = 1 } p && /generation_id:/ { print $2; exit }' .speakeasy/gen.lock)
+if [ "$mode" = clean ] && [ "${REGEN_PUSH_REF:-}" = 1 ] && [ -n "${regenerated:-}" ] &&
+  [ "$new_id" != "$gen_id" ] && git rev-parse -q --verify "refs/speakeasy/gen/$new_id" > /dev/null; then
+  git push -q origin "refs/speakeasy/gen/$new_id:refs/speakeasy/gen/$new_id"
+  echo "regen-check: pushed refs/speakeasy/gen/$new_id, which the patch's gen.lock names"
 fi
 
 conflicts=$(git grep -lE '^(<<<<<<<|>>>>>>>) ' || true)
@@ -158,15 +171,6 @@ fi
 changed=$(git status --porcelain -- . ':!.speakeasy/gen.lock' ':!.speakeasy/gen.yaml' \
   ':!.speakeasy/workflow.lock' ':!.speakeasy/out.openapi.yaml' ':!openapi.stable.json')
 if [ -n "$changed" ]; then
-  # The clean run's gen.lock names a new generation, which Speakeasy keeps as a
-  # local ref. A committed gen.lock must name a ref the next regeneration can
-  # fetch, so when there is something to commit CI pushes it (REGEN_PUSH_REF=1).
-  new_id=$(awk '/^persistentEdits:/ { p = 1 } p && /generation_id:/ { print $2; exit }' .speakeasy/gen.lock)
-  if [ "${REGEN_PUSH_REF:-}" = 1 ] && [ "$new_id" != "$gen_id" ] &&
-    git rev-parse -q --verify "refs/speakeasy/gen/$new_id" > /dev/null; then
-    git push -q origin "refs/speakeasy/gen/$new_id:refs/speakeasy/gen/$new_id"
-    echo "regen-check: pushed refs/speakeasy/gen/$new_id, which the patch's gen.lock names"
-  fi
   echo "::error::Regenerating changes files it shouldn't. The committed code doesn't match what"
   echo "the generator writes from the spec and the overlays:"
   echo "$changed"
