@@ -75,7 +75,9 @@ func wantsColor(colorFlag string, terminal bool) bool {
 	if _, ok := os.LookupEnv("FORCE_COLOR"); ok {
 		return true
 	}
-	return terminal
+	// A terminal that says it can't style text gets none unless asked for
+	// above, as with decoration.
+	return terminal && os.Getenv("TERM") != "dumb"
 }
 
 func isTerminal(w io.Writer) bool {

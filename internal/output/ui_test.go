@@ -129,3 +129,21 @@ func TestUIDecoratesStdoutForPeople(t *testing.T) {
 		}
 	}
 }
+
+// TERM=dumb turns automatic color off; --color=always and FORCE_COLOR still
+// turn it on.
+func TestUIHonorsTermDumb(t *testing.T) {
+	unsetenv(t, "NO_COLOR")
+	unsetenv(t, "FORCE_COLOR")
+	t.Setenv("TERM", "dumb")
+	if wantsColor("auto", true) {
+		t.Error("TERM=dumb at a terminal still colored")
+	}
+	if !wantsColor("always", true) {
+		t.Error("--color=always should still color under TERM=dumb")
+	}
+	t.Setenv("FORCE_COLOR", "1")
+	if !wantsColor("auto", true) {
+		t.Error("FORCE_COLOR should still color under TERM=dumb")
+	}
+}
