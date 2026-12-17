@@ -8,7 +8,9 @@ import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/hooks"
 )
 
+// Analytics - See how agents are used: calls, tokens, tools
 type Analytics struct {
+	// Query calls, token use, tool and document use, and topics
 	Query *Query
 
 	rootSDK          *VoiceflowSDK

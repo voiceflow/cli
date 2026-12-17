@@ -11,8 +11,8 @@ import (
 func InitRunRoot(parent *cobra.Command) error {
 	var RunCmd = &cobra.Command{
 		Use:   "run",
-		Short: "Operations for run",
-		Long:  "Operations for run",
+		Short: "Run tests, wait for results and read their logs",
+		Long:  "Run tests, wait for results and read their logs",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

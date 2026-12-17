@@ -11,8 +11,8 @@ import (
 func InitPlaybookPathRoot(parent *cobra.Command) error {
 	var PlaybookPathCmd = &cobra.Command{
 		Use:   "path",
-		Short: "Operations for playbook-path",
-		Long:  "Operations for playbook-path",
+		Short: "Manage a playbook's exit paths",
+		Long:  "Manage a playbook's exit paths",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

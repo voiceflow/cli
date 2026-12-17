@@ -12,8 +12,8 @@ import (
 func InitApiToolRoot(parent *cobra.Command) error {
 	var ApiToolCmd = &cobra.Command{
 		Use:   "api-tool",
-		Short: "Operations for api-tool",
-		Long:  "Operations for api-tool",
+		Short: "Manage API tools: HTTP requests the agent can make",
+		Long:  "Manage API tools: HTTP requests the agent can make",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
