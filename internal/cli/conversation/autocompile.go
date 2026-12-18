@@ -282,7 +282,7 @@ func draftWontCompile(status int) bool {
 // agents (voiceflow/agent-plugins) retry. A 401 or 403 doesn't stop the turn
 // (startTurn).
 func compileFailed(cmd *cobra.Command, err error) error {
-	if canceled(err) {
+	if canceled(cmd, err) {
 		return nothingSent(cmd, err) // canceled.go: a Ctrl-C during the compile sent nothing
 	}
 	x := output.ExplainError(cmd, err)

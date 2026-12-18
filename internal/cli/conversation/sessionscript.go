@@ -94,7 +94,7 @@ func startScript(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.Stable
 	o := startOptions{id: *req.Body.UserID, given: true, version: version, by: "run-script"}
 	if err := prepareSession(ui.WithSpinning(cmd.Context()), s, opts, scope, o); err != nil {
 		wait.stop()
-		if canceled(err) {
+		if canceled(cmd, err) {
 			return nil, nothingSent(cmd, err)
 		}
 		return nil, output.Error(cmd, err)

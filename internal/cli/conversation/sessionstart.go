@@ -166,7 +166,7 @@ func startSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Opt
 	// Ctrl-C whether the turn went out: only the launch is a turn.
 	if err := prepareSession(ui.WithSpinning(cmd.Context()), s, opts, scope, o); err != nil {
 		wait.stop()
-		if canceled(err) {
+		if canceled(cmd, err) {
 			return nil, nothingSent(cmd, err)
 		}
 		return nil, output.Error(cmd, err)
