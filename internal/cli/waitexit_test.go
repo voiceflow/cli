@@ -110,6 +110,22 @@ func TestTestRunWaitSaysWhichRunsWerentFound(t *testing.T) {
 	}
 }
 
+// The hints after a wait reach the same server the wait did, as wait-suite's
+// and create-suite --wait's do.
+func TestTestRunWaitHintsKeepTheServerURL(t *testing.T) {
+	for _, body := range []string{waitBody("failed"), waitBody("running")} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, body)
+		}))
+		_, err := runAgainst(t, "{}", "test", "run", "wait", "-p", "p1", "-e", "main", "-r", "runa", "--server-url", srv.URL)
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), "--server-url "+srv.URL) {
+			t.Errorf("the hint doesn't carry --server-url: %v", err)
+		}
+	}
+}
+
 func TestTestRunWaitSuiteExitsNonZeroWhenARunFailed(t *testing.T) {
 	suite := func(passed, failed int) string {
 		b, _ := json.Marshal(map[string]any{
@@ -126,6 +142,31 @@ func TestTestRunWaitSuiteExitsNonZeroWhenARunFailed(t *testing.T) {
 		}
 		if out, err := runAgainst(t, suite(1, 1), append(args, format...)...); ExitCode(err) != output.ExitNotPassed {
 			t.Errorf("%v: a run failed, but it exits %d, not %d; output:\n%s", format, ExitCode(err), output.ExitNotPassed, out)
+		}
+	}
+}
+
+// Under -o json and --jq the verdict reads the raw body. One it can't read
+// fails the command rather than passing a pipeline on a result nobody read.
+func TestTestRunWaitFailsWhenItCantReadTheResult(t *testing.T) {
+	const notJSON, wrongShape = `<html>bad gateway</html>`, `{"done":"yes","runs":"none"}`
+	wait := []string{"test", "run", "wait", "-p", "p1", "-e", "main", "-r", "runa"}
+	suite := []string{"test", "run", "wait-suite", "-p", "p1", "-e", "main", "-b", "bulk1", "-o", "json"}
+	cases := []struct {
+		body string
+		args []string
+	}{
+		{notJSON, append(wait, "-o", "json")},
+		{wrongShape, append(wait, "-o", "json")},
+		// --jq already fails on a body that isn't JSON at all.
+		{wrongShape, append(wait, "--jq", ".")},
+		{notJSON, suite},
+		{wrongShape, suite},
+	}
+	for _, c := range cases {
+		out, err := runAgainst(t, c.body, c.args...)
+		if err == nil || !strings.Contains(err.Error(), "couldn't read the wait result") {
+			t.Errorf("%v with %s: got error %v; output:\n%s", c.args, c.body, err, out)
 		}
 	}
 }

@@ -60,7 +60,7 @@ func givenIDFlags(cmd *cobra.Command) (own, scope []string) {
 		return nil, nil
 	}
 	cmd.Flags().Visit(func(f *pflag.Flag) {
-		given := "--" + f.Name + " " + flagValue(f)
+		given := "--" + f.Name + " " + typedValue(f)
 		switch {
 		case slices.Contains(scopeFlags, f.Name):
 			scope = append(scope, given)
@@ -77,8 +77,8 @@ func scopeRank(given string) int {
 	return slices.Index(scopeFlags, name)
 }
 
-// flagValue is f's value as typed: a list's values joined by commas.
-func flagValue(f *pflag.Flag) string {
+// typedValue is f's value as typed: a list's values joined by commas.
+func typedValue(f *pflag.Flag) string {
 	if s, ok := f.Value.(pflag.SliceValue); ok {
 		return strings.Join(s.GetSlice(), ",")
 	}
@@ -156,16 +156,25 @@ func soundsTransient(message string) bool {
 
 // withScope is next, a command in the same tree as cmd, with the scope flags
 // cmd was given that next also takes, so it runs when pasted. In the home
-// prompt, where the context fills them in, it is next as is.
+// prompt, where the context fills the scope flags in, only the parent IDs
+// are added (parentIDs).
 func withScope(cmd *cobra.Command, next string) string {
-	if session.Active() || cmd == nil {
+	if cmd == nil {
 		return next
 	}
 	target, _, err := cmd.Root().Find(strings.Fields(next)[1:])
 	if err != nil || target == nil {
 		return next
 	}
-	for _, name := range scopeFlags {
+	var names []string
+	if !session.Active() {
+		names = scopeFlags
+	}
+	own := "" // the ID of what cmd acted on, which next lists rather than takes
+	if cmd.HasParent() {
+		own = cmd.Parent().Name() + "-id"
+	}
+	for _, name := range append(slices.Clone(names), parentIDs(cmd, target, own)...) {
 		f := cmd.Flags().Lookup(name)
 		if f == nil || !f.Changed || target.Flags().Lookup(name) == nil || strings.Contains(next, "--"+name) {
 			continue
@@ -173,6 +182,20 @@ func withScope(cmd *cobra.Command, next string) string {
 		next += " --" + name + " " + quoteArg(f.Value.String())
 	}
 	return next
+}
+
+// parentIDs are the ID flags, other than the scope flags, that cmd was given
+// and next takes too, leaving out own: the --function-id of a function
+// variable, which `vf function variable list` needs as much as -p and -e. The
+// home prompt's context doesn't hold these, so they are always added.
+func parentIDs(cmd, next *cobra.Command, own string) []string {
+	var names []string
+	cmd.Flags().Visit(func(f *pflag.Flag) {
+		if strings.HasSuffix(f.Name, "-id") && f.Name != own && !slices.Contains(scopeFlags, f.Name) && next.Flags().Lookup(f.Name) != nil {
+			names = append(names, f.Name)
+		}
+	})
+	return names
 }
 
 // vfCommandNames rewrites the MCP tool and API field names in a server

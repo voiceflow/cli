@@ -17,7 +17,9 @@ import (
 	"net/url"
 )
 
+// Document - Manage knowledge base documents and sitemaps
 type Document struct {
+	// Organize knowledge base documents into folders
 	Folder *DocumentFolder
 
 	rootSDK          *VoiceflowSDK

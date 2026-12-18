@@ -1,0 +1,118 @@
+overlay: 1.0.0
+info:
+  title: Help text for vf and its command groups
+  version: 1.0.0
+# The help vf prints for itself and for each command group. Speakeasy writes
+# the root command's from info.title and info.description, and a group's from
+# the top-level tag whose name is the group's x-speakeasy-group; a group with
+# no tag gets "Operations for <group>". Edit the text here, not in the
+# generated root.go files or internal/usage/schema.go: regeneration rewrites
+# those lines, so a hand edit there conflicts with the next one.
+#
+# A group's first sentence is its one-line help (Short), and the whole
+# description its long help, so keep each to one sentence without a period.
+# internal/cli/groups_test.go fails on a group left without a description.
+#
+# The tags are removed before they are set, because an update appends to an
+# array. The API's spec sends `tags: []` today; without the remove, applying
+# this overlay to a spec that already has these tags (scripts/regen-check.sh
+# does, to .speakeasy/out.openapi.yaml) would list each one twice. Tags the
+# API adds later are dropped here too, so add them to this list.
+actions:
+  - target: $.tags
+    remove: true
+  - target: $.info
+    update:
+      title: vf
+      description: 'Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent'
+  - target: $
+    update:
+      tags:
+        - name: agent
+          description: 'Configure the agent''s instructions, prompt and voice'
+        - name: analytics
+          description: 'See how agents are used: calls, tokens, tools'
+        - name: analytics.query
+          description: 'Query calls, token use, tool and document use, and topics'
+        - name: api-tool
+          description: 'Manage API tools: HTTP requests the agent can make'
+        - name: api-tool.variable
+          description: 'Manage an API tool''s variables'
+        - name: billing
+          description: 'Check an organization''s plan, limits and credits'
+        - name: billing.credits
+          description: 'Check and top up an organization''s credits'
+        - name: billing.limits
+          description: 'Check plan limits against current usage'
+        - name: billing.subscription
+          description: 'Get, estimate and change an organization''s subscription'
+        - name: conversation
+          description: 'Talk to an agent: send messages, run scripts'
+        - name: conversation.state
+          description: 'Read and change a user''s conversation state'
+        - name: credits
+          description: 'Check whether a project has credits left to run'
+        - name: document
+          description: 'Manage knowledge base documents and sitemaps'
+        - name: document.folder
+          description: 'Organize knowledge base documents into folders'
+        - name: environment
+          description: 'Publish, clone, merge and compare environments'
+        - name: evaluation
+          description: 'Create and run evaluations that score transcripts'
+        - name: event
+          description: 'Manage the events clients can send to the agent'
+        - name: function
+          description: 'Write, run and manage functions'
+        - name: function.path
+          description: 'Manage a function''s paths'
+        - name: function.variable
+          description: 'Manage a function''s variables'
+        - name: integration
+          description: 'Connect integrations and use their tools'
+        - name: knowledge-base
+          description: 'Query the knowledge base'
+        - name: mcp-server
+          description: 'Manage the MCP servers an agent connects to'
+        - name: mcp-tool
+          description: 'List, inspect and run MCP server tools'
+        - name: message
+          description: 'Manage reusable messages and their variants'
+        - name: persona
+          description: 'Manage personas, sets of preset variable values'
+        - name: phone-number
+          description: 'Manage phone numbers and assign them to projects'
+        - name: playbook
+          description: 'Build playbooks: instructions, tools and exit paths'
+        - name: playbook.path
+          description: 'Manage a playbook''s exit paths'
+        - name: project
+          description: 'Create, list and manage projects'
+        - name: prompt
+          description: 'Manage reusable prompts and their settings'
+        - name: secret
+          description: 'Manage secrets and their values'
+        - name: test
+          description: 'Build and run agent tests'
+        - name: test.check
+          description: 'Manage the checks a test makes'
+        - name: test.folder
+          description: 'List the folders tests are kept in'
+        - name: test.run
+          description: 'Run tests, wait for results and read their logs'
+        - name: test.turn
+          description: 'Manage the turns of a test conversation'
+        - name: tool
+          description: 'Manage the tools an agent and its playbooks use'
+        - name: transcript
+          description: 'Search, read and delete conversation transcripts'
+        - name: transcript.property
+          description: 'Manage the properties that tag transcripts'
+        - name: variable
+          description: 'Manage the variables an agent reads and sets'
+        - name: widget
+          description: 'Configure the web chat widget and get its snippet'
+        - name: workflow
+          description: 'Build workflows: blocks, steps, branches and links'
+        - name: workspace
+          description: 'Create, list and manage workspaces'

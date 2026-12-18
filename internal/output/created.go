@@ -25,6 +25,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/session"
 	"github.com/voiceflow/cli/internal/ui"
 )
@@ -47,20 +48,27 @@ func afterResult(cmd *cobra.Command, res interface{}) func() {
 	}
 	switch cmd.Name() {
 	case "delete":
-		forgetDeleted(cmd)
+		if dryRun, _ := flagutil.GetBoolFlag(cmd, "dry-run"); !dryRun { // a dry run deleted nothing
+			forgetDeleted(cmd)
+		}
 		return noop
 	case "create", "clone", "duplicate":
 	default:
 		return noop
 	}
 	group := cmd.Parent().Name()
-	obj := createdObject(extractResultContent(res))
+	content := extractResultContent(res)
+	if content == nil && session.Active() {
+		// -o json and --jq leave the body unread, for Result to print as is.
+		content = peekRawBody(res) // rawbody.go
+	}
+	obj := createdObject(content)
 	id := firstString(obj, "id", "alias")
 	if id == "" {
 		return noop // a dry run, or a response vf can't read a thing from
 	}
 	name := firstString(obj, "name")
-	remember(group, id, name, obj)
+	remember(cmd, group, id, name, obj)
 	if !announces(cmd) {
 		return noop
 	}
@@ -116,11 +124,20 @@ func createdObject(content interface{}) map[string]interface{} {
 }
 
 // remember makes what was made current in the home prompt, with what it
-// belongs to: a new project's workspace is current too.
-func remember(group, id, name string, obj map[string]interface{}) {
+// belongs to: a new project's workspace is current too, and so is the
+// project a new environment was cloned into (`environment clone -p p2`).
+func remember(cmd *cobra.Command, group, id, name string, obj map[string]interface{}) {
 	flag, ok := contextFlags[group]
 	if !ok || !session.Active() {
 		return
+	}
+	for _, broader := range session.Levels {
+		if broader == flag {
+			break
+		}
+		if v := flagValue(cmd, broader); v != "" {
+			session.Set(broader, v, "")
+		}
 	}
 	switch group {
 	case "workspace":
@@ -131,17 +148,35 @@ func remember(group, id, name string, obj map[string]interface{}) {
 	session.Set(flag, id, name)
 }
 
-// forgetDeleted drops a current thing the command just deleted.
+// forgetDeleted drops a current thing the command just deleted. It must be
+// the current one in the current scope too: deleting p2's staging
+// environment leaves p1's staging current.
 func forgetDeleted(cmd *cobra.Command) {
-	for _, flag := range session.Levels {
-		f := cmd.Flags().Lookup(flag)
-		if f == nil || !f.Changed {
-			continue
+	flag, ok := contextFlags[cmd.Parent().Name()]
+	if f := cmd.Flags().Lookup(flag); !ok || f == nil || !f.Changed {
+		return
+	}
+	if cur, ok := session.Get(flag); !ok || cur.Value != flagValue(cmd, flag) {
+		return
+	}
+	for _, broader := range session.Levels {
+		if broader == flag {
+			break
 		}
-		if cur, ok := session.Get(flag); ok && cur.Value == f.Value.String() && contextFlags[cmd.Parent().Name()] == flag {
-			session.Clear(flag)
+		v := flagValue(cmd, broader)
+		if cur, ok := session.Get(broader); v != "" && (!ok || cur.Value != v) {
+			return
 		}
 	}
+	session.Clear(flag)
+}
+
+// flagValue is cmd's value for flag, or "" when it has no such flag.
+func flagValue(cmd *cobra.Command, flag string) string {
+	if f := cmd.Flags().Lookup(flag); f != nil {
+		return f.Value.String()
+	}
+	return ""
 }
 
 // within is " in workspace Acme" for a thing made inside another one.
@@ -190,12 +225,34 @@ func nextSteps(cmd *cobra.Command, group, id string) []ui.Tip {
 	for _, sibling := range cmd.Parent().Commands() {
 		switch {
 		case sibling.Name() == "get" && sibling.Flags().Lookup(idFlag) != nil:
-			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()+" --"+idFlag+" "+id), Does: "see it"}) // hintfit.go: with -p and -e
+			tips = append(tips, ui.Tip{Command: sibling.CommandPath() + scope(cmd, sibling, idFlag) + " --" + idFlag + " " + id, Does: "see it"})
 		case sibling.Name() == "list":
-			tips = append(tips, ui.Tip{Command: withScope(cmd, sibling.CommandPath()), Does: "list them"})
+			tips = append(tips, ui.Tip{Command: sibling.CommandPath() + scope(cmd, sibling, idFlag), Does: "list them"})
 		}
 	}
 	return tips
+}
+
+// scope is the flags next takes that say where cmd made its thing: a
+// variable's project and environment, and a function variable's function
+// (parentIDs, hintfit.go), but not own, the new thing's ID flag. It leaves out
+// what the home prompt's context fills in.
+func scope(cmd, next *cobra.Command, own string) string {
+	var flags string
+	for _, flag := range session.Levels {
+		v := flagValue(cmd, flag)
+		if v == "" || next.Flags().Lookup(flag) == nil {
+			continue
+		}
+		if cur, ok := session.Get(flag); ok && cur.Value == v {
+			continue
+		}
+		flags += " --" + flag + " " + v
+	}
+	for _, flag := range parentIDs(cmd, next, own) {
+		flags += " --" + flag + " " + quoteArg(flagValue(cmd, flag))
+	}
+	return flags
 }
 
 // firstString is the first of keys that obj has as a non-empty string.

@@ -24,9 +24,9 @@ import (
 	"github.com/voiceflow/cli/internal/usage"
 )
 
-// dateRanges gives each query under query that takes --start-date and
+// DateRanges gives each query under query that takes --start-date and
 // --end-date dates that take a day, with help that says so.
-func dateRanges(query *cobra.Command) {
+func DateRanges(query *cobra.Command) {
 	for _, c := range query.Commands() {
 		start, end := c.Flags().Lookup("start-date"), c.Flags().Lookup("end-date")
 		if start == nil || end == nil || start.Value.Type() != "string" || end.Value.Type() != "string" {

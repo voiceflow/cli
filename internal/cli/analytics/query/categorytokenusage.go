@@ -31,14 +31,14 @@ var categoryTokenUsageCmdMeta = []flagutil.FlagMeta{
 func initCategoryTokenUsageCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "category-token-usage",
-		Short:   "Query category token usage",
-		Long:    "Query timezone-aware hourly token usage for a project grouped by usage category.",
-		Example: "  vf query category-token-usage --project-id <id> --end-date <value> --start-date <value> --interval day",
+		Short:   "Query category cost",
+		Long:    "Query the timezone-aware cost for a project grouped by usage category.",
+		Example: "  vf query category-token-usage --project-id <id> --end-date <value> --start-date <value> --interval hour",
 		RunE:    runCategoryTokenUsageCmd,
 		Aliases: []string{"ctu"},
 	}
 	flagutil.RegisterFlags(cmd, categoryTokenUsageCmdMeta)
-	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTokenUsageByCategoryRequest](categoryTokenUsageCmdMeta); err != nil {
+	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryTokenUsageByCategoryV2Request](categoryTokenUsageCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for category-token-usage: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
@@ -56,7 +56,7 @@ func runCategoryTokenUsageCmd(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTokenUsageByCategoryRequest](cmd, categoryTokenUsageCmdMeta, "Body", "body")
+	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryTokenUsageByCategoryV2Request](cmd, categoryTokenUsageCmdMeta, "Body", "body")
 	if err != nil {
 		return err
 	}

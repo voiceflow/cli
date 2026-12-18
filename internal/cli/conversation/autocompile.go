@@ -11,7 +11,8 @@
 // conversation with the draft starts: before every run-script, and before a
 // send that launches. A send later in a conversation keeps its build, but if
 // its turn still ran a stale one, vf compiles right after and says so, so the
-// next turn runs the edits. --no-compile runs whatever was last compiled.
+// next turn runs the edits. --no-compile runs whatever was last compiled, and
+// so does a run whose key may not compile (401 or 403), with a warning.
 // The published version is a release, and is never compiled.
 
 package conversation
@@ -76,8 +77,12 @@ func compileAfterStaleSend(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operati
 		return none
 	}
 	return func() error {
-		if err := compile(cmd, s, req.ProjectID, req.EnvironmentAlias); err != nil {
-			return err
+		// The turn ran and was printed, so a failed compile is only a warning:
+		// exiting non-zero would read as a failed turn, and a script would
+		// send it again.
+		if err := compileRequest(cmd, s, req.ProjectID, req.EnvironmentAlias); err != nil {
+			warn(cmd, "This turn ran an older build of the draft, and vf couldn't compile it: "+output.ShortReason(cmd, err)+". The next turn may run an older build too.")
+			return nil
 		}
 		warn(cmd, "This turn ran an older build of the draft. vf has compiled it, so the next turn runs your latest edits.")
 		return nil
@@ -90,8 +95,15 @@ func compileDraft(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias stri
 		return nil
 	}
 	start := time.Now()
-	if err := compile(cmd, s, projectID, alias); err != nil {
-		return err
+	if err := compileRequest(cmd, s, projectID, alias); err != nil {
+		// A key or role can be allowed to run conversations but not to
+		// compile. That shouldn't stop a conversation that ran before vf
+		// compiled first, so it runs the last build, as --no-compile would.
+		if status := output.StatusCode(err); status == 401 || status == 403 {
+			warn(cmd, "Couldn't compile the draft: "+output.ShortReason(cmd, err)+". This runs its last build, which may not have your latest edits. Add `--no-compile` to skip compiling.")
+			return nil
+		}
+		return compileFailed(cmd, err)
 	}
 	if !client.IsDryRun(cmd) && !output.IsAgentMode() {
 		w := cmd.ErrOrStderr()
@@ -100,13 +112,11 @@ func compileDraft(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias stri
 	return nil
 }
 
-func compile(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
+// compileRequest compiles the draft and returns the API's error unreported.
+func compileRequest(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
 	ctx := client.WithSpinnerMessage(cmd.Context(), "Compiling the draft…")
 	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, operations.WithSkipDeserialization())
-	if err != nil {
-		return compileFailed(cmd, err)
-	}
-	return nil
+	return err
 }
 
 // compileFailed explains a compile that failed: the conversation didn't

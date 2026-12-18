@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Message - Manage reusable messages and their variants
 type Message struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

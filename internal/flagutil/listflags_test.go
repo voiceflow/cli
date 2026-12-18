@@ -27,6 +27,9 @@ func TestListValues(t *testing.T) {
 		{"exclude", []string{"/a,b/*"}, []string{"/a,b/*"}},
 		{"remove", []string{"Smith, Jr."}, []string{"Smith, Jr."}},
 		{"remove", []string{`["Smith, Jr.","Dr."]`}, []string{"Smith, Jr.", "Dr."}},
+		// Free text that starts with [ but isn't JSON is kept as it is.
+		{"remove", []string{"[draft]"}, []string{"[draft]"}},
+		{"exclude", []string{"[a-z]*/docs"}, []string{"[a-z]*/docs"}},
 	}
 	for _, c := range cases {
 		got, _, err := ListValues(c.name, c.given)

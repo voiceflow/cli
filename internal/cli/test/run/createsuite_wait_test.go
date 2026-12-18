@@ -6,20 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/sdkerrors"
 )
-
-func TestSplitIDsAcceptsCommasAndRepeatedFlags(t *testing.T) {
-	got := splitIDs([]string{"a,b", " c ", "d,,", ""})
-	if want := []string{"a", "b", "c", "d"}; !slices.Equal(got, want) {
-		t.Fatalf("splitIDs = %q, want %q", got, want)
-	}
-}
 
 func TestShellQuoteKeepsHintsPasteable(t *testing.T) {
 	cases := map[string]string{
