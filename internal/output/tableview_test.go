@@ -100,3 +100,36 @@ func TestATableNamesTheObjectsItLeavesOut(t *testing.T) {
 		t.Errorf("named an empty object: got %v:\n%s", err, out)
 	}
 }
+
+// `tool list` holds a union per row: API, function and MCP tools. The rows
+// show each tool's own fields, not the union's UnknownRaw and Type.
+func TestATableShowsAListOfUnionsAsTheirMembers(t *testing.T) {
+	weather, lookup := "Gets the weather", "Looks up an order"
+	out, err := table(t, &components.StableToolListResponseV2{Tools: []components.StableToolListItemV2{
+		components.CreateStableToolListItemV2API(components.StableToolListItemV2API{ID: "tool-api", Description: &weather}),
+		components.CreateStableToolListItemV2Function(components.StableToolListItemV2Function{ID: "tool-fn", Description: &lookup}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"ID", "DESCRIPTION", "tool-api", "Gets the weather", "tool-fn", "Looks up an order"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "UNKNOWNRAW") {
+		t.Errorf("printed the union, not its members:\n%s", out)
+	}
+}
+
+// `transcript get` answers with a union: the table shows the member it holds.
+func TestATableShowsTheMemberOfAUnionResponse(t *testing.T) {
+	res := components.CreateStableTranscriptGetResponseV2Summary(components.StableTranscriptGetResponseV2Summary{TurnCount: 7})
+	out, err := table(t, &res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "TURNCOUNT") || !strings.Contains(out, "7") || strings.Contains(out, "UNKNOWNRAW") {
+		t.Errorf("didn't show the summary:\n%s", out)
+	}
+}

@@ -13,7 +13,9 @@
 // the response's other plain fields under it. A wrapper around one record is
 // printed as that record. A response that holds more than one list with rows
 // fails, and says which lists and what to use instead, so no rows are dropped
-// unseen. Nested objects a table leaves out are named under it.
+// unseen. Nested objects a table leaves out are named under it. A union, as a
+// response or as each row (`transcript get`, `tool list`), is printed as the
+// member it holds: its own fields are just UnknownRaw and Type.
 
 package output
 
@@ -21,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -36,6 +39,9 @@ func printTableOf(out io.Writer, content any) error {
 	}
 	if v.Kind() != reflect.Struct {
 		return tableError(printTable(out, content))
+	}
+	if member, ok := unionMember(v); ok {
+		return printTableOf(out, member.Interface())
 	}
 
 	var lists, filled, records []int
@@ -70,7 +76,7 @@ func printTableOf(out io.Writer, content any) error {
 		if len(filled) == 1 {
 			list = filled[0]
 		}
-		if err := tableError(printTableRows(out, v.Field(list))); err != nil {
+		if err := tableError(printRows(out, v.Field(list))); err != nil {
 			return err
 		}
 		if len(plain) > 0 {
@@ -103,6 +109,92 @@ func notShown(out io.Writer, v reflect.Value, fields []int) {
 	if len(names) > 0 {
 		fmt.Fprintf(out, "\nNot shown: %s, which a table can't hold. Use -o json or -o yaml to see them.\n", strings.Join(names, ", "))
 	}
+}
+
+// printRows prints a list as rows. A list of unions (`tool list`'s API,
+// function and MCP tools) is printed as its members, with the columns of
+// every member type, so a row shows its own fields rather than the union's
+// UnknownRaw and Type.
+func printRows(out io.Writer, list reflect.Value) error {
+	list = reflect.Indirect(list)
+	if list.Len() == 0 || !isUnion(derefType(list.Type().Elem())) {
+		return printTableRows(out, list)
+	}
+	rows := make([]reflect.Value, list.Len())
+	var names []string
+	columns := map[reflect.Type]map[string]int{}
+	for i := range rows {
+		row := reflect.Indirect(list.Index(i))
+		if member, ok := unionMember(row); ok {
+			row = member
+		}
+		rows[i] = row
+		if row.Kind() != reflect.Struct || columns[row.Type()] != nil {
+			continue
+		}
+		columns[row.Type()] = map[string]int{}
+		for _, c := range collectTableColumns(row.Type()) {
+			if !slices.Contains(names, c.name) {
+				names = append(names, c.name)
+			}
+			columns[row.Type()][c.name] = c.index
+		}
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("no displayable columns found")
+	}
+	tw := newTabWriter(out)
+	headers := make([]string, len(names))
+	for i, name := range names {
+		headers[i] = strings.ToUpper(name)
+	}
+	fmt.Fprintln(tw, strings.Join(headers, "\t"))
+	for _, row := range rows {
+		vals := make([]string, len(names))
+		for i, name := range names {
+			if index, ok := columns[row.Type()][name]; ok {
+				vals[i] = formatTableCell(row.Field(index))
+			}
+		}
+		fmt.Fprintln(tw, strings.Join(vals, "\t"))
+	}
+	return tw.Flush()
+}
+
+// isUnion reports whether t is a Speakeasy union: a struct with a pointer
+// field per member type, UnknownRaw and Type.
+func isUnion(t reflect.Type) bool {
+	if t.Kind() != reflect.Struct {
+		return false
+	}
+	for i := 0; i < t.NumField(); i++ {
+		if t.Field(i).Tag.Get("union") == "unknown" {
+			return true
+		}
+	}
+	return false
+}
+
+// unionMember is the member a union v holds, or false when v isn't a union
+// or holds none vf knows.
+func unionMember(v reflect.Value) (reflect.Value, bool) {
+	if !isUnion(v.Type()) {
+		return reflect.Value{}, false
+	}
+	for i := 0; i < v.NumField(); i++ {
+		if v.Type().Field(i).Tag.Get("union") != "member" {
+			continue
+		}
+		field := v.Field(i)
+		switch field.Kind() {
+		case reflect.Ptr, reflect.Interface, reflect.Slice, reflect.Map:
+			if field.IsNil() {
+				continue
+			}
+		}
+		return reflect.Indirect(field), true
+	}
+	return reflect.Value{}, false
 }
 
 // isRowType reports whether a list of t prints as rows: a list of objects.
