@@ -134,7 +134,7 @@ func runAddPlaybookCmd(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	entry := req.Body
-	list, err := routedPlaybooks(cmd, s, opts, req.ProjectID, req.EnvironmentAlias)
+	list, _, err := routedPlaybooks(cmd, s, opts, req.ProjectID, req.EnvironmentAlias)
 	if err != nil {
 		return err
 	}
@@ -173,7 +173,7 @@ func runRemovePlaybookCmd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	list, err := routedPlaybooks(cmd, s, opts, req.ProjectID, req.EnvironmentAlias)
+	list, workflows, err := routedPlaybooks(cmd, s, opts, req.ProjectID, req.EnvironmentAlias)
 	if err != nil {
 		return err
 	}
@@ -189,6 +189,14 @@ func runRemovePlaybookCmd(cmd *cobra.Command, args []string) error {
 	if len(kept) == len(list) {
 		return refuse(cmd, "not_found", "Playbook "+req.PlaybookID+" isn't one of the agent's playbooks",
 			"`vf agent get --project-id "+req.ProjectID+" --environment-alias "+req.EnvironmentAlias+"` lists the playbooks it routes to")
+	}
+	if len(kept) == 0 && workflows == 0 {
+		// The API takes it, and the agent can't run after: it has nothing
+		// left to route a conversation to.
+		scope := " --project-id " + req.ProjectID + " --environment-alias " + req.EnvironmentAlias
+		return refuse(cmd, "agent_would_not_run", "Playbook "+req.PlaybookID+" is the agent's only playbook, and it has no workflows, so without it the agent couldn't run",
+			"Route another playbook first: `vf agent add-playbook --playbook-id <id>"+scope+"`",
+			"Or give the agent a workflow, then remove this playbook")
 	}
 	return writePlaybooks(cmd, s, opts, req.ProjectID, req.EnvironmentAlias, kept,
 		fmt.Sprintf("Playbook %s removed from the agent's playbooks (%d left).", req.PlaybookID, len(kept)))
@@ -213,32 +221,33 @@ func playbookClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, []operations.Option,
 
 // routedPlaybooks reads the agent's playbooks, each as the update takes it.
 // An entry vf can't read stops the command, so none is dropped.
-func routedPlaybooks(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, projectID, alias string) ([]components.StableAgentUpdateRequestV2Playbook, error) {
+func routedPlaybooks(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, projectID, alias string) ([]components.StableAgentUpdateRequestV2Playbook, int, error) {
 	ctx := client.WithSpinnerMessage(cmd.Context(), "Reading the agent's playbooks…")
 	res, err := s.Agent.Get(ctx, operations.StableAgentControllerGetV2Request{ProjectID: projectID, EnvironmentAlias: alias}, opts...)
 	if err != nil {
-		return nil, output.Error(cmd, err)
+		return nil, 0, output.Error(cmd, err)
 	}
 	if client.IsDryRun(cmd) {
-		return nil, nil
+		return nil, 0, nil
 	}
 	var read struct {
 		Agent struct {
 			Playbooks []json.RawMessage `json:"playbooks"`
+			Workflows []json.RawMessage `json:"workflows"`
 		} `json:"agent"`
 	}
 	if !readBody(res.HTTPMeta.Response, &read) {
-		return nil, unreadable(cmd, "the agent's answer")
+		return nil, 0, unreadable(cmd, "the agent's answer")
 	}
 	list := make([]components.StableAgentUpdateRequestV2Playbook, 0, len(read.Agent.Playbooks)+1)
 	for i, raw := range read.Agent.Playbooks {
 		var p components.StableAgentUpdateRequestV2Playbook
 		if err := json.Unmarshal(raw, &p); err != nil || p.PlaybookID == "" {
-			return nil, unreadable(cmd, fmt.Sprintf("entry %d of its playbooks (%s)", i, cut(string(raw))))
+			return nil, 0, unreadable(cmd, fmt.Sprintf("entry %d of its playbooks (%s)", i, cut(string(raw))))
 		}
 		list = append(list, p)
 	}
-	return list, nil
+	return list, len(read.Agent.Workflows), nil
 }
 
 // playbookDescription is the playbook's own description, or nil when it has
