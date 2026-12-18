@@ -38,9 +38,9 @@ const (
 	transcriptFlag = "transcript-id"
 )
 
-// takesASession gives evaluation run --session, which finds the transcript
+// TakesASession gives evaluation run --session, which finds the transcript
 // before the run.
-func takesASession(cmd *cobra.Command) {
+func TakesASession(cmd *cobra.Command) {
 	cmd.Flags().StringP(sessionFlag, "s", "",
 		"The session whose transcript to evaluate, instead of -t: vf finds the newest transcript with its ID, as 'vf session end' does.")
 	run := cmd.RunE

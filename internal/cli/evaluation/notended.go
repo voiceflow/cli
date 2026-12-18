@@ -52,8 +52,8 @@ Until it has ended, the run fails with error type transcript_not_ended.`
 
 const transcriptHelp = "The transcript to evaluate; 'vf session end' gives a session's, and 'vf transcript search' lists them. Its conversation must have ended. Or name its session with --session. [required]"
 
-// sayTheTranscriptMustHaveEnded puts the rule in evaluation run's help.
-func sayTheTranscriptMustHaveEnded(cmd *cobra.Command) {
+// SayTheTranscriptMustHaveEnded puts the rule in evaluation run's help.
+func SayTheTranscriptMustHaveEnded(cmd *cobra.Command) {
 	cmd.Long = runLong
 	if f := cmd.Flags().Lookup("transcript-id"); f != nil {
 		f.Usage = transcriptHelp

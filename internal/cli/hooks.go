@@ -17,7 +17,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/voiceflow/cli/internal/cli/agent"
 	"github.com/voiceflow/cli/internal/cli/analytics/query"
+	"github.com/voiceflow/cli/internal/cli/conversation"
 	"github.com/voiceflow/cli/internal/cli/environment"
+	"github.com/voiceflow/cli/internal/cli/evaluation"
 	"github.com/voiceflow/cli/internal/cli/knowledgebase"
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
@@ -41,14 +43,17 @@ func init() {
 	commandHooks = []commandHook{
 		{"", homeOnBareVf},
 		// Commands vf adds come first, so the hooks after them see them.
-		{"agent", agent.AddPlaybookRouting},                // agent/playbookroute.go: add-playbook and remove-playbook, which the API has no endpoint for
-		{"environment", environment.AddExportCmd},          // environment/export.go: the API's export, which the spec hides from the SDK
-		{"knowledge-base", knowledgebase.PointToDocuments}, // knowledgebase/documents.go: help says documents are added with vf document
-		{"analytics query", query.DateRanges},              // analytics/query/daterange.go: dates take a day, and a range is checked
-		{"analytics query", query.VersionScopes},           // analytics/query/versionscope.go: --version-scope's help names vf's flags
-		{"test run wait", output.ChecksItsAnswer},          // output/undecoded.go: its exit code judges the answer
-		{"test run wait-suite", output.ChecksItsAnswer},    // output/undecoded.go: its exit code judges the answer
-		{"variable create", emptyDefaultValue},             // variable --default-value "" is empty text (flagutil/stringflag.go)
+		{"agent", agent.AddPlaybookRouting},                          // agent/playbookroute.go: add-playbook and remove-playbook, which the API has no endpoint for
+		{"environment", environment.AddExportCmd},                    // environment/export.go: the API's export, which the spec hides from the SDK
+		{"knowledge-base", knowledgebase.PointToDocuments},           // knowledgebase/documents.go: help says documents are added with vf document
+		{"", conversation.AddSessionGroup},                           // conversation/session.go: vf session, a conversation at a time; vf conversation, hidden, still runs
+		{"evaluation run", evaluation.SayTheTranscriptMustHaveEnded}, // evaluation/notended.go: the transcript's conversation must have ended
+		{"evaluation run", evaluation.TakesASession},                 // evaluation/session.go: --session finds the session's transcript for -t
+		{"analytics query", query.DateRanges},                        // analytics/query/daterange.go: dates take a day, and a range is checked
+		{"analytics query", query.VersionScopes},                     // analytics/query/versionscope.go: --version-scope's help names vf's flags
+		{"test run wait", output.ChecksItsAnswer},                    // output/undecoded.go: its exit code judges the answer
+		{"test run wait-suite", output.ChecksItsAnswer},              // output/undecoded.go: its exit code judges the answer
+		{"variable create", emptyDefaultValue},                       // variable --default-value "" is empty text (flagutil/stringflag.go)
 		{"variable update", emptyDefaultValue},
 		{"", describeBodyFlags},    // bodyhelp.go: --body says how stdin is read
 		{"", jqFlag},               // jqflag.go: --jq's help, and a filter checked before anything runs

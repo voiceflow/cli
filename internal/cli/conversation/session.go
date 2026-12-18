@@ -72,9 +72,20 @@ type sessionScope struct {
 	Version          string
 }
 
-// addSessionGroup adds `vf session` under parent, and retires
-// conversation, the group it takes over from.
-func addSessionGroup(parent, conversation *cobra.Command) {
+// AddSessionGroup adds `vf session` under root, and retires `vf
+// conversation`, the group it takes over from. hooks.go runs it once the
+// tree is built.
+func AddSessionGroup(root *cobra.Command) {
+	parent := root
+	var conversation *cobra.Command
+	for _, c := range root.Commands() {
+		if c.Name() == "conversation" {
+			conversation = c
+		}
+	}
+	if conversation == nil {
+		return // the spec dropped it; the session tests fail
+	}
 	retireConversation(conversation)
 	group := &cobra.Command{
 		Use:   "session",
