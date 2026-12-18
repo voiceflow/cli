@@ -109,7 +109,7 @@ describe('--dry-run', () => {
   it('still fails when the request cannot be built', async () => {
     const result = await dryRun(['tool', 'create', '--project-id', 'p', '--environment-alias', 'main']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error: nothing was sent
     expect(result.stderr).not.toContain(PREVIEWED);
     expect(result.stderr).toContain("the request wasn't sent");
   });

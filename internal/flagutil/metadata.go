@@ -104,8 +104,11 @@ type FlagMeta struct {
 // Flags that already exist as inherited persistent flags (e.g., global security
 // credentials) are skipped to prevent local flags from shadowing them.
 func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
+	rememberCommand(cmd, meta)                   // forms.go: ValidateMeta describes the forms' flags; before the shorthands, which may copy meta
+	meta = withConventionalShorthands(cmd, meta) // shorthands.go: -p and -e mean one thing everywhere
 	for _, m := range meta {
 		m.Description = flagDescription(m.Description) // see description.go
+		m = describeFlag(m)                            // description.go: words where the spec gave a type or none
 		m.Description = describeList(m)                // listflags.go: how to pass several values
 		// Skip if a flag with this name already exists — either inherited from
 		// a parent command (persistent globals/security) or already registered
@@ -119,6 +122,7 @@ func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
 			if m.Union != nil {
 				registerUnionFlags(cmd, m)
 				markUnionNeedsAForm(cmd, m) // unionform.go: help examples give it a form
+				markFormFields(cmd, m)      // unionform.go: a form's fields are required only with it
 			}
 		case FlagKindFile, FlagKindFileArray, FlagKindBytes:
 			registerStringFlag(cmd, m)
@@ -149,6 +153,7 @@ func RegisterFlags(cmd *cobra.Command, meta []FlagMeta) {
 				cmd.Flags().StringArray(m.FlagName, nil, m.Description)
 			}
 		}
+		hideNullDefault(cmd, m) // description.go: (default "null") says nothing
 
 		if m.Required {
 			if f := cmd.Flags().Lookup(m.FlagName); f != nil {
@@ -176,6 +181,7 @@ func registerStringFlag(cmd *cobra.Command, m FlagMeta) {
 func ValidateMeta[T any](meta []FlagMeta) error {
 	var zero T
 	v := reflect.ValueOf(&zero).Elem()
+	describeForms(v.Type(), meta) // forms.go: each union form's flag shows its JSON
 	for _, m := range meta {
 		if m.Kind == FlagKindUnion {
 			// Validate that the union FieldPath resolves; variant fields are validated at build time
@@ -240,14 +246,15 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 					return nil, fmt.Errorf("failed to resolve body field %q: %w", bodyFieldPath, err)
 				}
 				if err := unmarshalIntoField(bodyField, []byte(bodyJSON)); err != nil {
-					return nil, fmt.Errorf("failed to parse --%s as JSON: %w", bodyFlagName, err)
+					return nil, bodyError(bodyFlagName, false, bodyJSON, bodyField.Type(), err) // inputerror.go: says what's wrong in plain words
 				}
 			} else {
 				if err := json.Unmarshal([]byte(bodyJSON), &req); err != nil {
-					return nil, fmt.Errorf("failed to parse --%s as JSON: %w", bodyFlagName, err)
+					return nil, bodyError(bodyFlagName, false, bodyJSON, v.Type(), err) // inputerror.go
 				}
 				v = reflect.ValueOf(&req).Elem() // refresh after unmarshal
 			}
+			warnUnknownKeys(cmd, "--"+bodyFlagName, []byte(bodyJSON), bodyValue(v, bodyFieldPath)) // unknownkeys.go: say which keys the SDK dropped
 			bodyPrePopulated = true
 		}
 	}
@@ -271,14 +278,15 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 					return nil, fmt.Errorf("failed to resolve body field %q: %w", bodyFieldPath, err)
 				}
 				if err := unmarshalIntoField(bodyField, stdinData); err != nil {
-					return nil, fmt.Errorf("failed to parse stdin as JSON: %w", err)
+					return nil, bodyError(bodyFlagName, true, string(stdinData), bodyField.Type(), err) // inputerror.go
 				}
 			} else {
 				if err := json.Unmarshal(stdinData, &req); err != nil {
-					return nil, fmt.Errorf("failed to parse stdin as JSON: %w", err)
+					return nil, bodyError(bodyFlagName, true, string(stdinData), v.Type(), err) // inputerror.go
 				}
 				v = reflect.ValueOf(&req).Elem() // refresh after unmarshal
 			}
+			warnUnknownKeys(cmd, "stdin", stdinData, bodyValue(v, bodyFieldPath)) // unknownkeys.go: say which keys the SDK dropped
 			bodyPrePopulated = true
 		}
 	}
@@ -316,6 +324,7 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 	}
 
 	// Priority 3: individual flags — only Changed() flags modify the struct
+	var missing missingFlags // missing.go: every missing required flag in one error
 	for _, m := range meta {
 		var err error
 		if m.Kind == FlagKindUnion {
@@ -325,9 +334,12 @@ func BuildRequest[T any](cmd *cobra.Command, meta []FlagMeta, bodyFieldPath stri
 		} else {
 			err = buildFieldOnValue(cmd, v, m)
 		}
-		if err != nil {
+		if err = missing.collect(err); err != nil { // missing.go
 			return nil, err
 		}
+	}
+	if err := missing.err(); err != nil { // missing.go
+		return nil, err
 	}
 
 	return &req, nil
@@ -369,8 +381,9 @@ func BuildRequestBody[T any](cmd *cobra.Command, flagName string, annotations st
 		return &req, nil
 	}
 	if err := utils.UnmarshalJsonFromString(requestData, &req, annotations); err != nil {
-		return nil, fmt.Errorf("invalid %s: %w", flagName, err)
+		return nil, bodyError(flagName, !FlagChanged(cmd, flagName), requestData, reflect.TypeOf(&req).Elem(), err) // inputerror.go
 	}
+	warnUnknownKeys(cmd, bodySource(cmd, flagName), []byte(requestData), reflect.ValueOf(&req).Elem()) // unknownkeys.go: say which keys the SDK dropped
 	return &req, nil
 }
 
@@ -866,6 +879,7 @@ func buildJSONField(cmd *cobra.Command, v reflect.Value, m FlagMeta) error {
 		}
 		field.Set(target.Elem())
 	}
+	warnUnknownKeys(cmd, "--"+m.FlagName, []byte(val), field) // unknownkeys.go: say which keys the SDK dropped
 
 	return nil
 }
@@ -1183,9 +1197,10 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 		jsonStr, _ := GetStringFlag(cmd, m.FlagName)
 		target := reflect.New(unionType)
 		if err := utils.UnmarshalJsonFromString(jsonStr, target.Interface(), ""); err != nil {
-			return fmt.Errorf("invalid value for --%s: %w", m.FlagName, err)
+			return unionError(m.FlagName, unionTakes(u.TypeDescription), jsonStr, nil, err) // inputerror.go: says what's wrong, and the forms it takes
 		}
 		setUnionFieldValue(unionField, target, isPtr)
+		warnUnknownKeys(cmd, "--"+m.FlagName, []byte(jsonStr), target) // unknownkeys.go: say which keys the SDK dropped
 		return nil
 	}
 
@@ -1209,9 +1224,10 @@ func buildUnionField(cmd *cobra.Command, root reflect.Value, m FlagMeta) error {
 			jsonStr, _ := GetStringFlag(cmd, v.FlagName)
 			variantPtr := reflect.New(variantType)
 			if err := utils.UnmarshalJsonFromString(jsonStr, variantPtr.Interface(), ""); err != nil {
-				return fmt.Errorf("invalid value for --%s: %w", v.FlagName, err)
+				return unionError(v.FlagName, variantTakes(u.TypeDescription, v.DiscriminatorValue), jsonStr, variantType, err) // inputerror.go
 			}
 			injectDiscriminator(variantPtr.Elem(), u.DiscriminatorKey, v.DiscriminatorValue)
+			warnUnknownKeys(cmd, "--"+v.FlagName, []byte(jsonStr), variantPtr) // unknownkeys.go: say which keys the SDK dropped
 			unionVal := assembleUnionValue(unionType, v.FieldName, variantPtr)
 			setUnionFieldValue(unionField, unionVal, isPtr)
 			return nil

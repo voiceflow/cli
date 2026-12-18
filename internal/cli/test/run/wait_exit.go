@@ -6,9 +6,10 @@
 // runs and then waited for them went green on failing tests. Now the three
 // agree: once the result is printed, a run that failed or was canceled, a run
 // still going when the wait stopped, or a run ID that wasn't found makes the
-// command exit 1, and the error says which. -o json and --jq skip decoding
-// the response, so the verdict reads the raw body and puts it back to be
-// printed as before. A 2xx body it can't read exits 1 too.
+// command exit non-zero (6, 5 and 4: internal/output/exitcode.go), and the
+// error says which. -o json and --jq skip decoding the response, so the
+// verdict reads the raw body and puts it back to be printed as before. A 2xx
+// body it can't read exits 1.
 
 package run
 
