@@ -49,6 +49,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 // StdinReadTimeout bounds how long a command will wait for piped input before
@@ -272,11 +273,19 @@ func StdinLeftUnread(cmd *cobra.Command, flag string) (bodyFlag string, ok bool)
 	return "", false
 }
 
+// stdinIsTerminal reports whether vf's stdin is a terminal; tests replace it.
+var stdinIsTerminal = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
+
 // bodyFlagValue is the whole-body flag's value; `--body -` reads it from stdin.
 func bodyFlagValue(cmd *cobra.Command, name string) (string, error) {
 	v, _ := GetStringFlag(cmd, name)
 	if strings.TrimSpace(v) != "-" {
 		return v, nil
+	}
+	// A read from the terminal can't be stopped once it starts, and in the
+	// home prompt one left waiting would take the next line typed.
+	if cmd.InOrStdin() == os.Stdin && stdinIsTerminal() {
+		return "", fmt.Errorf("--%[1]s - reads the body from stdin, which here is the terminal\nPipe the body in: echo '{…}' | %[2]s --%[1]s -", name, cmd.CommandPath())
 	}
 	data, err := readStdinBounded(cmd.InOrStdin(), 0)
 	if err != nil {

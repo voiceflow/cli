@@ -288,3 +288,21 @@ func TestAUnionBodyIsABodyFlag(t *testing.T) {
 		t.Error("a path parameter isn't a body flag")
 	}
 }
+
+// `--body -` at a terminal fails at once rather than reading it: in the home
+// prompt a read left waiting would take the next line typed.
+func TestBodyDashAtATerminalIsntRead(t *testing.T) {
+	saved := stdinIsTerminal
+	stdinIsTerminal = func() bool { return true }
+	t.Cleanup(func() { stdinIsTerminal = saved })
+	f := stdinFile(t, `{"name":"typed"}`, 0)
+
+	cmd, _ := stdinCommand(t, "--project-id", "p1", "--body", "-")
+	_, err := BuildRequest[stdinTestRequest](cmd, stdinTestMeta, "Body", "body")
+	if err == nil || !strings.Contains(err.Error(), "which here is the terminal") || !strings.Contains(err.Error(), "| update --body -") {
+		t.Errorf("err = %v", err)
+	}
+	if at, _ := f.Seek(0, io.SeekCurrent); at != 0 {
+		t.Errorf("read the terminal to %d", at)
+	}
+}
