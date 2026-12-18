@@ -3,10 +3,6 @@
 
 package components
 
-import (
-	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-)
-
 type StableWorkflowStepInsertRequest struct {
 	// Insert right after this step of the block. Send this or atStart.
 	AfterStepID *string `json:"afterStepID,omitzero"`
@@ -17,17 +13,6 @@ type StableWorkflowStepInsertRequest struct {
 	ExpectedSteps []string `json:"expectedSteps"`
 	// Required when the insert makes the last step stop being last and that step has exits that would stop running: a Tool or Code fail or path link is cleared, and actions on such an exit are deleted. Also required when you append a step that has no next port, such as End or Go to block: the old last step's next link cannot move to it, so it is cleared.
 	AcknowledgeRewire *bool `json:"acknowledgeRewire,omitzero"`
-}
-
-func (s StableWorkflowStepInsertRequest) MarshalJSON() ([]byte, error) {
-	return utils.MarshalJSON(s, "", false)
-}
-
-func (s *StableWorkflowStepInsertRequest) UnmarshalJSON(data []byte) error {
-	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
-		return err
-	}
-	return nil
 }
 
 func (s *StableWorkflowStepInsertRequest) GetAfterStepID() *string {

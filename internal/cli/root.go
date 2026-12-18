@@ -53,15 +53,15 @@ func NewRootCommand() (*cobra.Command, error) {
 	cobra.AddTemplateFunc("groupedGlobalFlagUsages", groupedGlobalFlagUsages)
 	rootCmd := &cobra.Command{
 		Use:           "vf",
-		Short:         "Build, test, and operate Voiceflow AI agents from your terminal",
-		Long:          "vf is the Voiceflow CLI. Build, test, and operate AI agents on Voiceflow from your terminal, your CI, or your coding agent.",
+		Short:         "vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent",
+		Long:          "vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
 			}
-			return runHome(cmd) // the home banner at a terminal, help elsewhere; see home.go
+			return cmd.Help()
 		},
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
@@ -242,6 +242,9 @@ func NewRootCommand() (*cobra.Command, error) {
 	describeBodyFlags(rootCmd) // bodyhelp.go: --body says how stdin is read
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
 
+	if err := applyCommandHooks(rootCmd); err != nil { // hooks.go: vf's hand-written behaviour, by command path
+		return nil, err
+	}
 	return rootCmd, nil
 }
 

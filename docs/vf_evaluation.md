@@ -36,7 +36,7 @@ vf evaluation [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf evaluation create](vf_evaluation_create.md)	 - Create evaluation
 * [vf evaluation delete](vf_evaluation_delete.md)	 - Delete evaluation
 * [vf evaluation get](vf_evaluation_get.md)	 - Get evaluation

@@ -103,7 +103,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 	}
 
 	keychainStored := false
-	tokenEntered := false // for the styled report (auth_present.go)
+	token := tokenUnchanged // for the styled report (auth_present.go)
 
 	noInteractive, _ := cmd.Flags().GetBool("no-interactive")
 
@@ -135,7 +135,11 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 				keychainStored = true
 			}
 			changed = true
-			tokenEntered = v != ""
+			// An explicit --token '' clears the saved token, unlike a blank form.
+			token = tokenSaved
+			if v == "" {
+				token = tokenCleared
+			}
 		}
 
 		if !changed {
@@ -167,7 +171,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 		}
 
 		if authToken != "" {
-			tokenEntered = true
+			token = tokenSaved
 			if config.StoreSecret("token", authToken, &cfg.Security.Token) == nil {
 				keychainStored = true
 			}
@@ -181,7 +185,7 @@ func runAuthLoginCmd(cmd *cobra.Command, args []string) error {
 
 	out := cmd.OutOrStderr()
 	if u := output.UI(cmd, out); u.Decorated() {
-		writeTokenSaved(u, out, tokenEntered, keychainStored)
+		writeTokenSaved(u, out, token, keychainStored)
 		return nil
 	}
 	if keychainStored {

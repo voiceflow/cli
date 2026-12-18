@@ -16,9 +16,9 @@ import (
 
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/interactive"
-	"github.com/voiceflow/cli/internal/oauth"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/prompt"
 	"github.com/voiceflow/cli/internal/session"
@@ -46,12 +46,13 @@ var inPrompt bool
 //
 // Bare `vf` used to open the full-screen explorer. The banner and prompt are
 // inline instead, in the scrollback, as DESIGN.md asks; the explorer is
-// `vf explore`. --no-interactive, or stdin that is not a terminal, leaves the
-// banner alone and returns to the shell.
+// `vf explore`. --no-interactive prints help, as bare `vf --no-interactive`
+// always has; stdin that is not a terminal leaves the banner alone and
+// returns to the shell.
 func runHome(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	u := output.UI(cmd, out)
-	if !u.Decorated() {
+	if noInteractive, _ := cmd.Flags().GetBool("no-interactive"); noInteractive || !u.Decorated() {
 		return cmd.Help()
 	}
 	state := signInState(cmd)
@@ -73,6 +74,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 	defer session.Stop()
 
 	complete := prompt.CommandsFilling(cmd.Root(), homeWords, interactive.FillNote)
+	globals := sessionFlags(cmd.Root())
 	histFile := historyPath()
 	history := loadHistory(histFile) // history.go: kept across sessions
 	for {
@@ -126,9 +128,30 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 			use(cmd, u, args[1:])
 			continue
 		}
-		runLine(u, args)
+		runLine(u, append(append([]string(nil), globals...), args...))
 		state = signInState(cmd) // a line may have signed in or out
 	}
+}
+
+// sessionFlags are the global flags vf was opened with (`vf --token x`), as
+// arguments every line starts with, so each line's fresh command tree keeps
+// them. They come first, so a line that sets one again wins.
+func sessionFlags(root *cobra.Command) []string {
+	var args []string
+	// Visit the parsed set, which records what was set; keep the global ones.
+	root.Flags().Visit(func(f *pflag.Flag) {
+		if f.Name == "help" || root.PersistentFlags().Lookup(f.Name) == nil {
+			return
+		}
+		if sv, ok := f.Value.(pflag.SliceValue); ok {
+			for _, v := range sv.GetSlice() {
+				args = append(args, "--"+f.Name+"="+v)
+			}
+			return
+		}
+		args = append(args, "--"+f.Name+"="+f.Value.String())
+	})
+	return args
 }
 
 // runLine runs one line as its own vf invocation: a fresh command tree, with
@@ -271,44 +294,6 @@ func interruptible() (context.Context, func()) {
 		close(done)
 		cancel()
 	}
-}
-
-// signIn is how the next command would authenticate.
-type signIn struct {
-	kind   ui.Status
-	text   string
-	signed bool
-}
-
-// signInState reports the credential the next API call would send, in the
-// order client.buildGlobalSecurity picks one: --token, then VF_TOKEN, then a
-// browser session from `vf auth login`, then a token saved by `vf configure`
-// in the keychain or the config file.
-//
-// It reads only what is stored here and calls no API, so the banner is
-// instant and works offline. That also means a token shown as in use may
-// still be expired or revoked; `vf whoami` and the first request say so.
-func signInState(cmd *cobra.Command) signIn {
-	using := func(where string) signIn {
-		return signIn{ui.StatusDone, "Using the access token " + where, true}
-	}
-	_, source := config.ResolveSecurityCredential(cmd, "token")
-	switch source {
-	case "flag":
-		return using("from --token")
-	case "env":
-		return using("from VF_TOKEN")
-	}
-	if oauth.CurrentStatus().LoggedIn {
-		return signIn{ui.StatusDone, "Signed in with your browser", true}
-	}
-	switch source {
-	case "keyring":
-		return using("saved by vf configure")
-	case "config":
-		return using("in " + ui.ShortPath(config.GetConfigPath()))
-	}
-	return signIn{ui.StatusWarn, "Not signed in", false}
 }
 
 func homeBanner(s signIn) ui.Banner {

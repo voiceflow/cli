@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// TestFolder - List the folders tests are kept in
 type TestFolder struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

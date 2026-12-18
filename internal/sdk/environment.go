@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Environment - Publish, clone, merge and compare environments
 type Environment struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

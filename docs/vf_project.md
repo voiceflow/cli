@@ -36,7 +36,7 @@ vf project [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf project create](vf_project_create.md)	 - Create project
 * [vf project delete](vf_project_delete.md)	 - Delete project
 * [vf project get](vf_project_get.md)	 - Get project
