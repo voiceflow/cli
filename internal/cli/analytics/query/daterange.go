@@ -32,22 +32,22 @@ func DateRanges(query *cobra.Command) {
 		if start == nil || end == nil || start.Value.Type() != "string" || end.Value.Type() != "string" {
 			continue
 		}
-		from := &dateValue{flag: "start-date"}
-		to := &dateValue{flag: "end-date", end: true}
-		start.Value, end.Value = from, to
+		r := &dateRange{}
+		r.from = &dateValue{flag: "start-date", within: r}
+		r.to = &dateValue{flag: "end-date", end: true, within: r}
+		start.Value, end.Value = r.from, r.to
 		ownHelp(c, "start-date", "Start of the range: a day, 2026-06-01, from 00:00 UTC, or a UTC time, 2026-06-01T09:30:00Z [required]")
 		ownHelp(c, "end-date", "End of the range: a day, 2026-06-30, through 23:59:59.999 UTC, or a UTC time, 2026-06-30T17:00:00Z [required]")
 		c.Example = strings.NewReplacer("--start-date <value>", "--start-date 2026-06-01", "--end-date <value>", "--end-date 2026-06-30").Replace(c.Example)
 		run := c.RunE
 		c.RunE = func(cmd *cobra.Command, args []string) error {
-			if from.given != "" && to.given != "" && from.at.After(to.at) {
-				return &flagutil.FlagValueError{
-					Flag:     "start-date",
-					Value:    from.given,
-					Expected: "it is after --end-date " + to.given,
-					Hints:    []string{"the start comes first: --start-date " + to.given + " --end-date " + from.given},
-				}
+			if err := r.check(); err != nil {
+				return err
 			}
+			// The generated RunE asks for a date that wasn't given, at a
+			// terminal, and sets it after this check: from here each one
+			// set is checked against the other as it is set.
+			r.checking = true
 			return run(cmd, args)
 		}
 	}
@@ -59,6 +59,25 @@ func ownHelp(c *cobra.Command, name, help string) {
 	_ = c.Flags().SetAnnotation(name, usage.OwnHelp, []string{"true"})
 }
 
+// dateRange is a query's --start-date and --end-date.
+type dateRange struct {
+	from, to *dateValue
+	checking bool // set once the flags are parsed, so a date the form sets is checked
+}
+
+// check refuses a start after the end, before anything is sent.
+func (r *dateRange) check() error {
+	if r.from.given == "" || r.to.given == "" || !r.from.at.After(r.to.at) {
+		return nil
+	}
+	return &flagutil.FlagValueError{
+		Flag:     "start-date",
+		Value:    r.from.given,
+		Expected: "it is after --end-date " + r.to.given,
+		Hints:    []string{"the start comes first: --start-date " + r.to.given + " --end-date " + r.from.given},
+	}
+}
+
 // dateValue is a range's start or end: a day, or a time. It is sent as a
 // UTC time; a day as the time it starts, or, for an end, the time it ends.
 type dateValue struct {
@@ -67,6 +86,8 @@ type dateValue struct {
 	given string    // as passed
 	at    time.Time // the time it stands for
 	sent  string    // as sent
+
+	within *dateRange
 }
 
 func (d *dateValue) String() string { return d.sent }
@@ -96,6 +117,9 @@ func (d *dateValue) Set(s string) error {
 		}
 	}
 	d.given = s
+	if d.within != nil && d.within.checking {
+		return d.within.check()
+	}
 	return nil
 }
 
