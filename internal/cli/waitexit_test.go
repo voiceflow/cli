@@ -101,6 +101,22 @@ func TestTestRunWaitSaysWhichRunsWerentFound(t *testing.T) {
 	}
 }
 
+// The hints after a wait reach the same server the wait did, as wait-suite's
+// and create-suite --wait's do.
+func TestTestRunWaitHintsKeepTheServerURL(t *testing.T) {
+	for _, body := range []string{waitBody("failed"), waitBody("running")} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, body)
+		}))
+		_, err := runAgainst(t, "{}", "test", "run", "wait", "-p", "p1", "-e", "main", "-r", "runa", "--server-url", srv.URL)
+		srv.Close()
+		if err == nil || !strings.Contains(err.Error(), "--server-url "+srv.URL) {
+			t.Errorf("the hint doesn't carry --server-url: %v", err)
+		}
+	}
+}
+
 func TestTestRunWaitSuiteExitsNonZeroWhenARunFailed(t *testing.T) {
 	suite := func(passed, failed int) string {
 		b, _ := json.Marshal(map[string]any{

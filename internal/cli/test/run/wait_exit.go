@@ -73,18 +73,25 @@ func waitSuiteVerdict(cmd *cobra.Command, res *operations.StableTestRunControlle
 			return unreadVerdict(cmd, res.HTTPMeta.Response)
 		}
 	}
-	target := suiteTarget{bulkID: w.BulkID}
-	target.projectID, _ = flagutil.GetStringFlag(cmd, "project-id")
-	target.environmentAlias, _ = flagutil.GetStringFlag(cmd, "environment-alias")
-	if serverURL, changed := flagutil.GetStringFlag(cmd, "server-url"); changed {
-		target.serverURL = serverURL
-	}
+	target := waitTarget(cmd)
+	target.bulkID = w.BulkID
 	if target.bulkID == "" {
 		target.bulkID, _ = flagutil.GetStringFlag(cmd, "bulk-id")
 	}
 	return func() error {
 		return suiteOutcome(cmd, target, w, time.Duration(w.WaitedSeconds)*time.Second)
 	}
+}
+
+// waitTarget is where cmd waited, for the hints that follow it.
+func waitTarget(cmd *cobra.Command) suiteTarget {
+	var target suiteTarget
+	target.projectID, _ = flagutil.GetStringFlag(cmd, "project-id")
+	target.environmentAlias, _ = flagutil.GetStringFlag(cmd, "environment-alias")
+	if serverURL, changed := flagutil.GetStringFlag(cmd, "server-url"); changed {
+		target.serverURL = serverURL
+	}
+	return target
 }
 
 // runsOutcome is nil only when every run waited for passed.
@@ -101,9 +108,7 @@ func runsOutcome(cmd *cobra.Command, w *components.StableTestRunWaitResponse) er
 			going = append(going, r.RunID)
 		}
 	}
-	project, _ := flagutil.GetStringFlag(cmd, "project-id")
-	env, _ := flagutil.GetStringFlag(cmd, "environment-alias")
-	flags := fmt.Sprintf("--project-id %s --environment-alias %s", shellQuote(project), shellQuote(env))
+	flags := waitTarget(cmd).flags()
 	switch {
 	case len(failed)+len(canceled) > 0:
 		return suiteError(cmd, "test_runs_failed",
