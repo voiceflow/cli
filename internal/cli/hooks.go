@@ -37,6 +37,7 @@ func init() {
 		{"", homeOnBareVf},
 		{"analytics query", query.DateRanges}, // analytics/query/daterange.go: dates take a day, and a range is checked
 		{"", describeBodyFlags},               // bodyhelp.go: --body says how stdin is read
+		{"", jqFlag},                          // jqflag.go: --jq's help, and a filter checked before anything runs
 		{"", fixExamples},                     // examplehelp.go: every example runs as written
 		{"", rejectStrayArgs},                 // strayargs.go: a command that takes no arguments says so
 		{"", askFirst},                        // confirm.go: deletes and merges ask before they send, at a terminal

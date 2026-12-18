@@ -54,6 +54,11 @@ func withOwnHelp(cmd *cobra.Command, schema string) string {
 			if f := ownHelpFlag(top.cmd, m[2]); f != nil {
 				line = replaceHelp(line, f.Usage)
 			}
+		} else if m != nil && !cmd.HasParent() {
+			// The root's schema gives the global flags before its commands.
+			if f := ownHelpFlag(cmd, m[2]); f != nil {
+				line = replaceHelp(line, f.Usage)
+			}
 		} else if m := usageCloseLine.FindStringSubmatch(line); m != nil && len(stack) > 0 && stack[len(stack)-1].indent == m[1] {
 			top := stack[len(stack)-1]
 			if top.cmd != nil {
