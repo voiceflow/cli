@@ -91,3 +91,18 @@ func TestKebab(t *testing.T) {
 		}
 	}
 }
+
+// The regexes run only on text that can hold an MCP name or an API field.
+func TestHasCamelCase(t *testing.T) {
+	for text, want := range map[string]bool{
+		"The environment alias":  false,
+		"Pass environmentAlias":  true,
+		"toolID":                 true,
+		"A Project, ID and Name": false,
+		"":                       false,
+	} {
+		if got := hasCamelCase(text); got != want {
+			t.Errorf("hasCamelCase(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

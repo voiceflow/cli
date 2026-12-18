@@ -55,23 +55,32 @@ var (
 )
 
 func vfNames(cmd *cobra.Command, text, quote, flag string) string {
-	if cmd == nil || cmd.Root() == cmd || !strings.ContainsAny(text, "_ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+	// Every command's and flag's help passes through here on every run, so
+	// the regexes run only on text that can hold what they match: an MCP
+	// name has a _, and an API field a lowercase letter then an uppercase one.
+	snake, camel := strings.Contains(text, "_"), hasCamelCase(text)
+	if cmd == nil || cmd.Root() == cmd || (!snake && !camel) {
 		return text
 	}
 	named := func(c *cobra.Command) string { return quote + c.CommandPath() + quote }
-	text = renameEach(mcpTool, text, func(name string, _, _ int) (string, bool) {
-		name = strings.TrimPrefix(strings.TrimPrefix(name, "voiceflow_"), "vf_")
-		if c := commandNamed(cmd.Root(), nameWords(name)); c != nil {
-			return named(c), true
-		}
-		return "", false
-	})
-	text = renameEach(operation, text, func(name string, _, _ int) (string, bool) {
-		if c := operationOf(cmd, nameWords(name)); c != nil {
-			return named(c), true
-		}
-		return "", false
-	})
+	if snake {
+		text = renameEach(mcpTool, text, func(name string, _, _ int) (string, bool) {
+			name = strings.TrimPrefix(strings.TrimPrefix(name, "voiceflow_"), "vf_")
+			if c := commandNamed(cmd.Root(), nameWords(name)); c != nil {
+				return named(c), true
+			}
+			return "", false
+		})
+		text = renameEach(operation, text, func(name string, _, _ int) (string, bool) {
+			if c := operationOf(cmd, nameWords(name)); c != nil {
+				return named(c), true
+			}
+			return "", false
+		})
+	}
+	if !camel {
+		return text
+	}
 	literal := literalSpans(text)
 	return renameEach(apiField, text, func(field string, start, end int) (string, bool) {
 		before, after := strings.TrimRight(text[:start], "`'"), strings.TrimLeft(text[end:], "`'")
@@ -87,6 +96,17 @@ func vfNames(cmd *cobra.Command, text, quote, flag string) string {
 		}
 		return "", false
 	})
+}
+
+// hasCamelCase reports whether text has a lowercase ASCII letter followed by
+// an uppercase one, as every camelCase field name does.
+func hasCamelCase(text string) bool {
+	for i := 1; i < len(text); i++ {
+		if text[i] >= 'A' && text[i] <= 'Z' && text[i-1] >= 'a' && text[i-1] <= 'z' {
+			return true
+		}
+	}
+	return false
 }
 
 // renameEach replaces each name re matches in text that rename gives a new
