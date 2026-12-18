@@ -624,3 +624,33 @@ func TestASessionTurnCutOffSaysItMayHaveReachedTheAgent(t *testing.T) {
 		t.Errorf("err %v:\n%s", err, stderr)
 	}
 }
+
+// On the published version an ID -s names may be a real caller's, so start
+// won't end and clear its conversation unasked: off a terminal it refuses,
+// having read only the state, unless --yes says to go ahead. The draft, as
+// TestStartWithAnIDUsedBefore shows, and a new ID go ahead as before.
+func TestStartWithAnIDOnPublishedAsksFirst(t *testing.T) {
+	api := newSessionAPI(t)
+	api.state = goingState
+	start := []string{"start", "-s", "+15551234567", "-v", "published"}
+	for _, agent := range []bool{false, true} {
+		_, errOut, err := api.session(t.TempDir(), agent, start...)
+		if code := output.ExitCode(err); code != output.ExitUsage || !strings.Contains(errOut, "add --yes") {
+			t.Errorf("agent %v: exit %d, want %d\n%s", agent, code, output.ExitUsage, errOut)
+		}
+		if seen, _ := api.requests(); strings.Join(seen, ", ") != "state get" {
+			t.Errorf("agent %v: sent %q, want only the state read", agent, seen)
+		}
+	}
+	if _, errOut, err := api.session(t.TempDir(), false, append(start, "--yes")...); err != nil {
+		t.Fatalf("--yes: %v\n%s", err, errOut)
+	}
+	if seen, _ := api.requests(); strings.Join(seen, ", ") != "state get, end, state delete, launch" {
+		t.Errorf("--yes: sent %q", seen)
+	}
+	// A published ID with nothing going has nothing to clear.
+	api.state = noneState
+	if _, errOut, err := api.session(t.TempDir(), false, start...); err != nil {
+		t.Errorf("nothing going: %v\n%s", err, errOut)
+	}
+}

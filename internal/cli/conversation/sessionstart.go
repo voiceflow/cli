@@ -40,7 +40,7 @@ import (
 
 const startLong = `Start a fresh conversation with the agent, and make it the current session.
 
-With the draft, vf compiles it first, so the session runs your latest edits. Variables given with --var or --variables are set before the launch, as a known caller's would be. -s reuses a session ID, such as a phone number the agent expects: vf ends the conversation it had and clears its state first, so the session starts clean.
+With the draft, vf compiles it first, so the session runs your latest edits. Variables given with --var or --variables are set before the launch, as a known caller's would be. -s reuses a session ID, such as a phone number the agent expects: vf ends the conversation it had and clears its state first, so the session starts clean. On the published version, where the ID may be a real caller's, vf asks first at a terminal, and refuses anywhere else without --yes.
 
 At a terminal, start goes on to a chat: each line you enter is a turn, and a button's label presses it. /end ends the session, /new starts a fresh one, and Ctrl-D leaves it going. Scripts and agents get the greeting and the session's ID.`
 
@@ -69,6 +69,7 @@ func addSessionStart(parent *cobra.Command) {
 	cmd.Flags().String("persona", "", "The persona to launch as, by name.")
 	addNoCompileFlag(cmd) // autocompile.go
 	addShowDebugFlag(cmd) // reply.go
+	addClearYes(cmd)      // sessionclear.go: --yes, to clear a published conversation unasked
 	parent.AddCommand(cmd)
 }
 
@@ -100,6 +101,9 @@ func runSessionStart(cmd *cobra.Command, args []string) error {
 	o.persona, _ = cmd.Flags().GetString("persona")
 	if o.given = o.id != ""; !o.given {
 		o.id = sessions.NewID()
+	}
+	if err := confirmClear(cmd.Context(), cmd, s, opts, scope, o); err != nil { // sessionclear.go: a published conversation isn't cleared unasked
+		return err
 	}
 	t, err := startSession(cmd, s, opts, scope, o)
 	if err != nil {
