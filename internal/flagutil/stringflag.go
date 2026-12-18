@@ -17,10 +17,11 @@
 //
 // A string flag set to '' on purpose means empty text, so a nullable string
 // given '' is sent as "", not left out. A JSON flag whose field is a nullable
-// string now does the same (emptyJSONValue): `vf variable update
-// --default-value ""` sent `{}`, so a default couldn't be set to empty text
-// (a variable with no default starts at 0), and the API refused the empty
-// update. A JSON flag for anything else still reads '' as not given.
+// string does the same where it is marked to (TakesEmptyText): `vf variable
+// update --default-value ""` sent `{}`, so a default couldn't be set to empty
+// text (a variable with no default starts at 0), and the API refused the
+// empty update. Any other JSON flag still reads '' as not given, so an empty
+// shell variable doesn't clear a field.
 
 package flagutil
 
@@ -93,11 +94,30 @@ func setEmptyText(v reflect.Value, m FlagMeta) error {
 	return nil
 }
 
+// EmptyIsText marks a JSON flag for a nullable string whose "" is empty
+// text, sent as "", rather than a value not given. Set it with
+// TakesEmptyText.
+const EmptyIsText = "vf:empty-is-text"
+
+// TakesEmptyText marks cmd's flag name as one whose "" is empty text:
+// `variable update --default-value ""` sets the default to empty text. Only
+// where that is wanted: on any other flag, `--instructions "$VAR"` with an
+// empty VAR would clear the field instead of leaving it alone.
+func TakesEmptyText(cmd *cobra.Command, name string) {
+	if cmd.Flags().Lookup(name) != nil {
+		_ = cmd.Flags().SetAnnotation(name, EmptyIsText, []string{"true"})
+	}
+}
+
 // emptyJSONValue handles a JSON flag whose value is "". Typed on purpose for
-// a field that holds plain text, it is empty text; anything else is left
-// out, as before: "" is no JSON value of an object, a number or an enum.
-func emptyJSONValue(v reflect.Value, m FlagMeta, changed bool) error {
+// a flag marked EmptyIsText, whose field holds plain text, it is empty text;
+// anything else is left out, as before: "" is no JSON value of an object, a
+// number or an enum, and an empty shell variable is no value at all.
+func emptyJSONValue(cmd *cobra.Command, v reflect.Value, m FlagMeta, changed bool) error {
 	if !changed {
+		return nil
+	}
+	if f := cmd.Flags().Lookup(m.FlagName); f == nil || len(f.Annotations[EmptyIsText]) == 0 {
 		return nil
 	}
 	if field, ok := fieldTypeAt(v.Type(), m.FieldPath); ok && holdsPlainText(field) {

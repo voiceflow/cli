@@ -151,4 +151,11 @@ func TestAnEmptyTextFlagIsSent(t *testing.T) {
 			t.Errorf("%v: sent %q, want %s (err %v)\n%s", c.args, bodies, c.want, err, stderr)
 		}
 	}
+
+	// Only those flags: on any other, an empty shell variable, --instructions
+	// "$VAR", is no value, and the field is left alone, not cleared.
+	args := []string{"agent", "update", "-p", "p1", "-e", "main", "--instructions", "", "--prompt", "Be brief."}
+	if _, stderr, bodies, err := runUpdate(t, false, args...); err != nil || len(bodies) != 1 || strings.Contains(bodies[0], "instructions") {
+		t.Errorf("%v: sent %q, want no instructions (err %v)\n%s", args, bodies, err, stderr)
+	}
 }
