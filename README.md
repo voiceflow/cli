@@ -75,6 +75,10 @@ go install github.com/voiceflow/cli/cmd/vf@latest
 Download pre-built binaries for your platform from the [releases page](https://github.com/voiceflow/cli/releases).
 <!-- No CLI Installation [installation] -->
 
+### Updating
+
+`vf update --check` reports whether a newer release is available and prints the command that installs it for the way `vf` was installed: the install script, npm, pnpm, yarn, bun, Volta, npx, `go install` or Homebrew. It never changes your installation. Add `--output-format json` for a structured report, for example `vf update --check --jq .updateAvailable` in CI.
+
 ## Quickstart: zero to a talking agent
 
 Runnable end to end by a person or by a coding agent. You need credentials and [`jq`](https://jqlang.org) (used only to pull IDs out of the JSON responses). At a terminal, `vf auth login` signs you in through the browser and stores the session for you (see [Browser sign-in](#browser-sign-in-oauth2)). For scripts, CI, and coding agents, create a **personal access token** in Voiceflow under **Settings → Access tokens** (tokens start with `vfp_`; they expire, default 30 days), then:
