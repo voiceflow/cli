@@ -28,8 +28,10 @@
 package conversation
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http/httptrace"
 	"strings"
 	"sync/atomic"
@@ -37,6 +39,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/output"
+	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
 )
 
@@ -59,10 +62,19 @@ func nothingSent(cmd *cobra.Command, err error) error {
 	return output.Report(cmd, output.Explanation{Type: "canceled", Title: "Canceled. Nothing was sent."}, err)
 }
 
-// sendFailed reports a send that failed. A Ctrl-C says whether the message
-// went out; anything else is explained as before.
+// timedOutAfterSending reports whether err is --timeout running out after
+// the turn went out: the agent answers whether or not vf waits, so it is
+// reported as a Ctrl-C then is, not as a timeout a script would retry.
+func timedOutAfterSending(wait *turnWait, err error) bool {
+	return errors.Is(err, context.DeadlineExceeded) && wait.sent()
+}
+
+// sendFailed reports a send that failed. A Ctrl-C, or a --timeout after the
+// message went out, says whether it did; anything else is explained as
+// before.
 func sendFailed(cmd *cobra.Command, wait *turnWait, req *operations.StableConversationControllerSendRequest, err error) error {
-	if !canceled(err) {
+	timedOut := timedOutAfterSending(wait, err)
+	if !canceled(err) && !timedOut {
 		return output.Error(cmd, narrowActionError(req, err)) // endaction.go: only the complaints of the form the action meant
 	}
 	if !wait.sent() {
@@ -70,13 +82,32 @@ func sendFailed(cmd *cobra.Command, wait *turnWait, req *operations.StableConver
 	}
 	version := string(req.Body.Version)
 	show := lastTurnCommand(req.UserID, req.ProjectID, req.EnvironmentAlias, version)
-	return output.Report(cmd, mayHaveReached("message", "`"+show+"` shows the last message the agent got from "+req.UserID+", and its reply"), err)
+	return output.Report(cmd, mayHaveReached("message", "`"+show+"` shows the last message the agent got from "+req.UserID+", and its reply", timedOut), err)
+}
+
+// readWholeAnswer reads the whole of res's answer now, while a Ctrl-C or
+// --timeout can still be told apart: -o json and --jq skip decoding, so Send
+// returns once the headers are in, and output.Result would read the rest and
+// report a cut-off read as a plain timeout. The body is put back to be
+// printed.
+func readWholeAnswer(res interface {
+	GetHTTPMeta() components.HTTPMetadata
+}) error {
+	httpRes := res.GetHTTPMeta().Response
+	if httpRes == nil || httpRes.Body == nil {
+		return nil
+	}
+	body, err := io.ReadAll(httpRes.Body)
+	httpRes.Body.Close()
+	httpRes.Body = io.NopCloser(bytes.NewReader(body))
+	return err
 }
 
 // scriptFailed is sendFailed for run-script. Without --user-id the API
 // picks the user, so vf can only point at the environment's transcripts.
 func scriptFailed(cmd *cobra.Command, wait *turnWait, req *operations.StableConversationControllerRunScriptRequest, err error) error {
-	if !canceled(err) {
+	timedOut := timedOutAfterSending(wait, err)
+	if !canceled(err) && !timedOut {
 		return output.Error(cmd, err)
 	}
 	if !wait.sent() {
@@ -90,19 +121,27 @@ func scriptFailed(cmd *cobra.Command, wait *turnWait, req *operations.StableConv
 	if req.Body.UserID != nil && *req.Body.UserID != "" {
 		next = "`" + lastTurnCommand(*req.Body.UserID, req.ProjectID, req.EnvironmentAlias, version) + "` shows the last message the agent got from " + *req.Body.UserID + ", and its reply"
 	}
-	return output.Report(cmd, mayHaveReached("script", next), err)
+	return output.Report(cmd, mayHaveReached("script", next, timedOut), err)
 }
 
-// mayHaveReached explains a cancel after what (the message, the script) had
-// gone out.
-func mayHaveReached(what, next string) output.Explanation {
-	return output.Explanation{
+// mayHaveReached explains a cancel, or a --timeout, after what (the
+// message, the script) had gone out. A timeout's type isn't connection_error,
+// which agents retry: a retry could send it twice.
+func mayHaveReached(what, next string, timedOut bool) output.Explanation {
+	x := output.Explanation{
 		Type:  "canceled",
 		Title: "Stopped waiting for the agent, but the " + what + " may have reached it",
 		Why: []string{"vf had sent the " + what + " when you pressed ctrl-c, and the agent answers whether or not vf waits. " +
 			"Sending it again could send it twice."},
 		Next: []string{next},
 	}
+	if timedOut {
+		x.Type = "timeout_after_sending"
+		x.Title = "Timed out waiting for the agent, but the " + what + " may have reached it"
+		x.Why = []string{"vf had sent the " + what + " when --timeout ran out, and the agent answers whether or not vf waits. " +
+			"Sending it again could send it twice."}
+	}
+	return x
 }
 
 // lastTurnCommand is the command that shows the last message the agent got

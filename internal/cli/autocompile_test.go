@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/voiceflow/cli/internal/output"
 )
@@ -483,5 +484,42 @@ func TestTheCompileCarriesHeader(t *testing.T) {
 	}
 	if len(without) > 0 {
 		t.Errorf("sent without --header: %v", without)
+	}
+}
+
+// A --timeout that runs out after the turn went out, while vf waits for the
+// answer or reads it (-o json reads it after Send returns), says the message
+// may have reached the agent, with a type agents don't retry: retrying a
+// connection_error would send it twice.
+func TestATimeoutAfterTheTurnWentOutSaysItMayHaveReachedTheAgent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/compile") {
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		io.WriteString(w, `{"traces":[`) // the turn runs, and its answer never ends
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	for _, format := range [][]string{nil, {"-o", "json"}} {
+		args := append([]string{"conversation", "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi", "--timeout", "1s"}, format...)
+		_, stderr, err := runMode2(t, srv.URL, true, args...)
+		var e struct {
+			Type     string `json:"error_type"`
+			ExitCode int    `json:"exit_code"`
+		}
+		if jsonErr := json.Unmarshal([]byte(stderr), &e); jsonErr != nil {
+			t.Fatalf("%v: not one JSON object: %v\n%s", format, jsonErr, stderr)
+		}
+		if e.Type != "timeout_after_sending" || output.ExitCode(err) != output.ExitTimeout || !strings.Contains(stderr, "may have reached it") {
+			t.Errorf("%v: error_type %q, exit %d:\n%s", format, e.Type, output.ExitCode(err), stderr)
+		}
 	}
 }

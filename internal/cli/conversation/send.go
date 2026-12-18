@@ -94,6 +94,9 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	res, err := s.Conversation.Send(wait.ctx, *req, sdkOpts...)
+	if err == nil {
+		err = readWholeAnswer(res) // canceled.go: a cut-off answer is a turn that may have run
+	}
 	wait.stop() // autocompile.go: the spinner line goes before anything prints
 	if err != nil {
 		return sendFailed(cmd, wait, req, err) // canceled.go: a Ctrl-C says whether the message went out
