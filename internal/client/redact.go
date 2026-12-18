@@ -21,14 +21,18 @@
 //     none of them, so they stay visible.
 //   - credentials is hidden whole. It holds an integration's secrets, some
 //     under names, such as authHeaderValue, that no general rule would catch.
-//   - A {key, value} pair, the shape of API tool and MCP server headers and of
-//     query parameters, hides its value when the key names a credential, such
-//     as Authorization or X-Api-Key.
+//   - A field named like a sensitive header, such as Authorization or Cookie,
+//     is hidden. MCP server headers are a plain map of header name to value.
+//   - A {key, value} or {key, val} pair, the shape of API tool and MCP server
+//     headers and of query parameters, hides its value when the key names a
+//     credential, such as Authorization or X-Api-Key. Compiled API tools in an
+//     environment export name the field val.
 //   - The secret endpoints carry the secret in generic fields: defaultValue on
 //     create and value on set-value. Those are hidden on requests to them.
 //
 // Booleans, numbers and null are never hidden: hasPassword says whether a
-// password is set, not what it is.
+// password is set, not what it is. Past maxRedactDepth nothing is inspected, so
+// everything there is hidden.
 
 package client
 
@@ -46,6 +50,9 @@ var secretNameSuffixes = []string{"secret", "secretkey", "password", "token", "a
 
 // credentialContainers are hidden whole, whatever they hold.
 var credentialContainers = map[string]bool{"credential": true, "credentials": true}
+
+// pairValueFields name the value of a {key, value} pair.
+var pairValueFields = map[string]bool{"value": true, "val": true}
 
 // secretEndpointFields hold the secret itself on the secret endpoints.
 var secretEndpointFields = []string{"defaultValue", "value"}
@@ -87,20 +94,29 @@ func canHoldSecret(value interface{}) bool {
 
 // hidesValue reports whether redactJSON hides the value of field name.
 func hidesValue(name string, value interface{}) bool {
-	return canHoldSecret(value) && namesASecret(name)
+	return canHoldSecret(value) && (namesASecret(name) || isSensitiveHeader(name))
 }
 
-// isCredentialPair reports whether obj is a {key, value} pair, such as a header
-// or a query parameter, whose key names a credential.
+// hidesPairValue reports whether redactJSON hides field name of a pair that
+// isCredentialPair accepted.
+func hidesPairValue(name string, value interface{}) bool {
+	return pairValueFields[name] && canHoldSecret(value)
+}
+
+// isCredentialPair reports whether obj is a {key, value} or {key, val} pair,
+// such as a header or a query parameter, whose key names a credential.
 func isCredentialPair(obj map[string]interface{}) bool {
 	key, ok := obj["key"].(string)
 	if !ok {
 		return false
 	}
-	if _, hasValue := obj["value"]; !hasValue {
-		return false
+	hasValue := false
+	for name := range pairValueFields {
+		if _, ok := obj[name]; ok {
+			hasValue = true
+		}
 	}
-	return isSensitiveHeader(key) || namesASecret(key)
+	return hasValue && (isSensitiveHeader(key) || namesASecret(key))
 }
 
 // isSecretEndpoint reports whether path is one of the secret endpoints, such

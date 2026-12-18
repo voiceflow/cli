@@ -59,7 +59,7 @@ func givenIDFlags(cmd *cobra.Command) (own, scope []string) {
 		return nil, nil
 	}
 	cmd.Flags().Visit(func(f *pflag.Flag) {
-		given := "--" + f.Name + " " + flagValue(f)
+		given := "--" + f.Name + " " + typedValue(f)
 		switch {
 		case slices.Contains(scopeFlags, f.Name):
 			scope = append(scope, given)
@@ -76,8 +76,8 @@ func scopeRank(given string) int {
 	return slices.Index(scopeFlags, name)
 }
 
-// flagValue is f's value as typed: a list's values joined by commas.
-func flagValue(f *pflag.Flag) string {
+// typedValue is f's value as typed: a list's values joined by commas.
+func typedValue(f *pflag.Flag) string {
 	if s, ok := f.Value.(pflag.SliceValue); ok {
 		return strings.Join(s.GetSlice(), ",")
 	}

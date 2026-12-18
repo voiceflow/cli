@@ -10,33 +10,33 @@ import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
 )
 
-type OpJSONContains string
+type TranscriptFilterOpJSONContains string
 
 const (
-	OpJSONContainsJSONContains OpJSONContains = "json_contains"
+	TranscriptFilterOpJSONContainsJSONContains TranscriptFilterOpJSONContains = "json_contains"
 )
 
-func (e OpJSONContains) ToPointer() *OpJSONContains {
+func (e TranscriptFilterOpJSONContains) ToPointer() *TranscriptFilterOpJSONContains {
 	return &e
 }
-func (e *OpJSONContains) UnmarshalJSON(data []byte) error {
+func (e *TranscriptFilterOpJSONContains) UnmarshalJSON(data []byte) error {
 	var v string
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
 	}
 	switch v {
 	case "json_contains":
-		*e = OpJSONContains(v)
+		*e = TranscriptFilterOpJSONContains(v)
 		return nil
 	default:
-		return fmt.Errorf("invalid value for OpJSONContains: %v", v)
+		return fmt.Errorf("invalid value for TranscriptFilterOpJSONContains: %v", v)
 	}
 }
 
 type TranscriptFilterJSONContains struct {
-	ID    string           `json:"id"`
-	Op    OpJSONContains   `json:"op"`
-	Value []map[string]any `json:"value"`
+	ID    string                         `json:"id"`
+	Op    TranscriptFilterOpJSONContains `json:"op"`
+	Value []map[string]any               `json:"value"`
 }
 
 func (t TranscriptFilterJSONContains) MarshalJSON() ([]byte, error) {
@@ -57,9 +57,9 @@ func (t *TranscriptFilterJSONContains) GetID() string {
 	return t.ID
 }
 
-func (t *TranscriptFilterJSONContains) GetOp() OpJSONContains {
+func (t *TranscriptFilterJSONContains) GetOp() TranscriptFilterOpJSONContains {
 	if t == nil {
-		return OpJSONContains("")
+		return TranscriptFilterOpJSONContains("")
 	}
 	return t.Op
 }
@@ -71,17 +71,17 @@ func (t *TranscriptFilterJSONContains) GetValue() []map[string]any {
 	return t.Value
 }
 
-type Op4 string
+type TranscriptFilterOp4 string
 
 const (
-	Op4Exists    Op4 = "exists"
-	Op4NotExists Op4 = "not_exists"
+	TranscriptFilterOp4Exists    TranscriptFilterOp4 = "exists"
+	TranscriptFilterOp4NotExists TranscriptFilterOp4 = "not_exists"
 )
 
-func (e Op4) ToPointer() *Op4 {
+func (e TranscriptFilterOp4) ToPointer() *TranscriptFilterOp4 {
 	return &e
 }
-func (e *Op4) UnmarshalJSON(data []byte) error {
+func (e *TranscriptFilterOp4) UnmarshalJSON(data []byte) error {
 	var v string
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
@@ -90,16 +90,16 @@ func (e *Op4) UnmarshalJSON(data []byte) error {
 	case "exists":
 		fallthrough
 	case "not_exists":
-		*e = Op4(v)
+		*e = TranscriptFilterOp4(v)
 		return nil
 	default:
-		return fmt.Errorf("invalid value for Op4: %v", v)
+		return fmt.Errorf("invalid value for TranscriptFilterOp4: %v", v)
 	}
 }
 
 type TranscriptFilter4 struct {
-	ID string `json:"id"`
-	Op Op4    `json:"op"`
+	ID string              `json:"id"`
+	Op TranscriptFilterOp4 `json:"op"`
 }
 
 func (t TranscriptFilter4) MarshalJSON() ([]byte, error) {
@@ -120,9 +120,9 @@ func (t *TranscriptFilter4) GetID() string {
 	return t.ID
 }
 
-func (t *TranscriptFilter4) GetOp() Op4 {
+func (t *TranscriptFilter4) GetOp() TranscriptFilterOp4 {
 	if t == nil {
-		return Op4("")
+		return TranscriptFilterOp4("")
 	}
 	return t.Op
 }
@@ -191,17 +191,17 @@ func (t *TranscriptFilterContains) GetValue() string {
 	return t.Value
 }
 
-type Op3 string
+type TranscriptFilterOp3 string
 
 const (
-	Op3In  Op3 = "in"
-	Op3Nin Op3 = "nin"
+	TranscriptFilterOp3In  TranscriptFilterOp3 = "in"
+	TranscriptFilterOp3Nin TranscriptFilterOp3 = "nin"
 )
 
-func (e Op3) ToPointer() *Op3 {
+func (e TranscriptFilterOp3) ToPointer() *TranscriptFilterOp3 {
 	return &e
 }
-func (e *Op3) UnmarshalJSON(data []byte) error {
+func (e *TranscriptFilterOp3) UnmarshalJSON(data []byte) error {
 	var v string
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
@@ -210,10 +210,10 @@ func (e *Op3) UnmarshalJSON(data []byte) error {
 	case "in":
 		fallthrough
 	case "nin":
-		*e = Op3(v)
+		*e = TranscriptFilterOp3(v)
 		return nil
 	default:
-		return fmt.Errorf("invalid value for Op3: %v", v)
+		return fmt.Errorf("invalid value for TranscriptFilterOp3: %v", v)
 	}
 }
 
@@ -308,7 +308,7 @@ func (u TranscriptFilterValue3) MarshalJSON() ([]byte, error) {
 
 type TranscriptFilter3 struct {
 	ID    string                   `json:"id"`
-	Op    Op3                      `json:"op"`
+	Op    TranscriptFilterOp3      `json:"op"`
 	Value []TranscriptFilterValue3 `json:"value"`
 }
 
@@ -330,9 +330,9 @@ func (t *TranscriptFilter3) GetID() string {
 	return t.ID
 }
 
-func (t *TranscriptFilter3) GetOp() Op3 {
+func (t *TranscriptFilter3) GetOp() TranscriptFilterOp3 {
 	if t == nil {
-		return Op3("")
+		return TranscriptFilterOp3("")
 	}
 	return t.Op
 }
@@ -408,17 +408,17 @@ func (t *TranscriptFilterBetween) GetValue() []float64 {
 	return t.Value
 }
 
-type Op2 string
+type TranscriptFilterOp2 string
 
 const (
-	Op2Eq  Op2 = "eq"
-	Op2Neq Op2 = "neq"
+	TranscriptFilterOp2Eq  TranscriptFilterOp2 = "eq"
+	TranscriptFilterOp2Neq TranscriptFilterOp2 = "neq"
 )
 
-func (e Op2) ToPointer() *Op2 {
+func (e TranscriptFilterOp2) ToPointer() *TranscriptFilterOp2 {
 	return &e
 }
-func (e *Op2) UnmarshalJSON(data []byte) error {
+func (e *TranscriptFilterOp2) UnmarshalJSON(data []byte) error {
 	var v string
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
@@ -427,10 +427,10 @@ func (e *Op2) UnmarshalJSON(data []byte) error {
 	case "eq":
 		fallthrough
 	case "neq":
-		*e = Op2(v)
+		*e = TranscriptFilterOp2(v)
 		return nil
 	default:
-		return fmt.Errorf("invalid value for Op2: %v", v)
+		return fmt.Errorf("invalid value for TranscriptFilterOp2: %v", v)
 	}
 }
 
@@ -614,7 +614,7 @@ func (u TranscriptFilterValue2) MarshalJSON() ([]byte, error) {
 
 type TranscriptFilter2 struct {
 	ID    string                 `json:"id"`
-	Op    Op2                    `json:"op"`
+	Op    TranscriptFilterOp2    `json:"op"`
 	Value TranscriptFilterValue2 `json:"value"`
 }
 
@@ -636,9 +636,9 @@ func (t *TranscriptFilter2) GetID() string {
 	return t.ID
 }
 
-func (t *TranscriptFilter2) GetOp() Op2 {
+func (t *TranscriptFilter2) GetOp() TranscriptFilterOp2 {
 	if t == nil {
-		return Op2("")
+		return TranscriptFilterOp2("")
 	}
 	return t.Op
 }
@@ -653,19 +653,19 @@ func (t *TranscriptFilter2) GetValue() TranscriptFilterValue2 {
 // #region class-body-transcriptfilter2
 // #endregion class-body-transcriptfilter2
 
-type Op1 string
+type TranscriptFilterOp1 string
 
 const (
-	Op1Gt  Op1 = "gt"
-	Op1Gte Op1 = "gte"
-	Op1Lt  Op1 = "lt"
-	Op1Lte Op1 = "lte"
+	TranscriptFilterOp1Gt  TranscriptFilterOp1 = "gt"
+	TranscriptFilterOp1Gte TranscriptFilterOp1 = "gte"
+	TranscriptFilterOp1Lt  TranscriptFilterOp1 = "lt"
+	TranscriptFilterOp1Lte TranscriptFilterOp1 = "lte"
 )
 
-func (e Op1) ToPointer() *Op1 {
+func (e TranscriptFilterOp1) ToPointer() *TranscriptFilterOp1 {
 	return &e
 }
-func (e *Op1) UnmarshalJSON(data []byte) error {
+func (e *TranscriptFilterOp1) UnmarshalJSON(data []byte) error {
 	var v string
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
@@ -678,17 +678,17 @@ func (e *Op1) UnmarshalJSON(data []byte) error {
 	case "lt":
 		fallthrough
 	case "lte":
-		*e = Op1(v)
+		*e = TranscriptFilterOp1(v)
 		return nil
 	default:
-		return fmt.Errorf("invalid value for Op1: %v", v)
+		return fmt.Errorf("invalid value for TranscriptFilterOp1: %v", v)
 	}
 }
 
 type TranscriptFilter1 struct {
-	ID    string  `json:"id"`
-	Op    Op1     `json:"op"`
-	Value float64 `json:"value"`
+	ID    string              `json:"id"`
+	Op    TranscriptFilterOp1 `json:"op"`
+	Value float64             `json:"value"`
 }
 
 func (t TranscriptFilter1) MarshalJSON() ([]byte, error) {
@@ -709,9 +709,9 @@ func (t *TranscriptFilter1) GetID() string {
 	return t.ID
 }
 
-func (t *TranscriptFilter1) GetOp() Op1 {
+func (t *TranscriptFilter1) GetOp() TranscriptFilterOp1 {
 	if t == nil {
-		return Op1("")
+		return TranscriptFilterOp1("")
 	}
 	return t.Op
 }
@@ -759,7 +759,7 @@ type TranscriptFilterUnion struct {
 func CreateTranscriptFilterUnionGt(gt TranscriptFilter1) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeGt
 
-	typStr := Op1(typ)
+	typStr := TranscriptFilterOp1(typ)
 	gt.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -771,7 +771,7 @@ func CreateTranscriptFilterUnionGt(gt TranscriptFilter1) TranscriptFilterUnion {
 func CreateTranscriptFilterUnionGte(gte TranscriptFilter1) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeGte
 
-	typStr := Op1(typ)
+	typStr := TranscriptFilterOp1(typ)
 	gte.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -783,7 +783,7 @@ func CreateTranscriptFilterUnionGte(gte TranscriptFilter1) TranscriptFilterUnion
 func CreateTranscriptFilterUnionLt(lt TranscriptFilter1) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeLt
 
-	typStr := Op1(typ)
+	typStr := TranscriptFilterOp1(typ)
 	lt.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -795,7 +795,7 @@ func CreateTranscriptFilterUnionLt(lt TranscriptFilter1) TranscriptFilterUnion {
 func CreateTranscriptFilterUnionLte(lte TranscriptFilter1) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeLte
 
-	typStr := Op1(typ)
+	typStr := TranscriptFilterOp1(typ)
 	lte.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -807,7 +807,7 @@ func CreateTranscriptFilterUnionLte(lte TranscriptFilter1) TranscriptFilterUnion
 func CreateTranscriptFilterUnionEq(eq TranscriptFilter2) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeEq
 
-	typStr := Op2(typ)
+	typStr := TranscriptFilterOp2(typ)
 	eq.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -819,7 +819,7 @@ func CreateTranscriptFilterUnionEq(eq TranscriptFilter2) TranscriptFilterUnion {
 func CreateTranscriptFilterUnionNeq(neq TranscriptFilter2) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeNeq
 
-	typStr := Op2(typ)
+	typStr := TranscriptFilterOp2(typ)
 	neq.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -843,7 +843,7 @@ func CreateTranscriptFilterUnionBetween(between TranscriptFilterBetween) Transcr
 func CreateTranscriptFilterUnionIn(in TranscriptFilter3) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeIn
 
-	typStr := Op3(typ)
+	typStr := TranscriptFilterOp3(typ)
 	in.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -855,7 +855,7 @@ func CreateTranscriptFilterUnionIn(in TranscriptFilter3) TranscriptFilterUnion {
 func CreateTranscriptFilterUnionNin(nin TranscriptFilter3) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeNin
 
-	typStr := Op3(typ)
+	typStr := TranscriptFilterOp3(typ)
 	nin.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -879,7 +879,7 @@ func CreateTranscriptFilterUnionContains(contains TranscriptFilterContains) Tran
 func CreateTranscriptFilterUnionExists(exists TranscriptFilter4) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeExists
 
-	typStr := Op4(typ)
+	typStr := TranscriptFilterOp4(typ)
 	exists.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -891,7 +891,7 @@ func CreateTranscriptFilterUnionExists(exists TranscriptFilter4) TranscriptFilte
 func CreateTranscriptFilterUnionNotExists(notExists TranscriptFilter4) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeNotExists
 
-	typStr := Op4(typ)
+	typStr := TranscriptFilterOp4(typ)
 	notExists.Op = typStr
 
 	return TranscriptFilterUnion{
@@ -903,7 +903,7 @@ func CreateTranscriptFilterUnionNotExists(notExists TranscriptFilter4) Transcrip
 func CreateTranscriptFilterUnionJSONContains(jsonContains TranscriptFilterJSONContains) TranscriptFilterUnion {
 	typ := TranscriptFilterUnionTypeJSONContains
 
-	typStr := OpJSONContains(typ)
+	typStr := TranscriptFilterOpJSONContains(typ)
 	jsonContains.Op = typStr
 
 	return TranscriptFilterUnion{

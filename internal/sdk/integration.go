@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Integration - Connect integrations and use their tools
 type Integration struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

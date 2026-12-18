@@ -255,3 +255,38 @@ func TestSimilarFlags(t *testing.T) {
 		t.Error("levenshtein")
 	}
 }
+
+// A flag that doesn't parse stops cobra before PersistentPreRunE, which
+// applies --agent-mode; the error still shows in the mode the line asked for.
+func TestAFlagErrorFollowsAgentModeOnTheLine(t *testing.T) {
+	isolate(t)
+	// The agents' variables (output/agentmode.go), so a test run by one
+	// starts outside agent mode.
+	for _, name := range []string{"CLAUDECODE", "CLAUDE_CODE", "CURSOR_AGENT", "CODEX", "AIDER", "CLINE", "WINDSURF_AGENT", "GITHUB_COPILOT", "AMAZON_Q", "GEMINI_CODE_ASSIST", "SRC_CODY"} {
+		t.Setenv(name, "")
+	}
+	for _, tc := range []struct {
+		env   string
+		args  []string
+		agent bool
+	}{
+		{"", []string{"workspace", "list", "--agent-mode", "--nosuch"}, true},
+		{"", []string{"workspace", "list", "--nosuch", "--agent-mode"}, true},
+		{"1", []string{"workspace", "list", "--agent-mode=false", "--nosuch"}, false},
+		{"", []string{"workspace", "list", "--nosuch"}, false},
+	} {
+		t.Setenv("FORCE_AGENT_MODE", tc.env)
+		root := testRoot(t)
+		var stderr bytes.Buffer
+		root.SetErr(&stderr)
+		root.SetOut(&stderr)
+		root.SetArgs(tc.args)
+		output.InitAgentMode(root) // as Execute does, from the environment alone
+		if err := execute(root, tc.args); err == nil || err.Error() != "" {
+			t.Fatalf("%q: want the error reported, got %v", tc.args, err)
+		}
+		if got := strings.HasPrefix(strings.TrimSpace(stderr.String()), "{"); got != tc.agent {
+			t.Errorf("%q with FORCE_AGENT_MODE=%q: JSON=%v, want %v\n%s", tc.args, tc.env, got, tc.agent, stderr.String())
+		}
+	}
+}

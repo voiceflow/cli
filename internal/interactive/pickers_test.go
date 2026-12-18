@@ -494,3 +494,24 @@ func TestAMissingParentStopsInsteadOfAsking(t *testing.T) {
 		t.Error("the project should no longer be current")
 	}
 }
+
+// Ctrl-C while a list loads stops the pick; it doesn't fall back to typing
+// the ID, as a list that failed does.
+func TestACanceledListStopsThePick(t *testing.T) {
+	isolatePicks(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	RegisterPicker("project-id", Picker{Noun: "project", Plural: "projects",
+		List: func(ctx context.Context, _ *cobra.Command, _ map[string]string) ([]Choice, error) {
+			cancel() // Ctrl-C arrives while the request is in flight
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}})
+	s := newSession("get", "project-id")
+	s.cmd.SetContext(ctx)
+	if _, err := s.pick("project-id", pickers["project-id"], nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
+	}
+	if len(s.asked) > 0 {
+		t.Errorf("asked for %v after Ctrl-C", s.asked)
+	}
+}

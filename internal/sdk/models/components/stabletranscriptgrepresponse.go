@@ -3,10 +3,6 @@
 
 package components
 
-import (
-	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-)
-
 type StableTranscriptGrepResponse struct {
 	Pattern string `json:"pattern"`
 	// Transcripts scanned.
@@ -23,17 +19,6 @@ type StableTranscriptGrepResponse struct {
 	// The pattern ran as plain text; `note` says why.
 	LiteralText *bool                     `json:"literalText,omitzero"`
 	Hits        []StableTranscriptGrepHit `json:"hits"`
-}
-
-func (s StableTranscriptGrepResponse) MarshalJSON() ([]byte, error) {
-	return utils.MarshalJSON(s, "", false)
-}
-
-func (s *StableTranscriptGrepResponse) UnmarshalJSON(data []byte) error {
-	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
-		return err
-	}
-	return nil
 }
 
 func (s *StableTranscriptGrepResponse) GetPattern() string {

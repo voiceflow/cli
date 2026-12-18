@@ -286,7 +286,7 @@ func TestRequestsThatGotNoAnswer(t *testing.T) {
 		err             error
 		typ, title, why string
 	}{
-		"timeout": {wrap(context.DeadlineExceeded), "timeout", "timed out", "took too long"},
+		"timeout": {wrap(context.DeadlineExceeded), "connection_error", "timed out", "took too long"},
 		"dns": {wrap(&net.OpError{Op: "dial", Err: &net.DNSError{Name: "api.example.com", Err: "no such host"}}),
 			"connection_error", "couldn't reach Voiceflow", "Couldn't look up api.example.com"},
 		"refused": {wrap(&net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}),
@@ -318,7 +318,7 @@ func TestRequestsThatGotNoAnswer(t *testing.T) {
 
 	// A body read cut off by --timeout carries no URL: the setting's value is named instead.
 	cutOff := fmt.Errorf("reading the response: %w", context.DeadlineExceeded)
-	if x := ExplainError(cmd, cutOff); x.Type != "timeout" || !strings.Contains(strings.Join(x.Next, "\n"), "Check the server URL https://api.example.com, which comes from --server-url") {
+	if x := ExplainError(cmd, cutOff); x.Type != "connection_error" || !strings.Contains(strings.Join(x.Next, "\n"), "Check the server URL https://api.example.com, which comes from --server-url") {
 		t.Errorf("got %+v, want a timeout naming the server URL", x)
 	}
 }

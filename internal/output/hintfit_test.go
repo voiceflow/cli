@@ -12,9 +12,9 @@ import (
 	"github.com/voiceflow/cli/internal/session"
 )
 
-// scoped is 'vf <name>' with create, get, list and verbs, each taking -p, -e
+// scopedCmd is 'vf <name>' with create, get, list and verbs, each taking -p, -e
 // and --<name>-id, with flags set on the command returned.
-func scoped(t *testing.T, name, verb string, set map[string]string, more ...string) *cobra.Command {
+func scopedCmd(t *testing.T, name, verb string, set map[string]string, more ...string) *cobra.Command {
 	t.Helper()
 	session.Stop()
 	root := &cobra.Command{Use: "vf"}
@@ -44,7 +44,7 @@ func scoped(t *testing.T, name, verb string, set map[string]string, more ...stri
 // `event get --event-id <typo>` says to check --event-id, and the list it
 // points to runs when pasted.
 func TestANotFoundNamesTheIDOfWhatWasLookedUp(t *testing.T) {
-	cmd := scoped(t, "event", "get", map[string]string{"event-id": "ev1", "project-id": "p1", "environment-alias": "main"})
+	cmd := scopedCmd(t, "event", "get", map[string]string{"event-id": "ev1", "project-id": "p1", "environment-alias": "main"})
 	x := ExplainError(cmd, apiError(404, `{"message":"No event exists with ID ev1"}`, nil))
 	if want := "Check --event-id ev1: it may be wrong, or not be in --project-id p1, --environment-alias main."; strings.Join(x.Why, " ") != want {
 		t.Errorf("why = %q\nwant %q", x.Why, want)
@@ -56,7 +56,7 @@ func TestANotFoundNamesTheIDOfWhatWasLookedUp(t *testing.T) {
 
 // "Cannot PATCH /…" is a route the server doesn't have: no ID is blamed.
 func TestAMissingRouteIsNotAWrongID(t *testing.T) {
-	cmd := scoped(t, "function", "patch-code", map[string]string{"function-id": "f1", "project-id": "p1"}, "patch-code")
+	cmd := scopedCmd(t, "function", "patch-code", map[string]string{"function-id": "f1", "project-id": "p1"}, "patch-code")
 	x := ExplainError(cmd, apiError(404, `{"message":"Cannot PATCH /v1/stable/function/f1/code?projectID=p1","error":"Not Found","statusCode":404}`, nil))
 	all := joined(x)
 	if x.Type != "unsupported_command" || !strings.Contains(all, "no PATCH /v1/stable/function/f1/code route") || strings.Contains(all, "Check --") {
@@ -67,7 +67,7 @@ func TestAMissingRouteIsNotAWrongID(t *testing.T) {
 // A 500 that says what's wrong with the input doesn't say to retry; one
 // that says nothing, or something passing, still does.
 func TestAServerErrorThatNamesTheInputIsntRetried(t *testing.T) {
-	cmd := scoped(t, "secret", "create", nil)
+	cmd := scopedCmd(t, "secret", "create", nil)
 	cases := map[string]bool{
 		`{"message":"Could not resolve 'nope' environment alias. There is no environment or version under that alias."}`: false,
 		`{"message":"Internal server error"}`:      true,
@@ -84,7 +84,7 @@ func TestAServerErrorThatNamesTheInputIsntRetried(t *testing.T) {
 // A 409 or 403 with a reason of its own isn't explained as a taken name or
 // missing access, and an MCP tool it names becomes the vf command.
 func TestAReasonOfTheServersOwnIsntContradicted(t *testing.T) {
-	cmd := scoped(t, "agent", "patch-instructions", nil, "patch-instructions", "search-instructions")
+	cmd := scopedCmd(t, "agent", "patch-instructions", nil, "patch-instructions", "search-instructions")
 	x := ExplainError(cmd, apiError(409, `{"message":"oldString was not found in the current text. Nothing was written. Use search_instructions to find the exact wording."}`, nil))
 	all := joined(x)
 	if strings.Contains(all, "already taken") || strings.Contains(all, "different name") {
@@ -94,7 +94,7 @@ func TestAReasonOfTheServersOwnIsntContradicted(t *testing.T) {
 		t.Errorf("message = %q", x.Message)
 	}
 
-	x = ExplainError(scoped(t, "environment", "delete", nil, "delete"), apiError(403, `{"message":"Main environment cannot be deleted."}`, nil))
+	x = ExplainError(scopedCmd(t, "environment", "delete", nil, "delete"), apiError(403, `{"message":"Main environment cannot be deleted."}`, nil))
 	if all := joined(x); strings.Contains(all, "isn't allowed") || strings.Contains(all, "vf workspace list") {
 		t.Errorf("403 blames access:\n%s", all)
 	}
@@ -109,13 +109,13 @@ func TestAReasonOfTheServersOwnIsntContradicted(t *testing.T) {
 // After `event create -p p1 -e main`, `vf event get --event-id ev1` would
 // ask for a project: the tips carry -p and -e.
 func TestNextStepsCarryTheScopeFlags(t *testing.T) {
-	cmd := scoped(t, "event", "create", map[string]string{"project-id": "p1", "environment-alias": "main"})
+	cmd := scopedCmd(t, "event", "create", map[string]string{"project-id": "p1", "environment-alias": "main"})
 	var got []string
 	for _, tip := range nextSteps(cmd, "event", "ev1") {
 		got = append(got, tip.Command)
 	}
 	want := []string{
-		"vf event get --event-id ev1 --project-id p1 --environment-alias main",
+		"vf event get --project-id p1 --environment-alias main --event-id ev1",
 		"vf event list --project-id p1 --environment-alias main",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

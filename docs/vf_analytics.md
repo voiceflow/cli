@@ -36,5 +36,5 @@ vf analytics [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
-* [vf analytics query](vf_analytics_query.md)	 - Query calls, token use, and tool and document use
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
+* [vf analytics query](vf_analytics_query.md)	 - Query calls, token use, tool and document use, and topics

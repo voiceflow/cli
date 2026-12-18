@@ -9,8 +9,8 @@ sources:
             - 1.0.0
     Voiceflow:
         sourceNamespace: cli
-        sourceRevisionDigest: sha256:d59f223db74959e33de14b13968490a34362cc46de6ad48bfd1f82509e10e967
-        sourceBlobDigest: sha256:9df4d295d20184c05414458b4c3fcdb56e12bbe1144d2cb6bda21e8498708944
+        sourceRevisionDigest: sha256:0680f8b83da8991445a75e544ff0f043566a5f4fe3c64a4298135d4c7bc96db8
+        sourceBlobDigest: sha256:d073452244aefc409d7c15d8d94ac4c6adda8563c97c02da94948fdad67968cf
         tags:
             - latest
             - 1.0.0
@@ -18,8 +18,8 @@ targets:
     voiceflow-sdk:
         source: Voiceflow
         sourceNamespace: cli
-        sourceRevisionDigest: sha256:d59f223db74959e33de14b13968490a34362cc46de6ad48bfd1f82509e10e967
-        sourceBlobDigest: sha256:9df4d295d20184c05414458b4c3fcdb56e12bbe1144d2cb6bda21e8498708944
+        sourceRevisionDigest: sha256:0680f8b83da8991445a75e544ff0f043566a5f4fe3c64a4298135d4c7bc96db8
+        sourceBlobDigest: sha256:d073452244aefc409d7c15d8d94ac4c6adda8563c97c02da94948fdad67968cf
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: 1.796.2
@@ -27,6 +27,9 @@ workflow:
         Voiceflow:
             inputs:
                 - location: ./openapi.stable.json
+            overlays:
+                - location: ./.speakeasy/overlays/optional-literal-flags.yaml
+                - location: ./.speakeasy/overlays/help-text.yaml
             transformations:
                 - filterOperations:
                     operations: StableEnvironmentController_export

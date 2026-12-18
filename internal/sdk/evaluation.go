@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Evaluation - Create and run evaluations that score transcripts
 type Evaluation struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

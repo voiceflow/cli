@@ -33,7 +33,7 @@ func TestACanceledRequestIsNotANetworkFailure(t *testing.T) {
 
 	// A request cut off by --timeout still times out.
 	deadline := &url.Error{Op: "Get", URL: "https://api.voiceflow.com/v2/x", Err: context.DeadlineExceeded}
-	if x := ExplainError(cmd, deadline); x.Type != "timeout" {
+	if x := ExplainError(cmd, deadline); x.Type != "connection_error" || !strings.HasSuffix(x.Title, "timed out") {
 		t.Errorf("a timeout reads as %q", x.Type)
 	}
 }

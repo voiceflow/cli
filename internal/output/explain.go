@@ -421,7 +421,9 @@ func explainTransport(cmd *cobra.Command, err error) (Explanation, bool) {
 		x.Why = []string{"Voiceflow's answer wasn't in the shape this version of vf expects (" + lastCause(msg) + ")."}
 		x.Next = []string{"Run it again; if it keeps happening, update vf: `" + updateCommand + "`", "`--debug` shows the raw response"}
 	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()):
-		x.Type = "timeout"
+		// Still a connection_error, as before vf explained errors: agents
+		// (voiceflow/agent-plugins) retry a connection_error, and a timeout
+		// is worth retrying.
 		x.Title = action(cmd) + " · timed out"
 		if limit, _ := flagutil.GetStringFlag(cmd, "timeout"); limit != "" {
 			x.Why = []string{"Voiceflow didn't answer within --timeout " + limit + "."}
