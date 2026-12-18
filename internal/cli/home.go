@@ -227,6 +227,12 @@ func use(cmd *cobra.Command, u *ui.UI, args []string) {
 		fmt.Fprintln(os.Stderr, u.Status(ui.StatusDone, "Nothing is current now: commands ask again"))
 	case len(args) == 1 && useLevels[args[0]] != "":
 		output.ResetAgentMode()
+		// As runLine does: Ctrl-C while the list loads brings the prompt back.
+		ctx, stop := interruptible()
+		defer stop()
+		outer := cmd.Context()
+		cmd.SetContext(ctx)
+		defer cmd.SetContext(outer)
 		it, err := interactive.PickCurrent(cmd, useLevels[args[0]])
 		switch {
 		case err != nil && (errors.Is(err, huh.ErrUserAborted) || errors.Is(err, context.Canceled)):
