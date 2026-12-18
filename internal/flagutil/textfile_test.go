@@ -98,19 +98,20 @@ func TestATextFlagRefusesAFileThatIsntText(t *testing.T) {
 	}
 }
 
-// A JSON flag's file is text, sent as a JSON string: a file holding null
-// doesn't clear the field, and one holding "Be brief." keeps its quotes.
-// Typed on the command line, the value is still read as JSON.
+// A JSON flag that takes a string gets its file's text as a JSON string: a
+// file holding null doesn't clear the field, and one holding "Be brief."
+// keeps its quotes. Typed on the command line, the value is still read as
+// JSON, and so is the file of a JSON flag that takes an object or a list.
 func TestAJSONFlagsFileIsSentAsText(t *testing.T) {
 	dir := t.TempDir()
-	cases := map[string]string{"null": `"null"`, `"Be brief."`: `"\"Be brief.\""`, "Be brief.\n": `"Be brief.\n"`}
-	for text, want := range cases {
+	texts := map[string]string{"null": `"null"`, `"Be brief."`: `"\"Be brief.\""`, "Be brief.\n": `"Be brief.\n"`}
+	for text, want := range texts {
 		file := filepath.Join(dir, "instructions.txt")
 		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		cmd := textCommand("")
-		_ = cmd.Flags().SetAnnotation("prompt", TakesJSON, []string{""})
+		_ = cmd.Flags().SetAnnotation("prompt", TakesJSON, []string{`"<value>"`})
 		if err := cmd.Flags().Set("prompt", "@"+file); err != nil {
 			t.Fatal(err)
 		}
@@ -118,8 +119,22 @@ func TestAJSONFlagsFileIsSentAsText(t *testing.T) {
 			t.Errorf("a file holding %q: got %s, want %s", text, got, want)
 		}
 	}
+	// A JSON flag that takes an object or a list reads its file as JSON.
+	file := filepath.Join(dir, "cases.json")
+	if err := os.WriteFile(file, []byte(`[{"name":"a"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := textCommand("")
+	_ = cases.Flags().SetAnnotation("prompt", TakesJSON, []string{`[{"name":"<name>"}]`})
+	if err := cases.Flags().Set("prompt", "@"+file); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := GetStringFlag(cases, "prompt"); got != `[{"name":"a"}]` {
+		t.Errorf("a list's file: got %s, want it as written", got)
+	}
+
 	cmd := textCommand("")
-	_ = cmd.Flags().SetAnnotation("prompt", TakesJSON, []string{""})
+	_ = cmd.Flags().SetAnnotation("prompt", TakesJSON, []string{`"<value>"`})
 	if err := cmd.Flags().Set("prompt", "null"); err != nil {
 		t.Fatal(err)
 	}
