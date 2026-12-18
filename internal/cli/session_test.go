@@ -52,6 +52,9 @@ type sessionAPI struct {
 	evaluations string
 	evalLists   int
 	evalStatus  int
+	// evalDelay holds the evaluation list's answer back, so it comes after
+	// the end and the transcript search.
+	evalDelay time.Duration
 	// stale has a text turn answer needsRecompile: an edit vf didn't make.
 	stale bool
 	// ctrlC names requests ("compile", "text") during which the person
@@ -215,8 +218,9 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/v2/stable/evaluation" && r.Method == http.MethodGet:
 		api.mu.Lock()
 		api.evalLists++
-		answer, status := api.evaluations, api.evalStatus
+		answer, status, delay := api.evaluations, api.evalStatus, api.evalDelay
 		api.mu.Unlock()
+		time.Sleep(delay)
 		if status != 0 {
 			w.WriteHeader(status)
 			io.WriteString(w, `{"message":"Something went wrong"}`)

@@ -209,8 +209,11 @@ func lookUpEvaluations(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operation
 		ok   bool
 	}
 	done := make(chan found, 1)
+	// The context now, before the goroutine: the chat's /end puts cmd's
+	// context back (catchCtrlC) while this may still run.
+	parent := ui.WithSpinning(cmd.Context())
 	go func() {
-		ctx, cancel := context.WithTimeout(ui.WithSpinning(cmd.Context()), evaluationsWait)
+		ctx, cancel := context.WithTimeout(parent, evaluationsWait)
 		defer cancel()
 		res, err := s.Evaluation.List(ctx, operations.StableEvaluationControllerListV2Request{ProjectID: projectID}, opts...)
 		if err != nil || res == nil {

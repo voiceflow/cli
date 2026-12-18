@@ -320,3 +320,21 @@ func TestAChatsEndSkipsAnEarlierTranscriptOfTheID(t *testing.T) {
 		t.Errorf("/end took the earlier conversation's transcript:\n%s%s", out, errOut)
 	}
 }
+
+// /end's Next names the project's one evaluation even when its list comes
+// back after the end and the transcript search: the list isn't canceled
+// with the chat's Ctrl-C context before the Next line reads it.
+func TestAChatsEndWaitsForTheEvaluationList(t *testing.T) {
+	api := newSessionAPI(t)
+	api.searches = []string{searchAnswer(searchRow{"t-1", "s-chat0003", 0})}
+	api.evaluations = `{"evaluations":[{"id":"ev-polite","name":"Polite","type":"boolean","enabled":true,"default":false,"description":null}]}`
+	api.evalDelay = 300 * time.Millisecond
+	typing(t, "/end")
+	out, errOut, err := api.session(t.TempDir(), false, "start", "-s", "s-chat0003")
+	if err != nil {
+		t.Fatalf("%v\n%s%s", err, out, errOut)
+	}
+	if !strings.Contains(errOut, "vf evaluation run -e ev-polite -t t-1") {
+		t.Errorf("Next should name the evaluation:\n%s%s", out, errOut)
+	}
+}

@@ -94,11 +94,14 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 			stop := catchCtrlC(cmd)
 			evals := lookUpEvaluations(cmd, s, opts, scope.ProjectID) // sessionend.go: for the Next line
 			_, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with /end in vf session", "")
-			stop()
 			if err != nil {
+				stop()
 				return err
 			}
+			// Stopped once the Next line has its evaluations: the list goes
+			// with the Ctrl-C context, which stop cancels.
 			sayEnded(cmd, scope, rec.ID, transcript, evals)
+			stop()
 			return nil
 		case said == newCommand:
 			stop := catchCtrlC(cmd)
@@ -127,6 +130,7 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 			if err == nil && t.ended() {
 				// The agent ended the conversation: it answers nothing more.
 				sayEnded(cmd, scope, rec.ID, "", lookUpEvaluations(cmd, s, opts, scope.ProjectID))
+				stop()
 				return nil
 			}
 		}

@@ -181,7 +181,7 @@ func talk(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 	if t, err = takeTurn(cmd, s, opts, wait, req); err != nil {
 		return nil, nil, err
 	}
-	t.ranEdit = compiles && !starts
+	t.ranEdit = compiles && !starts && wait.compiled > 0 // a key that may not compile ran the last build, and was told so
 	if !client.IsDryRun(cmd) && (t.ended() || actionType(req.Body.Action) == "end") {
 		// Its conversation answers nothing more: the next send starts a
 		// fresh one. The record stays, for its transcript.
