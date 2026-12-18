@@ -80,7 +80,8 @@ cp .speakeasy/out.openapi.yaml openapi.stable.json
 if [ "$mode" = probe ]; then
   # Every group, including the parents that only hold subgroups (billing,
   # analytics), gets a command, and the root and every group new help text.
-  groups=$(grep -oE 'x-speakeasy-group: [a-z.-]+' .speakeasy/out.openapi.yaml | awk '{
+  # Speakeasy writes the group quoted or bare, depending on the spec it read.
+  groups=$(grep -oE 'x-speakeasy-group: "?[a-z.-]+' .speakeasy/out.openapi.yaml | tr -d '"' | awk '{
     n = split($2, part, ".")
     name = ""
     for (i = 1; i <= n; i++) { name = name (i > 1 ? "." : "") part[i]; print name }
