@@ -133,3 +133,25 @@ func TestATableShowsTheMemberOfAUnionResponse(t *testing.T) {
 		t.Errorf("didn't show the summary:\n%s", out)
 	}
 }
+
+// `tool create` answers {"tool": {...}, "unresolvedReferences": []}: with no
+// references, the table shows the tool, not "(empty)" and the tool's name
+// under it. With some, it shows them and names the tool.
+func TestATableShowsTheRecordBesideAnEmptyList(t *testing.T) {
+	tool := components.CreateStableToolAttachmentV2API(components.StableToolAttachmentV2API{ID: "tool-api"})
+	out, err := table(t, &components.StableToolResponseV2{Tool: tool})
+	if err != nil || !strings.Contains(out, "tool-api") || strings.Contains(out, "(empty)") {
+		t.Errorf("got %v:\n%s", err, out)
+	}
+	out, err = table(t, &components.StableToolResponseV2{Tool: tool, UnresolvedReferences: []components.StableUnresolvedReference{{}}})
+	if err != nil || !strings.Contains(out, "Not shown: tool,") {
+		t.Errorf("with references, got %v:\n%s", err, out)
+	}
+	type withRecord struct {
+		Runs  []components.StableEnvironment `json:"runs"`
+		Suite *components.StableEnvironment  `json:"suite"`
+	}
+	if out, err := table(t, withRecord{}); err != nil || !strings.Contains(out, "(empty)") {
+		t.Errorf("an empty list and no record: got %v:\n%s", err, out)
+	}
+}

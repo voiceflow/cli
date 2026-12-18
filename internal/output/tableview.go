@@ -69,6 +69,11 @@ func printTableOf(out io.Writer, content any) error {
 			names[i] = jsonName(v.Type().Field(field))
 		}
 		return fmt.Errorf("-o table shows one list, and this response holds %d: %s. Use -o json or -o yaml to see them all", len(filled), strings.Join(names, ", "))
+	case len(filled) == 0 && len(records) == 1 && len(plain) == 0 && (len(lists) == 0 || !v.Field(records[0]).IsZero()):
+		// A wrapper around one record, or one beside lists that are all
+		// empty, such as `tool create`'s unresolvedReferences: the record is
+		// what was asked for.
+		return printTableOf(out, v.Field(records[0]).Interface())
 	case len(lists) > 0:
 		// The one list with rows, or with none, the first: the others are
 		// empty, so nothing is left out.
@@ -87,8 +92,6 @@ func printTableOf(out io.Writer, content any) error {
 		}
 		notShown(out, v, records)
 		return nil
-	case len(records) == 1 && len(plain) == 0:
-		return printTableOf(out, v.Field(records[0]).Interface())
 	}
 	if err := tableError(printTable(out, content)); err != nil {
 		return err
