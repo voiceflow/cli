@@ -140,7 +140,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if args[0] == "use" {
 			use(ctx, cmd, u, args[1:])
 		} else {
-			runLine(ctx, u, append(append([]string(nil), globals...), args...))
+			runLine(ctx, u, globals, args)
 		}
 		done()
 		state = signInState(cmd) // a line may have signed in or out
@@ -173,9 +173,11 @@ func sessionFlags(root *cobra.Command) []string {
 
 // runLine runs one line as its own vf invocation: a fresh command tree, with
 // the agent mode and config of the last line cleared, so no flag or setting
-// leaks from one line into the next. Errors print as main prints them, and
-// help is the prompt's shorter help (prompt_help.go). Ctrl-C cancels ctx.
-func runLine(ctx context.Context, u *ui.UI, args []string) {
+// leaks from one line into the next. globals, the flags vf was opened with,
+// come first. Errors print as main prints them, and help is the prompt's
+// shorter help (prompt_help.go). Ctrl-C cancels ctx.
+func runLine(ctx context.Context, u *ui.UI, globals, line []string) {
+	args := append(append([]string(nil), globals...), line...)
 	output.ResetAgentMode()
 	output.SetFold(foldLines()) // a result taller than the screen folds (output/fold.go)
 	defer output.SetFold(0)
@@ -191,8 +193,15 @@ func runLine(ctx context.Context, u *ui.UI, args []string) {
 		return
 	}
 	setPromptHelp(root, u)
+	args = bareMeansTrue(root, args) // truefalse.go: a bare --overwrite means true
 	root.SetArgs(args)
 	if cmd, err := unknownSubcommand(root, args); err != nil {
+		_ = renderError(cmd, err)
+		return
+	}
+	// Only the line's own flags: one it sets again over a flag vf was
+	// opened with wins (sessionFlags), and isn't given twice.
+	if cmd, err := repeatedFlag(root, line); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
 		_ = renderError(cmd, err)
 		return
 	}
@@ -272,14 +281,14 @@ func showCurrent(u *ui.UI) {
 		}
 	}
 	if len(rows) == 0 {
-		fmt.Fprintln(os.Stderr, u.Muted("Nothing is current yet. Create or pick a workspace or project, and later commands use it; or ")+u.Accent("use project")+u.Muted(" to pick one now."))
+		fmt.Fprintln(os.Stderr, u.Fit(u.Muted("Nothing is current yet. Create or pick a workspace or project, and later commands use it; or ")+u.Accent("use project")+u.Muted(" to pick one now."), 0)) // ui/wrap.go: breaks between words
 		return
 	}
 	fmt.Fprintln(os.Stderr, u.Bold("Current:"))
 	for _, r := range rows {
 		fmt.Fprintln(os.Stderr, r)
 	}
-	fmt.Fprintln(os.Stderr, u.Muted("Commands that need one use these. ")+u.Accent("use project")+u.Muted(" changes the project, ")+u.Accent("use clear")+u.Muted(" drops them."))
+	fmt.Fprintln(os.Stderr, u.Fit(u.Muted("Commands that need one use these. ")+u.Accent("use project")+u.Muted(" changes the project, ")+u.Accent("use clear")+u.Muted(" drops them."), 0))
 }
 
 // foldLines is how many lines of a result show before the rest folds away:

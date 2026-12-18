@@ -116,12 +116,24 @@ func nextPage(cmd *cobra.Command, page *components.StableInstructionsReadRespons
 	return strings.Join(append(parts, "--offset", strconv.FormatInt(*page.NextOffset, 10)), " ")
 }
 
-func quoteArg(s string) string {
-	if s != "" && !strings.ContainsAny(s, " \t\"'\\$`") {
+func quoteArg(s string) string { return ShellArg(s) }
+
+// ShellArg is s as one word a shell reads back as s: as it is when it can
+// be, in double quotes otherwise, with \, ", $ and ` escaped so nothing in
+// it is expanded. strconv.Quote escapes only the first two: --user-id
+// "u$HOME" would name another user, and "a`id`b" run id.
+func ShellArg(s string) string {
+	if s != "" && shellPlain.MatchString(s) {
 		return s
 	}
-	return strconv.Quote(s)
+	return `"` + shellEscapes.Replace(s) + `"`
 }
+
+// shellEscapes are what a shell reads inside double quotes.
+var shellEscapes = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `$`, `\$`, "`", "\\`")
+
+// shellPlain is a word a shell reads as it is.
+var shellPlain = regexp.MustCompile(`^[A-Za-z0-9_./:@%+=,-]+$`)
 
 func plural(n int64, noun string) string {
 	if n == 1 {

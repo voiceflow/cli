@@ -148,6 +148,8 @@ func ValidateGlobalServerName(cmd *cobra.Command, validNames map[string]string) 
 
 // Result formats and outputs the response based on the --output-format flag.
 func Result(cmd *cobra.Command, res interface{}) (err error) {
+	defer strictVerdict(cmd, res)(&err) // strict.go: --strict fails a write whose {tokens} didn't bind, once it has printed
+
 	defer afterResult(cmd, res)()  // created.go: what was made, then what to do next
 	out, done := ResultWriter(cmd) // fold.go: folds a long result inside the home prompt
 	defer done()
@@ -285,7 +287,10 @@ func Result(cmd *cobra.Command, res interface{}) (err error) {
 		if writeDone(cmd, out, content) { // done.go: an update's or a delete's message, as a ✓ line
 			return nil
 		}
-		if err := prettyPrint(out, content, colorize); err != nil {
+		if writeListTable(cmd, out, content) { // listtable.go: document list at a terminal, a line per document
+			return nil
+		}
+		if err := prettyPrintFor(cmd, out, content, colorize); err != nil { // prettywrap.go: a long value breaks between words at a terminal
 			return err
 		}
 	}
@@ -392,6 +397,9 @@ func Error(cmd *cobra.Command, err error) error {
 	// A dry run's stand-in response is not an API error. See dryrun.go.
 	if isAboutDryRunResponse(cmd, err) {
 		return nil
+	}
+	if printed, perr := printUndecoded(cmd, err); printed { // undecoded.go: a read's answer vf's types can't hold prints as sent
+		return perr
 	}
 
 	format := resolveOutputFormat(cmd)

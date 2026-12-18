@@ -97,7 +97,7 @@ func TestAMissingFlagSaysWhereItsValueComesFrom(t *testing.T) {
 	}
 	x := explainCLIError(get, errors.New("missing required flag: --project-id"))
 	all := explained(x)
-	for _, want := range []string{"vf project get needs --project-id", "--no-interactive is set", "`vf project list` shows the values it takes", "Pass it: `vf project get --project-id <value>`"} {
+	for _, want := range []string{"vf project get needs --project-id", "--no-interactive is set", "`vf project list --workspace-id <value>` shows the values it takes", "Pass it: `vf project get --project-id <value>`"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in:\n%s", want, all)
 		}

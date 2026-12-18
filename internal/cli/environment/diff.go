@@ -30,6 +30,7 @@ func initDiffCmd(parent *cobra.Command) error {
 		RunE:    runDiffCmd,
 	}
 	flagutil.RegisterFlags(cmd, diffCmdMeta)
+	sayWhatDiffCovers(cmd) // diffcoverage.go: help says the global prompt isn't compared
 	if err := flagutil.ValidateMeta[operations.StableEnvironmentControllerDiffRequest](diffCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for diff: %w", err)
 	}
@@ -75,9 +76,9 @@ func runDiffCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
-	if err := output.Result(cmd, res); err != nil {
+	if err := output.Result(cmd, withCoverage(cmd, res)); err != nil { // diffcoverage.go: JSON and agent output say what wasn't compared
 		return err
 	}
-	sayNoDifferences(cmd, res) // nodiff.go: a diff that found nothing says so
+	sayWhatWasCompared(cmd, res) // diffcoverage.go: no differences in resources, and the prompt not compared
 	return nil
 }

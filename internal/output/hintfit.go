@@ -181,7 +181,7 @@ func withScope(cmd *cobra.Command, next string) string {
 		}
 		next += " --" + name + " " + quoteArg(f.Value.String())
 	}
-	return next
+	return next + stillNeeded(cmd, target, next) // nextneeds.go: and what else target requires
 }
 
 // parentIDs are the ID flags, other than the scope flags, that cmd was given

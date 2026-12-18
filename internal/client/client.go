@@ -50,6 +50,7 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	// newHTTPClient keeps stored credentials from following redirects off
 	// Voiceflow, in test mode too. See credscope.go.
 	httpClient := newHTTPClient(cmd)
+	httpClient = WrapClientToKeepAnswers(httpClient)       // keepanswer.go: a read's answer the SDK can't decode still prints
 	httpClient = WrapClientForTimeout(httpClient, timeout) // timeout.go: --timeout covers reading the response too
 	httpClient = WrapClientForSpinner(cmd, httpClient)     // spinner.go: ✻ while a request is in flight
 	httpClient = WrapClientForDiagnostics(cmd, httpClient)

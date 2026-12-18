@@ -65,7 +65,7 @@ func bare(help string) bool {
 // core is help usage without "[required]", how to pass a list, and how to
 // give text from a file (flagutil/textfile.go).
 func core(help string) string {
-	help = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(help), flagutil.TextHelp))
+	help = strings.Join(strings.Fields(strings.NewReplacer(flagutil.TextHelp, "", flagutil.SecretHelp, "").Replace(help)), " ") // ahead of [required], too
 	for _, how := range listHow {
 		help = strings.TrimSpace(strings.TrimSuffix(help, how))
 	}
