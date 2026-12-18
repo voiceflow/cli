@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -114,5 +116,37 @@ func TestJSONErrorKeys(t *testing.T) {
 	}
 	if m["error"] != "Couldn't get project · timed out" {
 		t.Errorf("error = %v", m["error"])
+	}
+}
+
+// --include-headers adds the response's headers to the envelope without
+// changing the rest of it: the keys keep their order, and a < isn't
+// escaped.
+func TestIncludeHeadersKeepsTheEnvelopesShape(t *testing.T) {
+	ResetAgentMode()
+	t.Cleanup(ResetAgentMode)
+	withCredential(t, Credential{Kind: CredentialKey, Source: "--token"})
+	printed := func(include bool) string {
+		cmd := projectGet(t)
+		cmd.Flags().String("output-format", "", "")
+		cmd.Flags().Bool("include-headers", false, "")
+		_ = cmd.Flags().Set("output-format", "json")
+		_ = cmd.Flags().Set("include-headers", fmt.Sprint(include))
+		var stderr bytes.Buffer
+		cmd.SetErr(&stderr)
+		Error(cmd, apiError(400, `{"message":"Name must be <= 64 characters"}`, http.Header{"X-Request-Id": {"req-1"}}))
+		return stderr.String()
+	}
+	without, with := printed(false), printed(true)
+	if !strings.Contains(with, `"_response_headers"`) || !strings.Contains(with, "req-1") {
+		t.Fatalf("no headers:\n%s", with)
+	}
+	if strings.Contains(with, `\u003c`) || !strings.Contains(with, "<= 64") {
+		t.Errorf("escaped <:\n%s", with)
+	}
+	// Everything before the headers, which sort last, is what -o json prints.
+	head, _, _ := strings.Cut(with, `"_response_headers"`)
+	if !strings.HasPrefix(without, strings.TrimSuffix(strings.TrimSpace(head), ",")) {
+		t.Errorf("the envelope changed with --include-headers:\n%s\nwithout:\n%s", with, without)
 	}
 }
