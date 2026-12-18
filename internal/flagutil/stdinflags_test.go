@@ -261,3 +261,30 @@ func TestBodyDashOnAnEmptyStdinSaysSo(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A union body sits at the body field itself (`test turn create
+// --body-param`): giving it, or one of its variants, is giving the body.
+func TestAUnionBodyIsABodyFlag(t *testing.T) {
+	meta := []FlagMeta{
+		{FlagName: "project-id", FieldPath: "ProjectID", Kind: FlagKindString},
+		{FlagName: "body-param", FieldPath: "Body", Kind: FlagKindUnion},
+	}
+	for _, args := range [][]string{{"--body-param", `{"type":"user"}`}, {"--body-param.user.type", "user"}} {
+		cmd := &cobra.Command{Use: "create"}
+		cmd.Flags().String("project-id", "", "")
+		cmd.Flags().String("body-param", "", "")
+		cmd.Flags().String("body-param.user.type", "", "")
+		if err := cmd.ParseFlags(args); err != nil {
+			t.Fatal(err)
+		}
+		if !bodyFlagsGiven(cmd, meta, "Body") {
+			t.Errorf("%q: not seen as a body flag, so stdin would be read", args)
+		}
+	}
+	cmd := &cobra.Command{Use: "create"}
+	cmd.Flags().String("project-id", "", "")
+	_ = cmd.ParseFlags([]string{"--project-id", "p1"})
+	if bodyFlagsGiven(cmd, meta, "Body") {
+		t.Error("a path parameter isn't a body flag")
+	}
+}

@@ -182,7 +182,7 @@ func (f *firstReadSignal) Read(p []byte) (int, error) {
 // given. Path and query parameters aren't part of the body.
 func bodyFlagsGiven(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) bool {
 	for _, m := range meta {
-		if bodyFieldPath != "" && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+		if !inBody(m.FieldPath, bodyFieldPath) {
 			continue
 		}
 		if FlagChanged(cmd, m.FlagName) || (m.Kind == FlagKindUnion && HasAnyFlagWithPrefix(cmd, m.FlagName+".")) {
@@ -190,6 +190,13 @@ func bodyFlagsGiven(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) b
 		}
 	}
 	return false
+}
+
+// inBody reports whether a flag at fieldPath fills part of the body at
+// bodyFieldPath. A union body (`test turn create --body-param`) is the body
+// field itself.
+func inBody(fieldPath, bodyFieldPath string) bool {
+	return bodyFieldPath == "" || fieldPath == bodyFieldPath || strings.HasPrefix(fieldPath, bodyFieldPath+".")
 }
 
 // unread is the command whose body flags left a piped or redirected stdin
@@ -229,7 +236,7 @@ func stdinLeftUnread(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath, bodyFla
 	}
 	unread.cmd, unread.bodyFlag, unread.bodyFlags = cmd, bodyFlagName, nil
 	for _, m := range meta {
-		if bodyFieldPath == "" || strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+		if inBody(m.FieldPath, bodyFieldPath) {
 			unread.bodyFlags = append(unread.bodyFlags, m)
 		}
 	}
