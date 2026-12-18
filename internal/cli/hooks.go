@@ -59,8 +59,8 @@ func init() {
 		{"", summarizeCommands},                            // summaries.go: a summary says more than the command's name
 		{"", foldGlobalFlags},                              // globalflags.go: a command's help names the global flags in one line
 		{"", documentExitCodes},                            // exitcode.go: 'vf --help' lists the exit codes
-		{"", wrapHelp},
-		{"", answerUsageAnywhere}, // usageanywhere.go: --usage prints the schema on any command, never runs it                                     // helpwrap.go: help breaks between words at the terminal's edge
+		{"", wrapHelp},                                     // helpwrap.go: help breaks between words at the terminal's edge
+		{"", answerUsageAnywhere},                          // usageanywhere.go: --usage prints the schema on any command, never runs it
 	}
 }
 
