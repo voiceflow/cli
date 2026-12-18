@@ -23,8 +23,9 @@ Speakeasy-generated.
   resolve its transitive dependency tree from the registry at run time — with
   no lockfile — inside the token-bearing step. Keep them on node builtins.
 - The `npm-publish` job in `.github/workflows/release.yaml` runs both after
-  goreleaser on every `v*` tag. Versions are in lockstep with git tags by
-  construction (`GITHUB_REF_NAME`).
+  goreleaser on every `v*` tag, whether the tag's push started it or
+  `tag.yaml` called it with the tag it made for a push to master. Versions
+  are in lockstep with git tags by construction (the tag's name).
 
 ## Invariants (breaking any of these breaks users)
 
