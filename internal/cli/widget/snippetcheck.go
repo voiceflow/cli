@@ -10,14 +10,15 @@
 // came along when it was copied from the terminal.
 //
 // Now a person gets the snippet bare, then where to paste it. After the
-// snippet, vf reads the environment (one GET) and warns when nothing has
-// been published since the environment was made, with the publish command as
-// Next. When a later release exists it also asks the environment's diff
-// whether the draft has changes the release doesn't. The diff doesn't count
-// global prompt edits (an API gap), so those alone don't warn. JSON, YAML,
-// TOON, tables, --jq and agent mode print the snippet as before, with the
-// warning on stderr: a line for a person, a JSON event with the hint for an
-// agent. --version-param draft, a dry run and a failed read check nothing.
+// snippet, at a terminal, vf reads the environment (one GET) and warns when
+// nothing has been published since the environment was made, with the
+// publish command as Next. When a later release exists it also asks the
+// environment's diff whether the draft has changes the release doesn't. The
+// diff doesn't count global prompt edits (an API gap), so those alone don't
+// warn. JSON, YAML, TOON, tables, --jq, a pipe and agent mode print the
+// snippet as before and send only its request: voiceflow/agent-plugins
+// counts them. --version-param draft, a dry run and a failed read check
+// nothing.
 //
 // Hooked in by one line in getsnippet.go; internal/cli/widgetsnippet_test.go
 // covers it.
@@ -62,13 +63,25 @@ func showSnippet(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.Stable
 	} else if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	if req == nil || client.IsDryRun(cmd) || (req.Version != nil && *req.Version == operations.StableWidgetControllerGetSnippetVersionDraft) {
+	// Only a person gets the check: JSON, YAML, TOON, tables, --jq, a pipe
+	// and agent mode send the one request they always sent. Callers such as
+	// voiceflow/agent-plugins count it, and the reads it adds can be refused
+	// to a key that may get the snippet.
+	if req == nil || client.IsDryRun(cmd) || !ChecksVersion(cmd) ||
+		(req.Version != nil && *req.Version == operations.StableWidgetControllerGetSnippetVersionDraft) {
 		return nil
 	}
 	if w, ok := servesOldVersion(cmd, s, req.ProjectID, req.EnvironmentAlias); ok {
 		flagutil.EmitWarning(cmd, w)
 	}
 	return nil
+}
+
+// ChecksVersion is whether a person at a terminal reads the result: pretty
+// output, outside agent mode, with stderr, where the warning goes, a
+// terminal. A var so tests can be at one.
+var ChecksVersion = func(cmd *cobra.Command) bool {
+	return output.ForAPerson(cmd) && output.UI(cmd, cmd.ErrOrStderr()).Decorated()
 }
 
 // environmentRead is the part of `environment get` the check reads.
