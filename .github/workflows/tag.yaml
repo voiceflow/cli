@@ -10,12 +10,14 @@
 # token beyond GITHUB_TOKEN. Hand-cut tags (v0.256.0-rc.1, a patch recovery)
 # are pushed by a person and still start release.yaml themselves.
 #
-# creator-app's update_cli job also tags the commits it pushes, with a token
-# that does start release.yaml. Whichever of the two creates the tag first
-# releases it: the tag is created through the refs API, which refuses a tag
-# that already exists, and this only releases a tag it created. If the
-# computed tag turns up on another commit, the run fails so a rerun can tag
-# this one with the next version.
+# A commit that already has a version tag never gets another one from here.
+# creator-app's update_cli job tags the commits it pushes too, with a token
+# that does start release.yaml, and its tag can land after this job's
+# checkout. So just before creating the tag, this asks GitHub again for
+# version tags on the commit and skips if there are any. The refs API
+# refuses a tag that already exists, and this only releases a tag it
+# created. If the computed tag turns up on another commit, the run fails; a
+# rerun fetches tags again and skips a commit that has a version by then.
 
 name: Tag
 
@@ -66,22 +68,30 @@ jobs:
           TAG: ${{ steps.next.outputs.tag }}
         run: |
           set -euo pipefail
+
+          # update_cli may have tagged this commit since the checkout.
+          existing=$(scripts/version-tags-on.sh "$REPO" "$GITHUB_SHA")
+          if [ -n "$existing" ]; then
+            echo "::notice::${GITHUB_SHA:0:7} is already tagged $(echo "$existing" | paste -sd ' ' -), which releases it. Nothing to do."
+            exit 0
+          fi
+
           if gh api "repos/${REPO}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" --silent; then
             echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
             echo "::notice::Tagged ${GITHUB_SHA:0:7} as ${TAG}"
             exit 0
           fi
 
-          # The create failed. If the tag now exists on this commit,
-          # update_cli made it first and its push already started
-          # release.yaml. On another commit, this commit is still unreleased
-          # and a rerun computes the next tag from fresh tags. Anything else
-          # is a real failure.
-          tagged=$(gh api "repos/${REPO}/commits/refs/tags/${TAG}" --jq .sha || true)
-          if [ "$tagged" = "$GITHUB_SHA" ]; then
-            echo "::notice::${TAG} was created elsewhere on this commit, which releases it. Nothing to do."
+          # The create failed. If this commit has a version tag now,
+          # update_cli made it in between and its push already started
+          # release.yaml. Otherwise the tag is on another commit, or the call
+          # failed: fail, and a rerun starts over from fresh tags.
+          existing=$(scripts/version-tags-on.sh "$REPO" "$GITHUB_SHA")
+          if [ -n "$existing" ]; then
+            echo "::notice::${GITHUB_SHA:0:7} was tagged $(echo "$existing" | paste -sd ' ' -) elsewhere, which releases it. Nothing to do."
             exit 0
           fi
+          tagged=$(gh api "repos/${REPO}/commits/refs/tags/${TAG}" --jq .sha || true)
           echo "::error::Could not create ${TAG} on ${GITHUB_SHA:0:7} (it points at '${tagged:-nothing}'). Rerun to tag with the next version."
           exit 1
 
