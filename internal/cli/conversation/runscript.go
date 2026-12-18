@@ -79,7 +79,7 @@ func runRunScriptCmd(cmd *cobra.Command, args []string) error {
 	if output.WantsRawJSON(cmd) {
 		sdkOpts = append(sdkOpts, operations.WithSkipDeserialization())
 	}
-	wait, err := compileBeforeScript(cmd, s, req) // autocompile.go: the script runs the latest edits
+	wait, err := startScript(cmd, s, req) // sessionscript.go: autocompile.go compiles, and in vf session a reused -s starts clean
 	if err != nil {
 		return err
 	}

@@ -46,6 +46,7 @@ func initCreateTextCmd(parent *cobra.Command) error {
 	flagutil.RegisterFlags(cmd, createTextCmdMeta)
 	addWait(cmd)            // docready.go: --wait waits until the document is processed
 	describeCreateText(cmd) // createtexthelp.go: it uploads a file, not raw text
+	addTextInput(cmd)       // createtextinput.go: --text and --name, and --file - for stdin
 	if err := flagutil.ValidateMeta[operations.StableDocumentControllerCreateTextRequest](createTextCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create-text: %w", err)
 	}
@@ -58,12 +59,12 @@ func runCreateTextCmd(cmd *cobra.Command, args []string) error {
 	if usage.UsageRequested(cmd) {
 		return usage.EmitSchema(cmd, cmd.OutOrStdout())
 	}
-	if interactive.ShouldPrompt(cmd, createTextCmdMeta) {
-		if err := interactive.PromptAndSetFlags(cmd, createTextCmdMeta); err != nil {
+	if interactive.ShouldPrompt(cmd, textFormMeta(cmd, createTextCmdMeta)) { // createtextinput.go: the form asks for the text
+		if err := interactive.PromptAndSetFlags(cmd, textFormMeta(cmd, createTextCmdMeta)); err != nil {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableDocumentControllerCreateTextRequest](cmd, createTextCmdMeta, "Body", "")
+	req, err := textAsFile(cmd, createTextCmdMeta) // createtextinput.go: flagutil.BuildRequest, with --text and --file - as the file uploaded
 	if err != nil {
 		return err
 	}

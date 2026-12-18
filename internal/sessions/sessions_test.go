@@ -163,6 +163,31 @@ func TestAStaleLockIsTakenOver(t *testing.T) {
 	}
 }
 
+// A project that is gone is forgotten in every environment, and only it:
+// "p1" doesn't take "p10" with it. Forgetting one vf knows nothing of
+// writes nothing.
+func TestAProjectIsForgottenWhole(t *testing.T) {
+	tempHome(t)
+	if err := ForgetProject("p1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(Path()); !os.IsNotExist(err) {
+		t.Errorf("forgetting nothing wrote the file: %v", err)
+	}
+	_ = Start("p1", "main", Session{ID: "s-1", Version: "draft"})
+	_ = MarkEdited("p1", "")
+	_ = Start("p10", "main", Session{ID: "s-2", Version: "draft"})
+	if err := ForgetProject("p1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := Current("p1", "main"); ok || Edited("p1", "main") {
+		t.Error("p1 is still remembered")
+	}
+	if s, ok := Current("p10", "main"); !ok || s.ID != "s-2" {
+		t.Errorf("p10 went too: %v %v", s, ok)
+	}
+}
+
 // A compile's build holds the edits saved before it went out. An edit saved
 // while it ran, by another vf command, isn't in it, so it still counts when
 // the compile's answer comes back; and a slower, earlier compile's answer

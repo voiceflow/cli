@@ -4,6 +4,7 @@ package prompt
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -85,5 +86,26 @@ func TestKnowledgeBaseLeadsToAddingDocuments(t *testing.T) {
 		if s.Label == "document create-text" && s.From != 0 {
 			t.Errorf("picking it should replace the whole line, from %d", s.From)
 		}
+	}
+}
+
+// "/text" found create-text only through its summary, which is read only
+// when no command's name has the word. With `vf context` in the tree
+// (con-text), the name match won and "/text" offered context alone: typed
+// text, the thing human-newcomer wanted to add (R8 #3), was out of reach.
+func TestTextFindsCreateTextBesideANameWithTheWord(t *testing.T) {
+	root := kbTree()
+	root.AddCommand(&cobra.Command{Use: "context", Short: "Summarize a project for an AI coding agent in one call", Run: func(*cobra.Command, []string) {}})
+	complete := Commands(root, nil)
+	for _, line := range []string{"/text", "text", "/note"} {
+		got := labels(complete(line))
+		if !slices.Contains(got, "document create-text") {
+			t.Errorf("%q: got %q, want document create-text among them", line, got)
+		}
+	}
+	// And first: Enter on "/text" picked `context`, which only has the
+	// word inside its name (round-9 sweep, fix-verifier:N7).
+	if got := labels(complete("/text")); len(got) == 0 || got[0] != "document create-text" {
+		t.Errorf(`"/text": got %q, want document create-text first`, got)
 	}
 }

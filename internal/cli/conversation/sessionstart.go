@@ -149,6 +149,7 @@ type startOptions struct {
 	version string
 	vars    map[string]any
 	persona string
+	by      string // the command starting it, for the end action's reason: start unless it says
 }
 
 // startSession starts session o.id: it compiles the draft, ends and clears
@@ -165,7 +166,7 @@ func startSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Opt
 	// Ctrl-C whether the turn went out: only the launch is a turn.
 	if err := prepareSession(ui.WithSpinning(cmd.Context()), s, opts, scope, o); err != nil {
 		wait.stop()
-		if canceled(err) {
+		if canceled(cmd, err) {
 			return nil, nothingSent(cmd, err)
 		}
 		return nil, output.Error(cmd, err)
@@ -200,7 +201,11 @@ func prepareSession(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.
 		}
 		if state := stateOf(answer); hasState(state) {
 			if stack, _ := state["stack"].([]any); len(stack) > 0 {
-				req := sendRequest(scope, o.id, o.version, endAction("Ended by vf session start, to start the session again"))
+				by := o.by
+				if by == "" {
+					by = "start"
+				}
+				req := sendRequest(scope, o.id, o.version, endAction("Ended by vf session "+by+", to start the session again"))
 				if _, err := s.Conversation.Send(ctx, *req, rawAnswer(opts)...); err != nil {
 					return err
 				}

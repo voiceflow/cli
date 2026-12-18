@@ -142,3 +142,29 @@ func TestAJSONFlagsFileIsSentAsText(t *testing.T) {
 		t.Errorf("--prompt null typed: got %s, want null", got)
 	}
 }
+
+// A path is read as the system reads it: after a directory that is a
+// symlink, .. is the parent of where the link points. Cleaned as text, it
+// read prompt.md beside the link instead.
+func TestAPathThroughASymlinkIsReadAsTheSystemReadsIt(t *testing.T) {
+	dir := t.TempDir()
+	for _, d := range []string{"actual/sub"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "actual", "prompt.md"), []byte("the real one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "prompt.md"), []byte("the one beside the link"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "actual", "sub"), filepath.Join(dir, "alias")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	t.Chdir(dir)
+	text, err := ReadTextFile("alias/../prompt.md", "--prompt")
+	if err != nil || text != "the real one" {
+		t.Errorf("read %q (%v), want the file the system reads", text, err)
+	}
+}

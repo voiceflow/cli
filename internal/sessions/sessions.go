@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -309,6 +310,21 @@ func MarkCompiledAt(projectID, env string, sent time.Time) error {
 			sc.CompiledAt = sent.UTC()
 		}
 	})
+}
+
+// ForgetProject drops all vf remembers of the project, in every
+// environment: its sessions and edit marks. For a project that is gone: a
+// deleted one's scopes stayed in the file for good (round 8: fix-verifier
+// N11). With nothing to drop, it writes nothing.
+func ForgetProject(projectID string) error {
+	if projectID == "" {
+		return nil
+	}
+	mine := func(k string, _ *scope) bool { p, _, ok := cutKey(k); return ok && p == projectID }
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(read().Scopes)), func(k string) bool { return mine(k, nil) }) {
+		return nil // no lock taken, no file written
+	}
+	return change(func(f *file) { maps.DeleteFunc(f.Scopes, mine) })
 }
 
 // Now is the time the marks are kept in; a var in the package, so tests can

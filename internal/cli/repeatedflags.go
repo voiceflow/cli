@@ -94,7 +94,7 @@ func (e *repeatedFlagError) explain(cmd *cobra.Command) output.Explanation {
 		Next:  []string{"Give --" + e.flag + " once, with the value you mean"},
 	}
 	if e.flag == "file" {
-		x.Next = []string{"`" + cmd.CommandPath() + "` takes one file: run it once for each file"}
+		x.Next = []string{oneFileEach(cmd)} // filecheck.go
 	}
 	return x
 }
