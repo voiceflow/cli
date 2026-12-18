@@ -117,6 +117,14 @@ func TestCreateTextReadsTheFileFromStdin(t *testing.T) {
 	if !strings.Contains(stderr, "stdin was empty, and --file - reads the file from it") {
 		t.Errorf("want why in:\n%s", stderr)
 	}
+
+	// A PDF piped in isn't text: it would go up as a .txt named after its
+	// first bytes. It is refused, and nothing is sent.
+	url, sent = uploads(t)
+	_, stderr, err = createTextWith(t, url, "%PDF-1.7\x00\xff\xfe binary", false, "--file", "-")
+	if code := output.ExitCode(err); code != output.ExitUsage || len(sent()) > 0 || !strings.Contains(stderr, "isn't text") {
+		t.Errorf("a PDF piped in: exit %d, sent %q\n%s", code, sent(), stderr)
+	}
 }
 
 // Given neither, it says it needs the text or a file; given both, or empty

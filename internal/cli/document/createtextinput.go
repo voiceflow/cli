@@ -137,6 +137,12 @@ func typedContent(cmd *cobra.Command) ([]byte, bool, error) {
 		if err != nil {
 			return nil, false, refuseText(cmd, err.Error(), []string{"Nothing was sent."}, "Pipe the text in: `cat faq.md | "+pipedLine(cmd)+" --file - --name faq`")
 		}
+		if !flagutil.IsText(string(data)) {
+			// It would go up as .txt, named after its first bytes, and the
+			// knowledge base would index a PDF's bytes as text.
+			return nil, false, refuseText(cmd, "what was piped in isn't text: it isn't UTF-8", []string{"--file - reads text piped in. Nothing was sent."},
+				"Upload a PDF or Word file by its path: --file guide.pdf")
+		}
 		return data, true, nil
 	}
 	return nil, false, nil
