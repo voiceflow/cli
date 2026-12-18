@@ -4,6 +4,8 @@ sources:
     Voiceflow:
         inputs:
             - location: ./openapi.stable.json
+        overlays:
+            - location: ./.speakeasy/overlays/optional-literal-flags.yaml
         transformations:
             - filterOperations:
                 operations: StableEnvironmentController_export

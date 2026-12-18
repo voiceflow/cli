@@ -401,7 +401,7 @@ func Error(cmd *cobra.Command, err error) error {
 
 		// Surface the error so the user can see what went wrong.
 		if body != "" && statusCode != 0 {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\nAPI Error (HTTP %d):\n%s\n", statusCode, formatErrorBody(body))
+			fmt.Fprintf(cmd.ErrOrStderr(), "\nAPI Error (HTTP %d):%s\n%s\n", statusCode, sdkErrorDetail(err), formatErrorBody(body))
 		} else if body != "" {
 			fmt.Fprintf(cmd.ErrOrStderr(), "\nAPI Error:\n%s\n", formatErrorBody(body))
 		} else {
@@ -415,7 +415,7 @@ func Error(cmd *cobra.Command, err error) error {
 			fmt.Fprintf(cmd.ErrOrStderr(), "\nHint: run '%s auth login' to sign in, '%s auth signup' to create an account, or '%s configure' to set a token.\n", cliName, cliName, cliName)
 		}
 
-		return err
+		return AlreadyReported(err) // see reported.go
 	}
 
 	out := cmd.ErrOrStderr()

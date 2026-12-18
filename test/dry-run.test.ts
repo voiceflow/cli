@@ -114,3 +114,36 @@ describe('--dry-run', () => {
     expect(result.stderr).toContain('error serializing request body');
   });
 });
+
+// atStart is a flag the API wants either absent or true, and it rejects a body
+// that has both atStart and afterStepID. The CLI used to send atStart: true on
+// every insert-step and add-actions call. See
+// .speakeasy/overlays/optional-literal-flags.yaml.
+describe('optional literal flags', () => {
+  const INSERT_STEP = ['workflow', 'insert-step', '-w', 'w', '-b', 'b', '-p', 'p', '--environment-alias', 'main',
+    '--expected-steps', 'step_1', '--step.end', '{}'];
+  const ADD_ACTIONS = ['workflow', 'add-actions', '-w', 'w', '-s', 's', '--port-key', 'next', '--project-id', 'p',
+    '--environment-alias', 'main', '--actions', '[{"kind":"end"}]', '--expected-actions', 'a1'];
+
+  it('insert-step --after-step-id sends afterStepID and no atStart', async () => {
+    const result = await dryRun([...INSERT_STEP, '--after-step-id', 'step_1']);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stderr).toContain('"afterStepID": "step_1"');
+    expect(result.stderr).not.toContain('"atStart"');
+  });
+
+  it('insert-step --at-start sends atStart: true', async () => {
+    const result = await dryRun([...INSERT_STEP, '--at-start']);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stderr).toContain('"atStart": true');
+  });
+
+  it('add-actions with neither flag sends no atStart, so the actions go at the end', async () => {
+    const result = await dryRun(ADD_ACTIONS);
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain('"atStart"');
+  });
+});

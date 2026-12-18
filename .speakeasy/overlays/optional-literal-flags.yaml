@@ -1,0 +1,42 @@
+overlay: 1.0.0
+info:
+  title: Optional literal flags as plain optional booleans
+  version: 1.0.0
+# The realtime API (voiceflow/creator-app, apps/realtime) declares these five
+# properties as zod `z.literal(true).optional()`: absent, or true. That reaches
+# the spec as `type: boolean` with a one-value `enum: [true]`, and Speakeasy
+# generates a one-value enum as a const field, which its JSON code always
+# encodes and never decodes. So the CLI sent `"atStart": true` on every
+# insert-step and add-actions request (the server rejects atStart together
+# with afterStepID, so inserting after a step always failed), and every
+# decoded response reported overridden, incomplete and literalText as true.
+#
+# Dropping the one-value enum leaves each one a plain optional boolean, which
+# keeps "absent" distinct from "true" in both directions. The descriptions
+# still come from the API. Remove this overlay once the API spec stops
+# emitting these as one-value enums.
+#
+# Left alone on purpose: StableFunctionCheckResponseUnion.checked (true or
+# false picks the union variant) and StableWorkflowStepReadOnlyContent.readOnly
+# (required, always true). Those really are constants.
+actions:
+  - target: $.components.schemas.StableWorkflowStepInsertRequest.properties.atStart.enum
+    remove: true
+  - target: $.components.schemas.StableWorkflowStepInsertRequest.properties.atStart['x-enumNames']
+    remove: true
+  - target: $.components.schemas.StableWorkflowPortActionsAddRequest.properties.atStart.enum
+    remove: true
+  - target: $.components.schemas.StableWorkflowPortActionsAddRequest.properties.atStart['x-enumNames']
+    remove: true
+  - target: $.components.schemas.StableWorkflowLink.properties.overridden.enum
+    remove: true
+  - target: $.components.schemas.StableWorkflowLink.properties.overridden['x-enumNames']
+    remove: true
+  - target: $.components.schemas.StableEnvironmentSearchTextReadResponse.properties.incomplete.enum
+    remove: true
+  - target: $.components.schemas.StableEnvironmentSearchTextReadResponse.properties.incomplete['x-enumNames']
+    remove: true
+  - target: $.components.schemas.StableTranscriptGrepResponse.properties.literalText.enum
+    remove: true
+  - target: $.components.schemas.StableTranscriptGrepResponse.properties.literalText['x-enumNames']
+    remove: true
