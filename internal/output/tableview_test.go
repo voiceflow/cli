@@ -54,14 +54,49 @@ func TestATableShowsTheRecordAResponseWraps(t *testing.T) {
 	}
 }
 
-// A response with two lists fails and names them, rather than print one.
+type twoLists struct {
+	Tests []components.StableEnvironment `json:"tests"`
+	Runs  []components.StableEnvironment `json:"runs"`
+	Name  string                         `json:"name"`
+}
+
+var oneEnvironment = []components.StableEnvironment{{Alias: "main", Name: "Main"}}
+
+// A response with two lists of rows fails and names them, rather than print
+// one.
 func TestATableOfTwoListsFailsAndSaysWhatToUse(t *testing.T) {
-	type twoLists struct {
-		Tests []components.StableEnvironment `json:"tests"`
-		Runs  []components.StableEnvironment `json:"runs"`
-	}
-	_, err := table(t, twoLists{})
+	_, err := table(t, twoLists{Tests: oneEnvironment, Runs: oneEnvironment})
 	if err == nil || !strings.Contains(err.Error(), "tests, runs") || !strings.Contains(err.Error(), "-o json") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// Only lists with rows count: an empty one next to them leaves nothing out.
+func TestATableShowsTheOneListWithRows(t *testing.T) {
+	for _, content := range []twoLists{{Runs: oneEnvironment}, {Tests: []components.StableEnvironment{}, Runs: oneEnvironment}} {
+		out, err := table(t, content)
+		if err != nil || !strings.Contains(out, "ALIAS") || !strings.Contains(out, "main") {
+			t.Errorf("got %v:\n%s", err, out)
+		}
+	}
+	if out, err := table(t, twoLists{}); err != nil || !strings.Contains(out, "(empty)") {
+		t.Errorf("two empty lists: got %v:\n%s", err, out)
+	}
+}
+
+// A nested object next to the rows is named under them, not dropped unseen.
+func TestATableNamesTheObjectsItLeavesOut(t *testing.T) {
+	type withRecord struct {
+		Runs  []components.StableEnvironment `json:"runs"`
+		Suite *components.StableEnvironment  `json:"suite"`
+		Meta  map[string]string              `json:"meta"`
+	}
+	out, err := table(t, withRecord{Runs: oneEnvironment, Suite: &oneEnvironment[0]})
+	if err != nil || !strings.Contains(out, "main") || !strings.Contains(out, "Not shown: suite,") || strings.Contains(out, "meta") {
+		t.Errorf("got %v:\n%s", err, out)
+	}
+	out, err = table(t, withRecord{Runs: oneEnvironment})
+	if err != nil || strings.Contains(out, "Not shown") {
+		t.Errorf("named an empty object: got %v:\n%s", err, out)
 	}
 }

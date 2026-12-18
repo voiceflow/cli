@@ -11,8 +11,9 @@
 //
 // printTableOf looks through the wrapper. One list is printed as rows, with
 // the response's other plain fields under it. A wrapper around one record is
-// printed as that record. A response that holds more than one list fails, and
-// says which lists and what to use instead, so no rows are dropped unseen.
+// printed as that record. A response that holds more than one list with rows
+// fails, and says which lists and what to use instead, so no rows are dropped
+// unseen. Nested objects a table leaves out are named under it.
 
 package output
 
@@ -37,7 +38,7 @@ func printTableOf(out io.Writer, content any) error {
 		return tableError(printTable(out, content))
 	}
 
-	var lists, records []int
+	var lists, filled, records []int
 	for i := 0; i < v.NumField(); i++ {
 		f := v.Type().Field(i)
 		if !f.IsExported() {
@@ -46,6 +47,9 @@ func printTableOf(out io.Writer, content any) error {
 		switch t := derefType(f.Type); {
 		case (t.Kind() == reflect.Slice || t.Kind() == reflect.Array) && isRowType(t.Elem()):
 			lists = append(lists, i)
+			if field := reflect.Indirect(v.Field(i)); field.IsValid() && field.Len() > 0 {
+				filled = append(filled, i)
+			}
 		case t.Kind() == reflect.Struct || t.Kind() == reflect.Map:
 			records = append(records, i)
 		}
@@ -53,25 +57,52 @@ func printTableOf(out io.Writer, content any) error {
 	plain := collectTableColumns(v.Type())
 
 	switch {
-	case len(lists) > 1:
-		names := make([]string, len(lists))
-		for i, field := range lists {
+	case len(filled) > 1:
+		names := make([]string, len(filled))
+		for i, field := range filled {
 			names[i] = jsonName(v.Type().Field(field))
 		}
-		return fmt.Errorf("-o table shows one list, and this response holds %d: %s. Use -o json or -o yaml to see them all", len(lists), strings.Join(names, ", "))
-	case len(lists) == 1:
-		if err := tableError(printTableRows(out, v.Field(lists[0]))); err != nil {
+		return fmt.Errorf("-o table shows one list, and this response holds %d: %s. Use -o json or -o yaml to see them all", len(filled), strings.Join(names, ", "))
+	case len(lists) > 0:
+		// The one list with rows, or with none, the first: the others are
+		// empty, so nothing is left out.
+		list := lists[0]
+		if len(filled) == 1 {
+			list = filled[0]
+		}
+		if err := tableError(printTableRows(out, v.Field(list))); err != nil {
 			return err
 		}
-		if len(plain) == 0 {
-			return nil
+		if len(plain) > 0 {
+			fmt.Fprintln(out)
+			if err := printTableSingle(out, v); err != nil {
+				return err
+			}
 		}
-		fmt.Fprintln(out)
-		return printTableSingle(out, v)
+		notShown(out, v, records)
+		return nil
 	case len(records) == 1 && len(plain) == 0:
 		return printTableOf(out, v.Field(records[0]).Interface())
 	}
-	return tableError(printTable(out, content))
+	if err := tableError(printTable(out, content)); err != nil {
+		return err
+	}
+	notShown(out, v, records)
+	return nil
+}
+
+// notShown names the nested objects among fields that hold something, which a
+// table leaves out, so they aren't dropped without a word.
+func notShown(out io.Writer, v reflect.Value, fields []int) {
+	var names []string
+	for _, i := range fields {
+		if field := v.Field(i); !field.IsZero() {
+			names = append(names, jsonName(v.Type().Field(i)))
+		}
+	}
+	if len(names) > 0 {
+		fmt.Fprintf(out, "\nNot shown: %s, which a table can't hold. Use -o json or -o yaml to see them.\n", strings.Join(names, ", "))
+	}
 }
 
 // isRowType reports whether a list of t prints as rows: a list of objects.
