@@ -8,6 +8,7 @@ package cli
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -103,5 +104,21 @@ func TestCtrlDLeavesTheSessionGoing(t *testing.T) {
 	}
 	if current, _ := sessions.Current("p1", "main"); current.ID != fresh {
 		t.Errorf("the current session is %q, want the fresh one, %s", current.ID, fresh)
+	}
+}
+
+// /end in the chat start opens finds the transcript of the conversation it
+// started, not an earlier one of the same ID: the chat has the session as
+// recorded, with when it started.
+func TestAChatsEndSkipsAnEarlierTranscriptOfTheID(t *testing.T) {
+	api := newSessionAPI(t)
+	api.searches = []string{searchAnswer(searchRow{"t-old", "s-chat0002", time.Hour})}
+	typing(t, "/end")
+	out, errOut, err := api.session(t.TempDir(), false, "start", "-s", "s-chat0002")
+	if err != nil {
+		t.Fatalf("%v\n%s%s", err, out, errOut)
+	}
+	if strings.Contains(out, "t-old") {
+		t.Errorf("/end took the earlier conversation's transcript:\n%s%s", out, errOut)
 	}
 }

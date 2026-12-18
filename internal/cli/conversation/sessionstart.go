@@ -122,7 +122,11 @@ func runSessionStart(cmd *cobra.Command, args []string) error {
 		if err := compiled(); err != nil {
 			return err
 		}
-		return chat(cmd, s, opts, scope, sessions.Session{ID: o.id, Version: o.version, Buttons: t.buttons()})
+		rec, ok := sessions.Lookup(scope.ProjectID, scope.EnvironmentAlias, o.id) // as recorded, StartedAt and all, for /end's transcript
+		if !ok {
+			rec = sessions.Session{ID: o.id, Version: o.version, Buttons: t.buttons()}
+		}
+		return chat(cmd, s, opts, scope, rec)
 	}
 	writeNext(cmd,
 		ui.Tip{Command: sessionCommand("send", scope, "") + ` "<message>"`, Does: "Say the next thing"},
