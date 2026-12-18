@@ -19,6 +19,7 @@ import (
 	"github.com/voiceflow/cli/internal/cli/analytics/query"
 	"github.com/voiceflow/cli/internal/cli/environment"
 	"github.com/voiceflow/cli/internal/cli/knowledgebase"
+	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -44,6 +45,8 @@ func init() {
 		{"knowledge-base", knowledgebase.PointToDocuments}, // knowledgebase/documents.go: help says documents are added with vf document
 		{"analytics query", query.DateRanges},              // analytics/query/daterange.go: dates take a day, and a range is checked
 		{"analytics query", query.VersionScopes},           // analytics/query/versionscope.go: --version-scope's help names vf's flags
+		{"test run wait", output.ChecksItsAnswer},          // output/undecoded.go: its exit code judges the answer
+		{"test run wait-suite", output.ChecksItsAnswer},    // output/undecoded.go: its exit code judges the answer
 		{"", describeBodyFlags},                            // bodyhelp.go: --body says how stdin is read
 		{"", jqFlag},                                       // jqflag.go: --jq's help, and a filter checked before anything runs
 		{"", fixExamples},                                  // examplehelp.go: every example runs as written
