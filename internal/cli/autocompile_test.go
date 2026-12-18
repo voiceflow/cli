@@ -59,6 +59,39 @@ func conversationServerWithState(t *testing.T, compileStatus int, answer string,
 	}
 }
 
+// vf's own requests, the state read and the compile, carry --header as the
+// send does: a gateway that needs a header would refuse them otherwise, and a
+// refused state read would skip the compile a new conversation needs.
+func TestTheCompileAndStateReadCarryHeader(t *testing.T) {
+	var mu sync.Mutex
+	without := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		mu.Lock()
+		if r.Header.Get("X-Gate") != "open" {
+			without = append(without, r.Method+" "+r.URL.Path)
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/conversation-state/"):
+			io.WriteString(w, noneState)
+		case strings.HasSuffix(r.URL.Path, "/compile"):
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+		default:
+			io.WriteString(w, freshTurn)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	out, err := runConversation(t, srv.URL, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi", "-H", "X-Gate: open")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(without) > 0 {
+		t.Errorf("sent without --header: %v", without)
+	}
+}
+
 func runConversation(t *testing.T, url string, args ...string) (string, error) {
 	t.Helper()
 	t.Setenv("VF_TOKEN", "vfp_fake")

@@ -94,7 +94,7 @@ func startsConversation(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations
 		ProjectID:        req.ProjectID,
 		EnvironmentAlias: req.EnvironmentAlias,
 		Version:          operations.StableConversationStateControllerGetVersionDraft,
-	}, operations.WithSkipDeserialization())
+	}, callOpts(cmd)...)
 	if err != nil {
 		return output.StatusCode(err) == http.StatusNotFound
 	}
@@ -166,8 +166,16 @@ func compileDraft(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias stri
 // compileRequest compiles the draft and returns the API's error unreported.
 func compileRequest(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
 	ctx := client.WithSpinnerMessage(cmd.Context(), "Compiling the draft…")
-	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, operations.WithSkipDeserialization())
+	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, callOpts(cmd)...)
 	return err
+}
+
+// callOpts are the options the command's own request is sent with, --header
+// among them, so a gateway that needs a header lets vf's own requests
+// through too. The command has already checked them (output.PrepareCallOpts).
+func callOpts(cmd *cobra.Command) []operations.Option {
+	opts, _ := output.PrepareCallOpts(cmd)
+	return append(opts, operations.WithSkipDeserialization())
 }
 
 // compileFailed explains a compile that failed: the conversation didn't
