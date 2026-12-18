@@ -25,8 +25,9 @@ func TestASummarySaysMoreThanTheName(t *testing.T) {
 		{[]string{"conversation", "run-script"}, "Run a list of user messages as one new conversation"},
 		{[]string{"workflow", "get"}, "Get a workflow as blocks of steps, at most 50 blocks per page"},
 		{[]string{"prompt", "update"}, "Change the name, the system text or the whole settings object of a prompt"},
-		// A summary that says more than the name stays.
-		{[]string{"conversation", "state"}, "Read and change a user's conversation state"},
+		// A summary that says more than the name stays. (A command, not a
+		// group: scripts/regen-check.sh probe rewrites every group's help.)
+		{[]string{"agent", "read-prompt"}, "Read the global prompt"},
 		// So does one whose description says no more.
 		{[]string{"test", "run", "get"}, "Get run"},
 	} {
@@ -52,7 +53,9 @@ func TestASummarySaysMoreThanTheName(t *testing.T) {
 		for _, sub := range c.Commands() {
 			walk(sub)
 		}
-		if c != root && restatesName(c, usage.SummaryOf(c)) {
+		// scripts/regen-check.sh probe adds a regen-probe command to every
+		// group, "Regen probe", which restates its name by design.
+		if c != root && c.Name() != "regen-probe" && restatesName(c, usage.SummaryOf(c)) {
 			restating++
 		}
 	}
