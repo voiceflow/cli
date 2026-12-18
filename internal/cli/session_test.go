@@ -43,6 +43,9 @@ type sessionAPI struct {
 	openRuns   bool
 	// version is the version the last turn asked for.
 	version string
+	// endStatus and searchStatus, when set, answer the end action and a
+	// transcript search with that status.
+	endStatus, searchStatus int
 }
 
 func newSessionAPI(t *testing.T) *sessionAPI {
@@ -128,6 +131,11 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 			io.WriteString(w, `{"needsRecompile":false,"traces":[{"type":"text","payload":{"message":"We're open 9 to 5."}}]}`)
 		case typ == "end":
 			say("end")
+			if api.endStatus != 0 {
+				w.WriteHeader(api.endStatus)
+				io.WriteString(w, `{"message":"Not found"}`)
+				return
+			}
 			io.WriteString(w, `{"needsRecompile":false,"traces":[{"type":"end"}]}`)
 		default:
 			say(typ)
@@ -135,6 +143,11 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	case strings.HasSuffix(r.URL.Path, "/transcript/search"):
 		say("search")
+		if api.searchStatus != 0 {
+			w.WriteHeader(api.searchStatus)
+			io.WriteString(w, `{"message":"Bad request"}`)
+			return
+		}
 		api.mu.Lock()
 		answer := api.searches[0]
 		if len(api.searches) > 1 {
@@ -689,5 +702,44 @@ func TestTwoSessionsOnOneEnvironment(t *testing.T) {
 		if seen, _ := api.requests(); len(seen) != 0 {
 			t.Errorf("agent %v: sent %q", args, seen)
 		}
+	}
+}
+
+// A session whose conversation is gone (its state expired or was deleted)
+// can't be ended, and isn't kept current: the next end says no session is
+// going, rather than fail the same way again.
+func TestEndingASessionThatIsGoneForgetsIt(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	if _, errOut, err := api.session(home, false, "start"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	api.endStatus = http.StatusNotFound
+	_, errOut, err := api.session(home, false, "end")
+	if code := output.ExitCode(err); code != output.ExitNotFound || !strings.Contains(errOut, "no longer keeps it as the current session") {
+		t.Errorf("exit %d, want %d\n%s", code, output.ExitNotFound, errOut)
+	}
+	if s, ok := sessions.Current("p1", "main"); ok {
+		t.Errorf("session %s is still current", s.ID)
+	}
+}
+
+// When the end went through and only the transcript search failed, end
+// says the session ended, and how to look for the transcript: ending it
+// again would find no session.
+func TestASearchThatFailsAfterTheEndSaysTheSessionEnded(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	if _, errOut, err := api.session(home, false, "start", "-s", "s-ended"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	api.searchStatus = http.StatusBadRequest
+	out, errOut, err := api.session(home, true, "end", "-s", "s-ended", "-o", "json")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	var result struct{ Ended bool }
+	if json.Unmarshal([]byte(out), &result) != nil || !result.Ended || !strings.Contains(errOut, "couldn't look up its transcript") || !strings.Contains(errOut, "vf transcript search --session s-ended") {
+		t.Errorf("stdout %s\nstderr %s", out, errOut)
 	}
 }

@@ -100,7 +100,10 @@ func findTranscript(cmd *cobra.Command, projectID, id string) (string, error) {
 		return "", err
 	}
 	ctx := client.WithSpinnerMessage(cmd.Context(), "Finding session "+id+"'s transcript…")
-	found, err := conversation.FindTranscript(ctx, s, opts, projectID, env, id, rec.StartedAt)
+	if rec.ID == "" {
+		rec.ID = id // a session vf didn't start
+	}
+	found, err := conversation.FindTranscript(ctx, s, opts, projectID, env, rec)
 	if err != nil {
 		return "", output.Error(cmd, err)
 	}
