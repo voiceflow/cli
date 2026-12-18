@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sessions"
 )
 
@@ -174,5 +175,27 @@ func TestAScriptTheAgentEndedIsOver(t *testing.T) {
 	}
 	if seen, _ := api.requests(); strings.Join(seen, ", ") != "compile, script" {
 		t.Errorf("--end on an ended script sent %q", seen)
+	}
+}
+
+// run-script -s starts clean, as start -s does, so on the published version
+// it asks first: off a terminal it refuses, having read only the state,
+// unless --yes says to go ahead.
+func TestAScriptWithAnIDOnPublishedAsksFirst(t *testing.T) {
+	api := newSessionAPI(t)
+	api.state = goingState
+	script := []string{"run-script", "-m", `["hi"]`, "-s", "+15551234567", "--version-param", "published"}
+	_, errOut, err := api.session(t.TempDir(), true, script...)
+	if code := output.ExitCode(err); code != output.ExitUsage || !strings.Contains(errOut, "add --yes") {
+		t.Errorf("exit %d, want %d\n%s", code, output.ExitUsage, errOut)
+	}
+	if seen, _ := api.requests(); strings.Join(seen, ", ") != "state get" {
+		t.Errorf("sent %q, want only the state read", seen)
+	}
+	if _, errOut, err := api.session(t.TempDir(), true, append(script, "--yes")...); err != nil {
+		t.Fatalf("--yes: %v\n%s", err, errOut)
+	}
+	if seen, _ := api.requests(); !strings.HasSuffix(strings.Join(seen, ", "), "script") {
+		t.Errorf("--yes: sent %q", seen)
 	}
 }

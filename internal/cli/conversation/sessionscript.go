@@ -60,6 +60,7 @@ func addSessionScript(group *cobra.Command) {
 		cmd.Example = scriptExample
 		cmd.Flags().StringP(sessionFlag, "s", "", "The session ID to run as: another name for --user-id. Leave both out for a new one. One used before starts over: vf ends its conversation and clears its state first.")
 		cmd.Flags().Bool(endFlag, false, "End the session after the script, and find its transcript, as 'vf session end' does.")
+		addClearYes(cmd) // sessionclear.go: --yes, to clear a published conversation unasked
 		if f := cmd.Flags().Lookup("user-id"); f != nil {
 			f.Usage = strings.Replace(f.Usage, "A reused ID keeps the variables an earlier conversation with it left.", "A reused ID starts over, as with -s.", 1)
 		}
@@ -77,6 +78,23 @@ func inSessionGroup(cmd *cobra.Command) bool {
 // -s or -u cleared first, as `vf session start -s` clears one, so the
 // script starts clean. A script with no ID runs as a new user.
 func startScript(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableConversationControllerRunScriptRequest) (*turnWait, error) {
+	if inSessionGroup(cmd) && req.Body.UserID != nil && *req.Body.UserID != "" {
+		// Before the compile and its spinner: on the published version the
+		// ID may be a real caller's, whose conversation isn't cleared
+		// unasked (sessionclear.go).
+		opts, err := output.PrepareCallOpts(cmd)
+		if err != nil {
+			return nil, err
+		}
+		version := "draft"
+		if req.Body.Version != nil {
+			version = string(*req.Body.Version)
+		}
+		scope := sessionScope{ProjectID: req.ProjectID, EnvironmentAlias: req.EnvironmentAlias, Version: version}
+		if err := confirmClear(cmd.Context(), cmd, s, opts, scope, startOptions{id: *req.Body.UserID, given: true, version: version}); err != nil {
+			return nil, err
+		}
+	}
 	wait, err := compileBeforeScript(cmd, s, req)
 	if err != nil || !inSessionGroup(cmd) || req.Body.UserID == nil || *req.Body.UserID == "" {
 		return wait, err
