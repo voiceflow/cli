@@ -142,6 +142,8 @@ func TestFixExample(t *testing.T) {
 		"  vf function-variable create --project-id <id> --description a quiet carpool --can-edit --function-id <id>": "  vf function variable create --project-id <id> --description 'a quiet carpool' --can-edit --function-id <id> --file <file>",
 		"  vf variable c -p <id> --file x.txt --function-id=<id>":                                                     "  vf function variable create -p <id> --file x.txt --function-id=<id>",
 		"  vf other thing --project-id <id>":                                                                          "  vf other thing --project-id <id>",
+		// A double space used to slice an empty word and panic at startup.
+		"  vf function variable create -p <id> --description  a quiet carpool --file x --function-id <id>": "  vf function variable create -p <id> --description ' a quiet carpool' --file x --function-id <id>",
 	}
 	for in, want := range cases {
 		if got := fixExample(create, in); got != want {
