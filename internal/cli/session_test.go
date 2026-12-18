@@ -46,6 +46,8 @@ type sessionAPI struct {
 	// endStatus and searchStatus, when set, answer the end action and a
 	// transcript search with that status.
 	endStatus, searchStatus int
+	// scriptEnds has a script's last turn end the conversation.
+	scriptEnds bool
 }
 
 func newSessionAPI(t *testing.T) *sessionAPI {
@@ -107,7 +109,7 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 		transcript := api.scriptTranscript
 		api.mu.Unlock()
 		json.NewEncoder(w).Encode(map[string]any{"userID": user, "transcriptID": transcript, "needsRecompile": false, "notSent": []any{},
-			"turns": []any{map[string]any{"user": "hi", "agent": []any{"We're open 9 to 5."}}}})
+			"turns": []any{map[string]any{"user": "hi", "agent": []any{"We're open 9 to 5."}, "ended": api.scriptEnds}}})
 	case strings.Contains(r.URL.Path, "/conversation/"):
 		var req struct {
 			Action struct {

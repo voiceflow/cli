@@ -87,3 +87,30 @@ func TestAScriptWithEndGivesItsTranscript(t *testing.T) {
 		t.Errorf("%v\n%s", err, out)
 	}
 }
+
+// A script whose last turn ended the conversation isn't left current, and
+// says it ended; --end sends no second end action, and still finds the
+// transcript.
+func TestAScriptTheAgentEndedIsOver(t *testing.T) {
+	api := newSessionAPI(t)
+	api.scriptEnds = true
+	api.scriptTranscript = "t-script"
+	home := t.TempDir()
+	out, errOut, err := api.session(home, false, "run-script", "-m", `["bye"]`)
+	if err != nil {
+		t.Fatalf("%v\n%s%s", err, out, errOut)
+	}
+	if _, ok := sessions.Current("p1", "main"); ok {
+		t.Error("a script the agent ended is still the current session")
+	}
+	if !strings.Contains(out, "Ended session u-api") || strings.Contains(errOut, "Go on from the script's last turn") {
+		t.Errorf("printed:\n%s%s", out, errOut)
+	}
+	api.requests()
+	if _, errOut, err := api.session(home, false, "run-script", "-m", `["bye"]`, "--end"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if seen, _ := api.requests(); strings.Join(seen, ", ") != "compile, script" {
+		t.Errorf("--end on an ended script sent %q", seen)
+	}
+}
