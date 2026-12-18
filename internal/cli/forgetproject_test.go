@@ -107,6 +107,7 @@ func TestAProjectTheAPISaysIsGoneIsForgotten(t *testing.T) {
 		want          string
 	}{
 		{"another 404", "Environment does not exist.", []string{"session", "send", "hi", "-p", "p1", "-e", "main"}, "p1/main p2/main"},
+		{"a tool's 404", "Tool does not exist.", []string{"tool", "get", "--tool-id", "t1", "--type", "api", "-p", "p1", "-e", "main"}, "p1/main p2/main"},
 		{"another project gone", "No project exists with ID p9.", []string{"session", "send", "hi", "-p", "p1", "-e", "main"}, "p1/main p2/main"},
 		{"a session command told", "No project exists with ID p1.", []string{"session", "send", "hi", "-p", "p1", "-e", "main"}, "p2/main"},
 		{"project get told", "Project does not exist.", []string{"project", "get", "-p", "p2"}, ""},
