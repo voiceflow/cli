@@ -335,7 +335,7 @@ func pollDocument(cmd *cobra.Command, ref *docRef) waited {
 		w.err = err
 		return w
 	}
-	ctx := client.WithoutSpinner(cmd.Context())
+	ctx := ui.WithSpinning(cmd.Context()) // showProgress draws the one spinner, not one per poll
 	start := time.Now()
 	deadline := start.Add(maxWait)
 	stop := showProgress(cmd, *ref, maxWait)

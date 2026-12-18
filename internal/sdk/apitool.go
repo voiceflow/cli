@@ -17,7 +17,9 @@ import (
 	"net/url"
 )
 
+// APITool - Manage API tools: HTTP requests the agent can make
 type APITool struct {
+	// Manage an API tool's variables
 	Variable *APIToolVariable
 
 	rootSDK          *VoiceflowSDK

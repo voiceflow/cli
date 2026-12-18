@@ -51,18 +51,17 @@ var rootCmd *cobra.Command
 func NewRootCommand() (*cobra.Command, error) {
 	cobra.AddTemplateFunc("groupedFlagUsages", groupedFlagUsages)
 	cobra.AddTemplateFunc("groupedGlobalFlagUsages", groupedGlobalFlagUsages)
-	cobra.AddTemplateFunc("summary", usage.SummaryOf)
 	rootCmd := &cobra.Command{
 		Use:           "vf",
-		Short:         "Build, test, and operate Voiceflow AI agents from your terminal",
-		Long:          "vf is the Voiceflow CLI. Build, test, and operate AI agents on Voiceflow from your terminal, your CI, or your coding agent.",
+		Short:         "vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent",
+		Long:          "vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
 			}
-			return runHome(cmd) // the home banner at a terminal, help elsewhere; see home.go
+			return cmd.Help()
 		},
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
@@ -72,7 +71,7 @@ func NewRootCommand() (*cobra.Command, error) {
 				return err
 			}
 			output.InitAgentMode(cmd)
-			return output.ValidateJq(cmd) // output/validate.go: a filter that can't run fails before anything is asked or sent
+			return nil
 		},
 	}
 	if err := agent.InitAgentRoot(rootCmd); err != nil {
@@ -184,7 +183,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	rootCmd.PersistentFlags().String("color", "auto", "Control colored output: auto (color when output is a TTY), always, or never. Respects NO_COLOR and FORCE_COLOR env vars.")
 
 	// jq filtering flag
-	rootCmd.PersistentFlags().StringP("jq", "q", "", output.JqUsage) // output/jqraw.go: says strings print raw and -o is ignored
+	rootCmd.PersistentFlags().StringP("jq", "q", "", "Filter and transform output using a jq expression (e.g., '.name', '.items[] | .id')")
 
 	// Global server URL flag
 	rootCmd.PersistentFlags().String("server-url", "", "Override the default server URL")
@@ -240,19 +239,11 @@ func NewRootCommand() (*cobra.Command, error) {
 		_ = rootCmd.PersistentFlags().SetAnnotation(ga.flag, "speakeasy:group", []string{ga.group})
 	}
 
-	describeBodyFlags(rootCmd) // bodyhelp.go: --body says how stdin is read
-	fixExamples(rootCmd)       // examplehelp.go: every example runs as written
-	rejectStrayArgs(rootCmd)   // strayargs.go: a command that takes no arguments says so
-	askFirst(rootCmd)          // confirm.go: deletes and merges ask before they send, at a terminal
-	describeBareFlags(rootCmd) // barehelp.go: a flag the spec left undescribed says what it is
-
-	nameVFCommandsInHelp(rootCmd) // namehelp.go: vf's commands and flags, not MCP tools and API fields
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
-	summarizeCommands(rootCmd) // summaries.go: a summary says more than the command's name
-	foldGlobalFlags(rootCmd)   // globalflags.go: a command's help names the global flags in one line
-	documentExitCodes(rootCmd) // exitcode.go: 'vf --help' lists the exit codes
-	wrapHelp(rootCmd)          // helpwrap.go: help breaks between words at the terminal's edge
 
+	if err := applyCommandHooks(rootCmd); err != nil { // hooks.go: vf's hand-written behaviour, by command path
+		return nil, err
+	}
 	return rootCmd, nil
 }
 
@@ -270,10 +261,7 @@ func Execute() error {
 	// Bare `vf` no longer opens the explorer: the root command prints the home
 	// banner and opens the home prompt instead (home.go), and the explorer is
 	// `vf explore`.
-	if cmd, err := unknownSubcommand(rootCmd, commandLine()); err != nil { // errors.go: 'vf workspace lsit' fails rather than printing help
-		return renderError(cmd, err)
-	}
-	return renderError(rootCmd.ExecuteC()) // errors.go: what went wrong, why, and what to do next
+	return execute(rootCmd, commandLine()) // errors.go: what went wrong, why, and what to do next
 }
 
 // initExploreCmd registers the "explore" subcommand.
@@ -508,10 +496,6 @@ func groupedUsageTemplate() string {
 	oldGlobal := "Global Flags:\n" + ob + ".InheritedFlags.FlagUsages | trimTrailingWhitespaces" + cb
 	replGlobal := ob + "groupedGlobalFlagUsages .InheritedFlags | trimTrailingWhitespaces" + cb
 	result = strings.Replace(result, oldGlobal, replGlobal, 1)
-
-	// A list of commands says what each does by its summary, which may say
-	// more than its Short (summaries.go).
-	result = strings.ReplaceAll(result, ob+".Short"+cb, ob+"summary ."+cb)
 
 	return result
 }

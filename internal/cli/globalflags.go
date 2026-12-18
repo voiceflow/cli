@@ -16,6 +16,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/voiceflow/cli/internal/output"
 )
 
 // featuredGlobals are the global flags a command's help names, as people
@@ -34,8 +36,13 @@ func foldGlobalFlags(*cobra.Command) {
 }
 
 // globalFlagsLine is the Global Flags section of a command's help, for
-// inherited, the global flags the command takes.
+// inherited, the global flags the command takes. In agent mode it is Cobra's
+// full list, as DESIGN.md has it: agents read a command's help to learn
+// --output-format, --jq and --dry-run.
 func globalFlagsLine(inherited *pflag.FlagSet) string {
+	if agentHelp(inherited) {
+		return groupedGlobalFlagUsages(inherited)
+	}
 	total := 0
 	inherited.VisitAll(func(f *pflag.Flag) {
 		if !f.Hidden {
@@ -52,4 +59,14 @@ func globalFlagsLine(inherited *pflag.FlagSet) string {
 		named = append(named, "…")
 	}
 	return fmt.Sprintf("Global Flags:\n  %s ('vf --help' lists all %d)", strings.Join(named, ", "), total)
+}
+
+// agentHelp reports whether help is being written for an agent. cobra
+// answers --help before PersistentPreRunE applies --agent-mode, so the flag
+// is read here; without it, the mode the environment gave.
+func agentHelp(inherited *pflag.FlagSet) bool {
+	if f := inherited.Lookup("agent-mode"); f != nil && f.Changed {
+		return f.Value.String() == "true"
+	}
+	return output.IsAgentMode()
 }

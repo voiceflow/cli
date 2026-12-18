@@ -36,7 +36,7 @@ vf mcp-server [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf mcp-server create](vf_mcp-server_create.md)	 - Create MCP server
 * [vf mcp-server delete](vf_mcp-server_delete.md)	 - Delete MCP server
 * [vf mcp-server get](vf_mcp-server_get.md)	 - Get MCP server

@@ -9,10 +9,6 @@
 // timeouts. So the loop lives here: it waits in 45-second calls until the suite
 // is done or --max-wait runs out.
 //
-// It also lets --test-ids and --folder-ids take comma-separated IDs. They are
-// generated as repeatable string arrays, which do not split on commas, so
-// '--test-ids a,b' used to send the single ID "a,b" and fail with a 404.
-//
 // Hooked in by one line in createsuite.go, which a regeneration could drop
 // without anything failing to compile; test/run-suite-wait.test.ts covers it.
 
@@ -32,7 +28,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/config"
 	"github.com/voiceflow/cli/internal/flagutil"
@@ -67,8 +62,6 @@ const (
 	suiteWaitRetryDelay = 5 * time.Second
 )
 
-var suiteIDFlags = []string{"test-ids", "folder-ids"}
-
 // addCreateSuiteWait registers --wait and --max-wait on create-suite and wraps
 // its RunE. Without --wait the generated command runs unchanged.
 func addCreateSuiteWait(cmd *cobra.Command) {
@@ -76,11 +69,6 @@ func addCreateSuiteWait(cmd *cobra.Command) {
 		"Wait until every run in the suite has finished, then print the results. Exits non-zero unless every run passed.")
 	cmd.Flags().Duration(suiteMaxWaitFlag, suiteDefaultMaxWait,
 		"With --wait, how long to wait in total (e.g. 10m). The suite keeps running after that; keep waiting with 'vf test run wait-suite'.")
-	for _, name := range suiteIDFlags {
-		if flag := cmd.Flags().Lookup(name); flag != nil {
-			flag.Usage += " Separate IDs with commas or repeat the flag."
-		}
-	}
 	usage.AddFlags("test run create-suite",
 		usage.UsageFlag{Spec: "--" + suiteWaitFlag, Help: cmd.Flags().Lookup(suiteWaitFlag).Usage},
 		usage.UsageFlag{Spec: "--" + suiteMaxWaitFlag + " <duration>", Help: cmd.Flags().Lookup(suiteMaxWaitFlag).Usage})
@@ -107,18 +95,15 @@ canceled, and 5 when --max-wait (30 minutes by default) ran out first.`
 				fmt.Sprintf("--%s only applies with --%s", suiteMaxWaitFlag, suiteWaitFlag),
 				[]string{fmt.Sprintf("Add --%s, or drop --%s", suiteWaitFlag, suiteMaxWaitFlag)})
 		}
-		// Prompted here rather than in the generated RunE, so IDs typed into the
-		// prompt are split too. Once the flags are set, it does not prompt again.
+		if !wait {
+			return runCreateSuite(cmd, args)
+		}
+		// The generated RunE prompts, but --wait does not go through it. Once
+		// the flags are set, it does not prompt again.
 		if interactive.ShouldPrompt(cmd, createSuiteCmdMeta) {
 			if err := interactive.PromptAndSetFlags(cmd, createSuiteCmdMeta); err != nil {
 				return err
 			}
-		}
-		if err := splitSuiteIDFlags(cmd); err != nil {
-			return suiteError(cmd, "invalid_flag_value", err.Error(), nil)
-		}
-		if !wait {
-			return runCreateSuite(cmd, args)
 		}
 		opts, err := suiteWaitOptionsFrom(cmd)
 		if err != nil {
@@ -133,36 +118,6 @@ canceled, and 5 when --max-wait (30 minutes by default) ran out first.`
 		}
 		return runCreateSuiteAndWait(cmd, opts)
 	}
-}
-
-// splitSuiteIDFlags splits each value of --test-ids and --folder-ids on commas.
-func splitSuiteIDFlags(cmd *cobra.Command) error {
-	for _, name := range suiteIDFlags {
-		flag := cmd.Flags().Lookup(name)
-		if flag == nil || !flag.Changed {
-			continue
-		}
-		values, ok := flag.Value.(pflag.SliceValue)
-		if !ok {
-			continue
-		}
-		if err := values.Replace(splitIDs(values.GetSlice())); err != nil {
-			return fmt.Errorf("invalid --%s: %w", name, err)
-		}
-	}
-	return nil
-}
-
-func splitIDs(values []string) []string {
-	ids := make([]string, 0, len(values))
-	for _, value := range values {
-		for _, id := range strings.Split(value, ",") {
-			if id = strings.TrimSpace(id); id != "" {
-				ids = append(ids, id)
-			}
-		}
-	}
-	return ids
 }
 
 type suiteWaitOptions struct {
@@ -545,12 +500,13 @@ func suiteAPIFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 	return reported
 }
 
-// suiteError reports a failure of --wait or of a suite. In agent mode that is
-// the structured envelope every other failure uses; otherwise a message and
-// hints on stderr. Either way the process exits with errorType's code: 6 for
+// suiteError reports a failure of --wait or of a suite. In agent mode, and
+// with -o json or --jq, that is the structured envelope every other failure
+// uses, with errorType as its error_type; otherwise a message and hints on
+// stderr. Either way the process exits with errorType's code: 6 for
 // runs that didn't pass, 5 for runs still going, 2 for a bad flag.
 func suiteError(cmd *cobra.Command, errorType, message string, hints []string) error {
-	if output.IsAgentMode() {
+	if output.WantsJSONError(cmd) {
 		return output.AgentModeError(cmd, errorType, message, hints)
 	}
 	code := output.ExitCodeFor(errorType, 0)

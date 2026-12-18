@@ -48,38 +48,67 @@ func Float64(f float64) *float64 { return &f }
 // Pointer provides a helper function to return a pointer to a type
 func Pointer[T any](v T) *T { return &v }
 
-// VoiceflowSDK - Realtime: Realtime gateway API service
+// VoiceflowSDK - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 type VoiceflowSDK struct {
-	SDKVersion    string
-	Agent         *Agent
-	Workflow      *Workflow
-	Playbook      *Playbook
-	Tool          *Tool
-	Workspace     *Workspace
-	Project       *Project
-	Environment   *Environment
-	Message       *Message
-	Prompt        *Prompt
-	Variable      *Variable
-	APITool       *APITool
-	Transcript    *Transcript
-	Function      *Function
-	Evaluation    *Evaluation
-	Document      *Document
-	Integration   *Integration
-	McpServer     *McpServer
-	McpTool       *McpTool
-	Secret        *Secret
+	SDKVersion string
+	// Configure the agent's instructions, prompt and voice
+	Agent *Agent
+	// Build workflows: blocks, steps, branches and links
+	Workflow *Workflow
+	// Build playbooks: instructions, tools and exit paths
+	Playbook *Playbook
+	// Manage the tools an agent and its playbooks use
+	Tool *Tool
+	// Create, list and manage workspaces
+	Workspace *Workspace
+	// Create, list and manage projects
+	Project *Project
+	// Publish, clone, merge and compare environments
+	Environment *Environment
+	// Manage reusable messages and their variants
+	Message *Message
+	// Manage reusable prompts and their settings
+	Prompt *Prompt
+	// Manage the variables an agent reads and sets
+	Variable *Variable
+	// Manage API tools: HTTP requests the agent can make
+	APITool *APITool
+	// Search, read and delete conversation transcripts
+	Transcript *Transcript
+	// Write, run and manage functions
+	Function *Function
+	// Create and run evaluations that score transcripts
+	Evaluation *Evaluation
+	// Manage knowledge base documents and sitemaps
+	Document *Document
+	// Connect integrations and use their tools
+	Integration *Integration
+	// Manage the MCP servers an agent connects to
+	McpServer *McpServer
+	// List, inspect and run MCP server tools
+	McpTool *McpTool
+	// Manage secrets and their values
+	Secret *Secret
+	// Query the knowledge base
 	KnowledgeBase *KnowledgeBase
-	Conversation  *Conversation
-	Credits       *Credits
-	Analytics     *Analytics
-	Test          *Test
-	Persona       *Persona
-	Widget        *Widget
-	PhoneNumber   *PhoneNumber
-	Event         *Event
-	Billing       *Billing
+	// Talk to an agent: send messages, run scripts
+	Conversation *Conversation
+	// Check whether a project has credits left to run
+	Credits *Credits
+	// See how agents are used: calls, tokens, tools
+	Analytics *Analytics
+	// Build and run agent tests
+	Test *Test
+	// Manage personas, sets of preset variable values
+	Persona *Persona
+	// Configure the web chat widget and get its snippet
+	Widget *Widget
+	// Manage phone numbers and assign them to projects
+	PhoneNumber *PhoneNumber
+	// Manage the events clients can send to the agent
+	Event *Event
+	// Check an organization's plan, limits and credits
+	Billing *Billing
 
 	sdkConfiguration config.SDKConfiguration
 	hooks            *hooks.Hooks

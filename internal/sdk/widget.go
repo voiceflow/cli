@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Widget - Configure the web chat widget and get its snippet
 type Widget struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

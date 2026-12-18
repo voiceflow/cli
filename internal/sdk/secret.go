@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Secret - Manage secrets and their values
 type Secret struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

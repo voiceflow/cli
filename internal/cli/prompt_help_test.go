@@ -15,8 +15,13 @@ import (
 )
 
 // promptHelp runs `vf <args> --help` with the prompt's help in place, as
-// runLine sets it up, and returns what it printed.
+// runLine sets it up, and returns what it printed. --agent-mode=false, so an
+// agent's environment running the tests doesn't choose Cobra's help.
 func promptHelp(t *testing.T, args ...string) string {
+	return promptHelpWith(t, append(args, "--agent-mode=false")...)
+}
+
+func promptHelpWith(t *testing.T, args ...string) string {
 	t.Helper()
 	output.ResetAgentMode()
 	t.Cleanup(output.ResetAgentMode)
@@ -120,7 +125,19 @@ func TestHelpOutsideThePromptIsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	output.InitAgentMode(root)
-	if got := help(root, "environment", "publish"); !strings.Contains(got, "Global Flags:") || !strings.Contains(got, "--jq") {
-		t.Errorf("agent mode inside the prompt should get Cobra's help:\n%s", got)
+	if got := help(root, "environment", "publish"); !strings.Contains(got, "Output:") || !strings.Contains(got, "--jq string") {
+		t.Errorf("agent mode inside the prompt should get Cobra's help, every global flag described:\n%s", got)
+	}
+}
+
+// In agent mode inside the prompt, help is Cobra's: agents read it to learn
+// the global flags. The line reset agent mode and cobra answers --help
+// before PersistentPreRunE, so the help itself reads --agent-mode.
+func TestPromptHelpInAgentModeIsCobras(t *testing.T) {
+	got := promptHelpWith(t, "environment", "publish", "--agent-mode")
+	for _, s := range []string{"Output:", "Diagnostics:", "--jq string"} {
+		if !strings.Contains(got, s) {
+			t.Errorf("agent-mode help is missing %q:\n%s", s, got)
+		}
 	}
 }

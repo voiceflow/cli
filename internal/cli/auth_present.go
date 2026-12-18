@@ -20,12 +20,22 @@ import (
 // writeWhoami answers "which credential will my next command send?" first,
 // then lists everything stored, so a shadowed credential is visible too.
 func writeWhoami(cmd *cobra.Command, u *ui.UI, out io.Writer) {
-	state := signInState(cmd) // home.go; the client's own order
+	state := signInState(cmd) // signin.go; the client's own order
 	session := oauth.CurrentStatus()
 	token, source := config.ResolveSecurityCredential(cmd, "token")
+	// A session past its expiry with no refresh token can't renew: the next
+	// command clears it and fails, so don't call it signed in.
+	expired := session.LoggedIn && session.Expired && !session.Renews
+	usesSession := source != "flag" && source != "env"
 
-	fmt.Fprintln(out, u.Status(state.kind, state.text))
+	if expired && usesSession {
+		fmt.Fprintln(out, u.Status(ui.StatusWarn, "Your browser session has expired"))
+	} else {
+		fmt.Fprintln(out, u.Status(state.kind, state.text))
+	}
 	switch {
+	case expired && usesSession:
+		fmt.Fprintln(out, u.Under("Sign in again with "+u.Accent("vf auth login")))
 	case !state.signed:
 		fmt.Fprintln(out, u.Under("Sign in with "+u.Accent("vf auth login")+", or create an account with "+u.Accent("vf auth signup")))
 	case source == "env" && session.LoggedIn:
@@ -39,6 +49,8 @@ func writeWhoami(cmd *cobra.Command, u *ui.UI, out io.Writer) {
 	if session.LoggedIn {
 		parts := []string{"signed in"}
 		switch {
+		case expired:
+			parts = []string{"expired"}
 		case session.Renews:
 			parts = append(parts, "renews automatically")
 		case !session.Expiry.IsZero():
@@ -58,6 +70,11 @@ func writeWhoami(cmd *cobra.Command, u *ui.UI, out io.Writer) {
 	rows := [][2]string{
 		{"Browser session", sessionValue},
 		{"Access token", tokenValue},
+	}
+	// A staging or self-hosted server; the default goes unsaid, as in the
+	// login result.
+	if session.LoggedIn && session.Issuer != "" && session.Issuer != oauth.DefaultIssuer {
+		rows = append(rows, [2]string{"Issuer", session.Issuer})
 	}
 	if session.LoggedIn && session.Scope != "" {
 		rows = append(rows, [2]string{"Scopes", u.Muted(session.Scope)})
@@ -92,19 +109,33 @@ func writeLogout(u *ui.UI, out io.Writer, hadSession, hadToken bool) {
 	}
 }
 
+// tokenChange is what 'vf auth login --token' or --manual did to the saved
+// token.
+type tokenChange int
+
+const (
+	tokenUnchanged tokenChange = iota // the form was left blank
+	tokenSaved
+	tokenCleared // --token '' asked for no token
+)
+
 // writeTokenSaved reports a token stored by 'vf auth login --token' or
 // --manual.
-func writeTokenSaved(u *ui.UI, out io.Writer, entered, inKeychain bool) {
-	switch {
-	case !entered:
+func writeTokenSaved(u *ui.UI, out io.Writer, change tokenChange, inKeychain bool) {
+	where := u.Muted("In " + ui.ShortPath(config.GetConfigPath()))
+	if inKeychain {
+		where = u.Muted("In the keychain")
+	}
+	switch change {
+	case tokenUnchanged:
 		fmt.Fprintln(out, u.Status(ui.StatusWarn, "No token entered"))
 		fmt.Fprintln(out, u.Under("Nothing changed"))
-	case inKeychain:
-		fmt.Fprintln(out, u.Status(ui.StatusDone, "Saved your access token"))
-		fmt.Fprintln(out, u.Under(u.Muted("In the keychain")))
+	case tokenCleared:
+		fmt.Fprintln(out, u.Status(ui.StatusDone, "Cleared your saved access token"))
+		fmt.Fprintln(out, u.Under(where))
 	default:
 		fmt.Fprintln(out, u.Status(ui.StatusDone, "Saved your access token"))
-		fmt.Fprintln(out, u.Under(u.Muted("In "+ui.ShortPath(config.GetConfigPath()))))
+		fmt.Fprintln(out, u.Under(where))
 	}
 }
 

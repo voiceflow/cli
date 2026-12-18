@@ -36,7 +36,7 @@ vf variable [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf variable create](vf_variable_create.md)	 - Create variable
 * [vf variable delete](vf_variable_delete.md)	 - Delete variable
 * [vf variable get](vf_variable_get.md)	 - Get variable

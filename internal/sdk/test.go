@@ -17,11 +17,16 @@ import (
 	"net/url"
 )
 
+// Test - Build and run agent tests
 type Test struct {
-	Turn   *Turn
-	Check  *Check
+	// Manage the turns of a test conversation
+	Turn *Turn
+	// Manage the checks a test makes
+	Check *Check
+	// List the folders tests are kept in
 	Folder *TestFolder
-	Run    *Run
+	// Run tests, wait for results and read their logs
+	Run *Run
 
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

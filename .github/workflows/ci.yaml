@@ -67,12 +67,20 @@ jobs:
       - name: Build
         run: go build ./...
 
-      # go vet ./..., except the finding Speakeasy produces on purpose for each
-      # OpenAPI const property (an unexported field with a json tag). Bare
-      # go vet has failed on every master run since 2026-10-06, when the spec
-      # gained its first const properties. See scripts/vet.sh.
+      # Speakeasy generates OpenAPI `const` properties as unexported fields with
+      # json tags, which its own marshaller reads through reflection. structtag
+      # rejects that pattern, and hand-patching the generated files would be
+      # undone by the next `speakeasy run`. So structtag skips that one package
+      # and every other analyzer still runs everywhere.
+      #
+      # Two passes rather than "vet everything but components, then components
+      # with -structtag=false": from Go 1.26, vetting a package also prints the
+      # diagnostics of the packages it imports, so components would fail every
+      # package that depends on it. A structtag-only pass does not do that.
       - name: Vet
-        run: scripts/vet.sh
+        run: |
+          go vet -structtag=false ./...
+          go vet -structtag $(go list ./... | grep -vx github.com/voiceflow/cli/internal/sdk/models/components)
 
       - name: Unit tests
         run: go test ./...
@@ -164,3 +172,104 @@ jobs:
       # test file at once. That is a decision about which paths this repo wants
       # to own, not something to smuggle in behind a CI change — so the gate is
       # left off rather than left permanently red.
+
+  # creator-app's update_cli job regenerates this repo and pushes to master
+  # with no one watching. A hand edit on a line the generator rewrites either
+  # conflicts there or is quietly lost, so this job tries the regeneration
+  # first. See scripts/regen-check.sh and CONTRIBUTING.md.
+  #
+  # It mirrors update_cli (creator-app .circleci/continue_config.yml.tmpl):
+  # the same pinned Speakeasy, authenticated by SPEAKEASY_API_KEY, running
+  # `speakeasy run` against this workflow.yaml. update_cli feeds it the newest
+  # openapi.stable.latest.json, which only exists inside creator-app's build;
+  # this job feeds it .speakeasy/out.openapi.yaml, the spec the committed code
+  # was generated from, so a pull request is checked against a fixed spec.
+  regen:
+    name: Regeneration keeps hand edits
+    runs-on: ubuntu-latest
+    # Write, for one thing only: pushing the refs/speakeasy/gen/ ref the
+    # regenerated gen.lock names (see scripts/regen-check.sh). Pull requests
+    # from forks get a read-only token and no secrets, and skip this job.
+    permissions:
+      contents: write
+    env:
+      # Must match speakeasyVersion in .speakeasy/workflow.yaml (checked below)
+      # and SPEAKEASY_VERSION in creator-app's update_cli job.
+      SPEAKEASY_VERSION: 1.796.2
+      SPEAKEASY_API_KEY: ${{ secrets.SPEAKEASY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Speakeasy version matches workflow.yaml
+        run: |
+          grep -qx "speakeasyVersion: $SPEAKEASY_VERSION" .speakeasy/workflow.yaml
+
+      # The release zip, checked against its checksums, as creator-app does:
+      # the install script calls the GitHub API even for a pinned version.
+      - name: Install Speakeasy
+        run: |
+          asset=speakeasy_linux_amd64.zip
+          base="https://github.com/speakeasy-api/speakeasy/releases/download/v${SPEAKEASY_VERSION}"
+          dir="$RUNNER_TEMP/speakeasy"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/$asset" "$base/$asset"
+          curl -fsSL -o "$dir/checksums.txt" "$base/checksums.txt"
+          (cd "$dir" && grep " ${asset}$" checksums.txt | sha256sum -c -)
+          unzip -o -q "$dir/$asset" speakeasy -d "$dir"
+          echo "$dir" >> "$GITHUB_PATH"
+
+      # Speakeasy won't generate without an API key, and pull requests from
+      # forks and Dependabot get no secrets. Those skip the check; any other
+      # run without the key fails, so a missing secret can't pass quietly.
+      - name: API key is available
+        id: key
+        env:
+          FROM_FORK: ${{ github.event.pull_request.head.repo.fork }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          if [ -n "$SPEAKEASY_API_KEY" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "$FROM_FORK" = true ] || [ "$ACTOR" = "dependabot[bot]" ]; then
+            echo "::notice::No SPEAKEASY_API_KEY for this pull request; skipping the regeneration check."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The SPEAKEASY_API_KEY secret is not set."
+            exit 1
+          fi
+
+      # Speakeasy records each generation as a commit under refs/speakeasy/.
+      - name: Configure git
+        if: steps.key.outputs.run == 'true'
+        run: |
+          git config user.name "regen-check"
+          git config user.email "regen-check@users.noreply.github.com"
+
+      - name: Regenerate from the committed spec
+        if: steps.key.outputs.run == 'true'
+        run: scripts/regen-check.sh clean
+        env:
+          REGEN_PATCH: ${{ runner.temp }}/regen.patch
+          REGEN_PUSH_REF: "1"
+
+      # What regeneration wrote, pass or fail. To commit it without running
+      # Speakeasy locally: download the artifact, then `git apply regen.patch`.
+      - name: Keep the regenerated diff
+        if: always() && steps.key.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: regen-patch
+          path: ${{ runner.temp }}/regen.patch
+          if-no-files-found: ignore
+
+      - name: Regenerate with a command and new help text in every group
+        if: steps.key.outputs.run == 'true'
+        run: scripts/regen-check.sh probe
+
+      - name: Build and test
+        if: steps.key.outputs.run == 'true'
+        run: go build ./... && go test ./...

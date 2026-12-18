@@ -11,8 +11,8 @@ import (
 func InitQueryRoot(parent *cobra.Command) error {
 	var QueryCmd = &cobra.Command{
 		Use:   "query",
-		Short: "Query calls, token use, and tool and document use",
-		Long:  "Query calls, token use, and tool and document use",
+		Short: "Query calls, token use, tool and document use, and topics",
+		Long:  "Query calls, token use, tool and document use, and topics",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -125,8 +125,14 @@ func InitQueryRoot(parent *cobra.Command) error {
 		return err
 	}
 
-	dateRanges(QueryCmd)    // daterange.go: dates take a day, and a range is checked
-	versionScopes(QueryCmd) // versionscope.go: --version-scope's help names vf's flags
+	if err := initTopicsCmd(QueryCmd); err != nil {
+		return err
+	}
+
+	if err := initTopicDetailsCmd(QueryCmd); err != nil {
+		return err
+	}
+
 	parent.AddCommand(QueryCmd)
 	return nil
 }

@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Prompt - Manage reusable prompts and their settings
 type Prompt struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"os"
 	"runtime"
 	"strings"
@@ -134,6 +135,30 @@ func TestReportLoginError(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 	if err.Error() != "" || !errors.Is(err, cause) {
+		t.Errorf("returned error should wrap the cause and be marked reported: %v", err)
+	}
+}
+
+// Storing fails after authorization succeeded, so some tokens may already be
+// saved: the report says to check and clear them, not just to sign in again.
+func TestReportLoginErrorWhenTheSessionWasNotSaved(t *testing.T) {
+	var out strings.Builder
+	cause := fmt.Errorf("%w: %w", ErrStoreSession, errors.New("keychain is locked"))
+	err := reportLoginError(terminal(&out), &out, cause, false, "vf auth login")
+	for _, want := range []string{
+		"✗ Signed in, but couldn't save the session\n",
+		"keychain is locked",
+		"check with vf auth whoami and clear them with vf auth logout",
+		"Then make ~/.config/vf writable and run vf auth login again",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "Couldn't sign in") {
+		t.Errorf("says the sign-in failed, though it succeeded:\n%s", out.String())
+	}
+	if err.Error() != "" || !errors.Is(err, ErrStoreSession) {
 		t.Errorf("returned error should wrap the cause and be marked reported: %v", err)
 	}
 }

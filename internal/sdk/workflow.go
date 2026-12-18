@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Workflow - Build workflows: blocks, steps, branches and links
 type Workflow struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

@@ -82,6 +82,26 @@ func TestSpinnerMessageIsWhatTheCommandDoes(t *testing.T) {
 	}
 }
 
+// A caller that draws its own spinner (vf auth login loading workspaces)
+// marks the context, and the API call under it draws no second one.
+func TestNoSecondSpinnerUnderACallersSpinner(t *testing.T) {
+	var out bytes.Buffer
+	c := &spinnerClient{
+		inner: &slowClient{pause: 100 * time.Millisecond},
+		u:     ui.New(&out, ui.Options{Decorate: true}),
+		w:     &out,
+		msg:   "List workspaces…",
+		delay: 0,
+	}
+	req, _ := http.NewRequestWithContext(ui.WithSpinning(context.Background()), http.MethodGet, "https://api.example/v1/workspaces", nil)
+	if _, err := c.Do(req); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("drew a second spinner: %q", out.String())
+	}
+}
+
 // A picker's request says what it loads, not what the command will do.
 func TestARequestCanSayWhatItLoads(t *testing.T) {
 	got := spinningWith(WithSpinnerMessage(context.Background(), "Loading your workspaces…"), 250*time.Millisecond, 10*time.Millisecond)

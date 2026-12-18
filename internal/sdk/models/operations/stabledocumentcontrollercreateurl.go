@@ -18,7 +18,7 @@ const (
 	StableDocumentControllerCreateURLMaxChunkSizeTypeNumber StableDocumentControllerCreateURLMaxChunkSizeType = "number"
 )
 
-// StableDocumentControllerCreateURLMaxChunkSize - Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
+// StableDocumentControllerCreateURLMaxChunkSize - Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000; a fractional size is rounded down. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
 type StableDocumentControllerCreateURLMaxChunkSize struct {
 	Str    *string  `queryParam:"inline" union:"member"`
 	Number *float64 `queryParam:"inline" union:"member"`
@@ -916,7 +916,7 @@ func (u StableDocumentControllerCreateURLSingleChunkUnion) MarshalJSON() ([]byte
 type StableDocumentControllerCreateURLRequest struct {
 	ProjectID        string `queryParam:"style=form,explode=true,name=projectID"`
 	EnvironmentAlias string `queryParam:"style=form,explode=true,name=environmentAlias"`
-	// Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
+	// Determines how granularly each document is broken up. Range available is 500-1500 tokens, default is 1000; a fractional size is rounded down. Smaller chunk size means narrower context, faster response, less tokens consumed, and greater risk of less accurate answers. Max chunk size affects the total amount of chunks parsed from a document - i.e., larger chunks means less chunks retrieved.
 	MaxChunkSize *StableDocumentControllerCreateURLMaxChunkSize `queryParam:"style=form,explode=true,name=maxChunkSize"`
 	// If set to true, the existing table with the same name will be overwritten.
 	Overwrite *StableDocumentControllerCreateURLOverwriteUnion `queryParam:"style=form,explode=true,name=overwrite"`

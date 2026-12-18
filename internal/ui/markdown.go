@@ -38,7 +38,7 @@ type mdPiece struct {
 }
 
 var (
-	mdHeading = regexp.MustCompile(`^(#{1,6})\s+(.*?)\s*#*\s*$`)
+	mdHeading = regexp.MustCompile(`^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$`) // closing #s follow a space: '# Use C#' keeps its #
 	mdRule    = regexp.MustCompile(`^\s*([-*_])(\s*[-*_]){2,}\s*$`)
 	mdItem    = regexp.MustCompile(`^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$`)
 	mdQuote   = regexp.MustCompile(`^(\s*)>\s?(.*)$`)

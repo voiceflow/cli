@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/voiceflow/cli/internal/config"
 )
@@ -23,9 +24,11 @@ func historyPath() string {
 }
 
 // sensitiveLine matches lines that may carry a credential: a --token flag, a
-// vfp_ token pasted in, anything about secrets or API keys. They are never
-// written to disk; ↑ still reaches them until the prompt closes.
-var sensitiveLine = regexp.MustCompile(`(?i)token|secret|password|passwd|api[-_]?key|authorization|bearer|vfp_`)
+// vfp_ token pasted in, anything about secrets, API or private keys,
+// credentials (an integration's --body-param.*.credentials) or cookies, the
+// names the request redactor hides (internal/client/redact.go). They are
+// never written to disk; ↑ still reaches them until the prompt closes.
+var sensitiveLine = regexp.MustCompile(`(?i)token|secret|password|passwd|api[-_.]?key|private[-_.]?key|credential|cookie|authorization|bearer|vfp_`)
 
 // loadHistory reads the newest historyMax lines, oldest first. A missing or
 // unreadable file is an empty history.
@@ -58,15 +61,50 @@ func saveHistory(path, line string) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return
 	}
+	// The cut rewrites the file, so a line another prompt appended between its
+	// read and its rename would be lost: both happen under the lock. Without
+	// the lock the line is still appended, and only the cut waits for later.
+	unlock, locked := lockHistory(path)
+	defer unlock()
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}
 	_, werr := f.WriteString(line + "\n")
-	if cerr := f.Close(); werr != nil || cerr != nil {
+	if cerr := f.Close(); werr != nil || cerr != nil || !locked {
 		return
 	}
 	trimHistory(path)
+}
+
+// historyLockWait is how long a prompt waits for another to finish writing,
+// and historyLockStale how old a lock is when its prompt has surely died.
+var (
+	historyLockWait  = 500 * time.Millisecond
+	historyLockStale = 10 * time.Second
+)
+
+// lockHistory takes path's lock: a file next to it, created exclusively,
+// which works across processes on every OS. locked is false if another
+// prompt held it throughout historyLockWait.
+func lockHistory(path string) (unlock func(), locked bool) {
+	lock := path + ".lock"
+	deadline := time.Now().Add(historyLockWait)
+	for {
+		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			_ = f.Close()
+			return func() { _ = os.Remove(lock) }, true
+		}
+		if info, serr := os.Stat(lock); serr == nil && time.Since(info.ModTime()) > historyLockStale {
+			_ = os.Remove(lock)
+			continue
+		}
+		if time.Now().After(deadline) {
+			return func() {}, false
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func trimHistory(path string) {
@@ -76,8 +114,14 @@ func trimHistory(path string) {
 	}
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
 	keep := strings.Join(lines[len(lines)-historyMax:], "\n") + "\n"
-	tmp := path + ".tmp"
-	if os.WriteFile(tmp, []byte(keep), 0o600) == nil {
-		_ = os.Rename(tmp, path)
+	// A temporary file of its own, so two prompts never write the same one.
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return
+	}
+	_, werr := tmp.WriteString(keep)
+	cerr := tmp.Close()
+	if werr != nil || cerr != nil || os.Chmod(tmp.Name(), 0o600) != nil || os.Rename(tmp.Name(), path) != nil {
+		_ = os.Remove(tmp.Name())
 	}
 }
