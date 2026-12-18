@@ -175,18 +175,22 @@ func CheckFile(path, what string) error {
 // FullPath is the path vf reads for path: ~/ is the home directory, and a
 // relative path is read from the working folder, which dir names ("" for a
 // path that isn't relative).
+//
+// The path's own parts are kept, not cleaned: after a directory that is a
+// symlink, `..` is the parent of where the link points, which the system
+// resolves and filepath.Clean, working on the text, would not.
 func FullPath(path string) (full, dir string) {
 	if rest, ok := strings.CutPrefix(path, "~/"); ok {
 		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, rest), ""
+			return strings.TrimSuffix(home, string(filepath.Separator)) + string(filepath.Separator) + rest, ""
 		}
 	}
 	if filepath.IsAbs(path) {
-		return filepath.Clean(path), ""
+		return path, ""
 	}
 	wd, err := os.Getwd()
 	if err != nil {
 		return path, ""
 	}
-	return filepath.Join(wd, path), wd
+	return strings.TrimSuffix(wd, string(filepath.Separator)) + string(filepath.Separator) + path, wd
 }
