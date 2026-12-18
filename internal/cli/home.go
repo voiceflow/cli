@@ -140,7 +140,7 @@ func runPrompt(cmd *cobra.Command, u *ui.UI, out io.Writer, state signIn) error 
 		if args[0] == "use" {
 			use(ctx, cmd, u, args[1:])
 		} else {
-			runLine(ctx, u, append(append([]string(nil), globals...), args...))
+			runLine(ctx, u, globals, args)
 		}
 		done()
 		state = signInState(cmd) // a line may have signed in or out
@@ -173,9 +173,11 @@ func sessionFlags(root *cobra.Command) []string {
 
 // runLine runs one line as its own vf invocation: a fresh command tree, with
 // the agent mode and config of the last line cleared, so no flag or setting
-// leaks from one line into the next. Errors print as main prints them, and
-// help is the prompt's shorter help (prompt_help.go). Ctrl-C cancels ctx.
-func runLine(ctx context.Context, u *ui.UI, args []string) {
+// leaks from one line into the next. globals, the flags vf was opened with,
+// come first. Errors print as main prints them, and help is the prompt's
+// shorter help (prompt_help.go). Ctrl-C cancels ctx.
+func runLine(ctx context.Context, u *ui.UI, globals, line []string) {
+	args := append(append([]string(nil), globals...), line...)
 	output.ResetAgentMode()
 	output.SetFold(foldLines()) // a result taller than the screen folds (output/fold.go)
 	defer output.SetFold(0)
@@ -197,7 +199,9 @@ func runLine(ctx context.Context, u *ui.UI, args []string) {
 		_ = renderError(cmd, err)
 		return
 	}
-	if cmd, err := repeatedFlag(root, args); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
+	// Only the line's own flags: one it sets again over a flag vf was
+	// opened with wins (sessionFlags), and isn't given twice.
+	if cmd, err := repeatedFlag(root, line); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
 		_ = renderError(cmd, err)
 		return
 	}

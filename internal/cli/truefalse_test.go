@@ -104,7 +104,7 @@ func TestABareOverwriteIsSentAsTrue(t *testing.T) {
 	if err := Execute(); err != nil {
 		t.Fatalf("vf: %v\n%s", err, stderr())
 	}
-	runLine(context.Background(), ui.Plain(), line) // the home prompt
+	runLine(context.Background(), ui.Plain(), nil, line) // the home prompt
 	if got := stderr(); strings.Count(got, "overwrite=true&projectID=p1&singleChunk=true") != 2 {
 		t.Errorf("vf and the home prompt should each send overwrite=true and singleChunk=true:\n%s", got)
 	}
