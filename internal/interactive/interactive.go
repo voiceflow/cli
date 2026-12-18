@@ -271,7 +271,9 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 	if err != nil {
 		return err
 	}
-	if !announced && len(required) == 0 && givesAll(cmd, meta) { // optionalfields.go: given all it needs, with nothing asked, it runs
+	// An update given only what it changes, its ID, still asks for a field:
+	// the ID is something to send, but not something to change.
+	if !announced && len(required) == 0 && givesAll(cmd, meta) && !changesNothingYet(cmd, meta) { // optionalfields.go: given all it needs, with nothing asked, it runs
 		return nil
 	}
 	if len(required) > 0 || len(optional) > 0 {

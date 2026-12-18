@@ -151,6 +151,23 @@ func TestGivenAllItNeedsAWriteRunsWithoutAsking(t *testing.T) {
 	}
 }
 
+// An update given only its ID, with the project and environment current,
+// is given nothing to change: the form opens on its fields, as an update
+// given nothing does, rather than send an empty update.
+func TestAnUpdateGivenOnlyItsIDStartsOnItsFields(t *testing.T) {
+	asked := interactive.AnswerForm(t, map[string]string{"content": "We are closed on December 25."}, false)
+	sent, said, err := inTheHomePrompt(t, `{"message":"Document d1 now holds the new content."}`, "document", "update", "--document-id", "d1")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, said)
+	}
+	if len(*asked) == 0 || strings.Contains(said, "nothing to change") {
+		t.Fatalf("the form should ask for a field, asked %+v:\n%s", *asked, said)
+	}
+	if requests := sent.all(); len(requests) != 1 || !strings.Contains(requests[0], "We are closed on December 25.") {
+		t.Errorf("the update should send what the form was given, sent %q", requests)
+	}
+}
+
 // A form that asked something offers the optional fields after it, with
 // No chosen, leaving out the deprecated ones (five of create-text's twelve);
 // a flag that takes true or false is a choice labelled as one, not JSON.
