@@ -71,6 +71,9 @@ func changed(cmd *cobra.Command, answer map[string]interface{}) (line string, ti
 		return "Published release " + name + " to environment " + named(env),
 			[]ui.Tip{{Command: withScope(cmd, "vf widget get-snippet"), Does: "the web chat snippet, which serves it"}} // hintfit.go: with -p and -e
 	case "update":
+		if cmd.Annotations[ownNextNote] != "" {
+			return "", nil // the command says what's next itself (GivesItsOwnNext)
+		}
 		if get := sibling(cmd, "get"); get != nil && firstString(answer, "message") != "" {
 			line := get.CommandPath() + alsoNeeded(cmd, get, "", sentType(cmd), "") // nextneeds.go: the ID and the rest get requires, as the update was given them
 			// A version typed, which get would otherwise default to draft:
@@ -82,6 +85,19 @@ func changed(cmd *cobra.Command, answer map[string]interface{}) (line string, ti
 		}
 	}
 	return "", nil
+}
+
+// ownNextNote marks a command that prints its own Next after its result.
+const ownNextNote = "vf:own-next"
+
+// GivesItsOwnNext marks cmd, an update, as printing its own Next after its
+// result, so Result leaves out the "see it now" it gives every update: two
+// Next blocks in a row would point at nearly the same command.
+func GivesItsOwnNext(cmd *cobra.Command) {
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+	cmd.Annotations[ownNextNote] = "true"
 }
 
 // writeNext prints tips under "Next:" on stderr, or nothing for none.

@@ -221,6 +221,7 @@ func whenReprocessed(cmd *cobra.Command, req *operations.StableDocumentControlle
 		if req.Body.Content == nil {
 			return res, none
 		}
+		output.GivesItsOwnNext(cmd) // the Next below, with --wait, in place of output's "see it now"
 		return res, func() error {
 			if announces(cmd) {
 				nextSteps(cmd, []ui.Tip{{Command: ref.get(true), Does: "wait until the new text is searchable"}})

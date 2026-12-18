@@ -269,3 +269,23 @@ func TestAnUpdatesNextKeepsTheTypeAndVersion(t *testing.T) {
 		}
 	}
 }
+
+// An update that says what's next itself, as document update does with the
+// --wait to come back to, gets no "see it now" from Result: two Next
+// blocks in a row would point at nearly the same command.
+func TestAnUpdateThatGivesItsOwnNextGetsNoOther(t *testing.T) {
+	root := newRoot(t)
+	line := `vf document update --document-id d1 -p p1 -e main --content "Refunds take 5 days."`
+	words, err := cmdcheck.Words(line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, _, _ := root.Find(words[1:])
+	output.GivesItsOwnNext(cmd)
+	_, stderr := atATerminal(t, root, line, &operations.StableDocumentControllerUpdateV2Response{
+		StableUpdateResponse: &components.StableUpdateResponse{Message: "Document d1 now holds the new content."},
+	})
+	if next := nextLines(stderr); len(next) != 0 {
+		t.Errorf("Next = %q, want none:\n%s", next, stderr)
+	}
+}
