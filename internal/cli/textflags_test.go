@@ -111,6 +111,29 @@ func TestCodeAndOtherLongTextComeFromAFileOrStdin(t *testing.T) {
 	}
 }
 
+// Text that starts with @, a JSDoc tag or a decorator, is written @@: it is
+// sent with one @. Text without one is sent as typed, and an @ before a file
+// that isn't there exits 2 with nothing sent.
+func TestAnAtSignIsWrittenTwice(t *testing.T) {
+	withFiles(t, nil)
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	patch := []string{"function", "patch-code", "-f", "f1", "-p", "p1", "-e", "main", "--dry-run", "--agent-mode=false", "--no-interactive"}
+	for old, want := range map[string]string{
+		"@@param id the order": `"oldString": "@param id the order"`,
+		"return 1;":            `"oldString": "return 1;"`,
+	} {
+		out, err := runLineIn(t, "", append(patch, "--old-string", old, "--new-string", "x")...)
+		if err != nil || !strings.Contains(out, want) {
+			t.Errorf("--old-string %q: %v, want %s in:\n%s", old, err, want, out)
+		}
+	}
+	out, err := runLineIn(t, "", append(patch, "--old-string", "@missing", "--new-string", "x")...)
+	if code := output.ExitCode(err); code != output.ExitUsage || strings.Contains(out, "Would send") || !strings.Contains(out, "write @@") {
+		t.Errorf("--old-string @missing: exit %d, want %d, nothing sent and a word on @@:\n%s", code, output.ExitUsage, out)
+	}
+}
+
 // Help says which flags read a file, ahead of [required].
 func TestCodeHelpSaysItReadsAFile(t *testing.T) {
 	root := testRoot(t)
