@@ -160,7 +160,7 @@ func configureIsInteractive(cmd *cobra.Command) bool {
 func configureFormTheme() *huh.Theme {
 	t := *huh.ThemeBase()
 
-	accent := lipgloss.Color("#38BDF8")
+	accent := lipgloss.Color("#397DFF")
 	dimmed := lipgloss.Color("#64748B")
 	subtle := lipgloss.Color("#475569")
 	errColor := lipgloss.Color("#F87171")
