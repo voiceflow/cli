@@ -261,7 +261,7 @@ func Execute() error {
 	// Bare `vf` no longer opens the explorer: the root command prints the home
 	// banner and opens the home prompt instead (home.go), and the explorer is
 	// `vf explore`.
-	return renderFlagValueError(rootCmd, rootCmd.Execute()) // see flagerrors.go
+	return execute(rootCmd, commandLine()) // errors.go: what went wrong, why, and what to do next
 }
 
 // initExploreCmd registers the "explore" subcommand.

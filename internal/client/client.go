@@ -37,20 +37,21 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	}
 
 	// Timeout (always available)
+	var timeout time.Duration
 	if timeoutStr := resolveStringFlag(cmd, "timeout"); timeoutStr != "" {
-		timeout, err := time.ParseDuration(timeoutStr)
+		timeout, err = time.ParseDuration(timeoutStr)
 		if err != nil {
 			return nil, fmt.Errorf("invalid --timeout value %q: %w", timeoutStr, err)
 		}
-		sdkOpts = append(sdkOpts, sdk.WithTimeout(timeout))
 	}
 
 	// Diagnostics and test client composition.
-	// Order: test client (innermost) → spinner → diagnostics wrapper (outermost).
+	// Order: test client (innermost) → timeout → spinner → diagnostics wrapper (outermost).
 	// newHTTPClient keeps stored credentials from following redirects off
 	// Voiceflow, in test mode too. See credscope.go.
 	httpClient := newHTTPClient(cmd)
-	httpClient = WrapClientForSpinner(cmd, httpClient) // spinner.go: ✻ while a request is in flight
+	httpClient = WrapClientForTimeout(httpClient, timeout) // timeout.go: --timeout covers reading the response too
+	httpClient = WrapClientForSpinner(cmd, httpClient)     // spinner.go: ✻ while a request is in flight
 	httpClient = WrapClientForDiagnostics(cmd, httpClient)
 	sdkOpts = append(sdkOpts, sdk.WithClient(httpClient))
 	return sdk.New(sdkOpts...), nil

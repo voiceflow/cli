@@ -30,28 +30,12 @@
 // The one part of it the body does not show is the SDK's message, and only
 // when it says more than the generic "API error occurred": for a status the
 // operation never documents, such as a 200 where only 201 means success, it is
-// "unknown status code returned", which is why a 200 is an error at all. Error
-// puts that message on its status line (sdkErrorDetail below), so everything
-// the trailing line carried is already printed, and human mode now marks its
+// "unknown status code returned", which is why a 200 is an error at all.
+// explain.go says that in words ("unexpected HTTP 200"), so everything the
+// trailing line carried is already printed, and human mode now marks its
 // errors as reported too.
 
 package output
-
-import (
-	"errors"
-
-	"github.com/voiceflow/cli/internal/sdk/models/sdkerrors"
-)
-
-// sdkErrorDetail is the SDK's message for Error's status line, with a leading
-// space, or "" when it is the generic one that the status already says.
-func sdkErrorDetail(err error) string {
-	var sdkErr *sdkerrors.SDKDefaultError
-	if !errors.As(err, &sdkErr) || sdkErr.Message == "" || sdkErr.Message == "API error occurred" {
-		return ""
-	}
-	return " " + sdkErr.Message
-}
 
 // alreadyReported marks an error whose message has been written to stderr by
 // the code that produced it.

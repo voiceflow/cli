@@ -23,6 +23,10 @@ func (c *slowClient) Do(*http.Request) (*http.Response, error) {
 }
 
 func spinning(pause, delay time.Duration) string {
+	return spinningWith(context.Background(), pause, delay)
+}
+
+func spinningWith(ctx context.Context, pause, delay time.Duration) string {
 	var out bytes.Buffer
 	c := &spinnerClient{
 		inner: &slowClient{pause: pause},
@@ -31,7 +35,7 @@ func spinning(pause, delay time.Duration) string {
 		msg:   "List projects…",
 		delay: delay,
 	}
-	req, _ := http.NewRequest(http.MethodGet, "https://api.example/v1/projects", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.example/v1/projects", nil)
 	if _, err := c.Do(req); err != nil {
 		panic(err)
 	}
@@ -95,5 +99,13 @@ func TestNoSecondSpinnerUnderACallersSpinner(t *testing.T) {
 	}
 	if out.Len() != 0 {
 		t.Errorf("drew a second spinner: %q", out.String())
+	}
+}
+
+// A picker's request says what it loads, not what the command will do.
+func TestARequestCanSayWhatItLoads(t *testing.T) {
+	got := spinningWith(WithSpinnerMessage(context.Background(), "Loading your workspaces…"), 250*time.Millisecond, 10*time.Millisecond)
+	if !strings.Contains(got, "Loading your workspaces…") || strings.Contains(got, "List projects…") {
+		t.Errorf("got %q", got)
 	}
 }

@@ -68,7 +68,7 @@ describe('--agent-mode', () => {
 
     expect(result.exitCode).toBe(1);
     expect(isEnvelope(result.stderr), result.stderr).toBe(false);
-    expect(result.stderr).toContain('API Error');
+    expect(result.stderr).toContain("you're not signed in");
   });
 
   it('turns agent mode on outside an agent', async () => {

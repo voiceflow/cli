@@ -118,7 +118,7 @@ func getSimplePathParams(parentName string, objType reflect.Type, objValue refle
 		if nullableValue, ok := optionalnullable.AsOptionalNullable(objValue); ok {
 			// Handle optionalnullable.OptionalNullable[T] using GetUntyped method
 			if value, isSet := nullableValue.GetUntyped(); isSet && value != nil {
-				pathParams[parentName] = valToString(value)
+				pathParams[parentName] = pathSegment(valToString(value)) // pathescape.go: one value, one path segment
 			}
 			// If not set or explicitly null, return nil (skip parameter)
 			return pathParams
@@ -173,7 +173,7 @@ func getSimplePathParams(parentName string, objType reflect.Type, objValue refle
 			pathParams[parentName] = strings.Join(ppVals, ",")
 		}
 	default:
-		pathParams[parentName] = valToString(objValue.Interface())
+		pathParams[parentName] = pathSegment(valToString(objValue.Interface())) // pathescape.go: one value, one path segment
 	}
 
 	return pathParams
