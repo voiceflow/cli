@@ -200,15 +200,35 @@ func listFor(cmd *cobra.Command, flag string, missing []string) string {
 // typedLine is cmd's path and the flags typed on its command line, each as
 // it would be written again, in the order help lists them, but for those
 // named in except, which the caller gives anew. Global flags are left out,
-// and so is a flag vf set from another (typedflags.go).
+// but for keptGlobals, and so is a flag vf set from another (typedflags.go).
 func typedLine(cmd *cobra.Command, except ...string) []string {
 	words := []string{cmd.CommandPath()}
 	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		if typed(cmd, f) && !slices.Contains(except, f.Name) {
+			words = append(words, givenFlagOf(cmd, f)...)
+		}
+	})
+	cmd.InheritedFlags().VisitAll(func(f *pflag.Flag) {
+		if f.Changed && slices.Contains(keptGlobals, f.Name) && !slices.Contains(except, f.Name) {
 			words = append(words, givenFlag(f)...)
 		}
 	})
 	return words
+}
+
+// keptGlobals are the global flags a suggested line keeps when they were
+// typed. Each decides whether the line writes or where it goes: left out,
+// `--dry-run` would make a preview a real delete, and `--server-url` would
+// send it to another API.
+var keptGlobals = []string{"dry-run", "server-url"}
+
+// givenFlagOf is givenFlag for cmd's flag f, but for a --body that holds a
+// secret's value, which stays out of a hint as it stays out of history.
+func givenFlagOf(cmd *cobra.Command, f *pflag.Flag) []string {
+	if f.Name == "body" && bodyHoldsSecret(cmd) {
+		return []string{"--body", "<as before>"}
+	}
+	return givenFlag(f)
 }
 
 // leftOut is flag name of cmd as a hint shows it when it wasn't given:
