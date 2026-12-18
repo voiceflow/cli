@@ -11,8 +11,10 @@
 // Now the table has a FOLDER column with the folder's name, and a nested
 // folder's path (FAQ/Billing). vf reads the folder list for it, once, and
 // only when a document is in a folder. A folder the list doesn't have, or a
-// folder list vf can't read, shows the ID, as before. JSON, YAML, TOON, --jq,
-// pretty output and agent mode get the API's answer as it came.
+// folder list vf can't read, shows the ID, as before. At a terminal, where the
+// table is the list's default view (output/listtable.go), it is named too.
+// JSON, YAML, TOON, --jq, pretty output off a terminal and agent mode get the
+// API's answer as it came.
 //
 // The API can't list one folder's documents (`document list` filters only by
 // sitemap), so there is no --folder-id here.
@@ -53,11 +55,12 @@ type folderedDocument struct {
 	Folder        *string                                 `json:"folder"`
 }
 
-// withFolderNames is the list as output prints it: for -o table, with each
-// document's folder by name; otherwise as it came.
+// withFolderNames is the list as output prints it: as a table, with -o table
+// or by default at a terminal, with each document's folder by name;
+// otherwise as it came.
 func withFolderNames(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.StableDocumentControllerListRequest, res *operations.StableDocumentControllerListResponse) any {
-	if res == nil || res.StableDocumentListResponse == nil || client.IsDryRun(cmd) ||
-		output.WantsRawJSON(cmd) || output.FormatOf(cmd) != "table" {
+	asTable := output.FormatOf(cmd) == "table" || output.TableAtATerminal(cmd) // output/listtable.go: the table is the default at a terminal
+	if res == nil || res.StableDocumentListResponse == nil || client.IsDryRun(cmd) || output.WantsRawJSON(cmd) || !asTable {
 		return res
 	}
 	docs := res.StableDocumentListResponse.Documents
