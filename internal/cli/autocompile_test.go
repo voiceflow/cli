@@ -141,3 +141,21 @@ func TestAStaleTurnWhoseCompileFailsStillSucceeds(t *testing.T) {
 		t.Errorf("requests = %q, want %q", got, "conversation compile")
 	}
 }
+
+// A key that may run conversations but not compile still runs them, on the
+// last build, and is told how to stop vf trying.
+func TestAKeyThatCantCompileRunsTheLastBuild(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		url, requests := conversationServer(t, status, script)
+		out, err := runConversation(t, url, "run-script", "-m", `["hi"]`, "-p", "p1", "-e", "main")
+		if err != nil {
+			t.Fatalf("%d: %v\n%s", status, err, out)
+		}
+		if !strings.Contains(out, "Couldn't compile the draft") || !strings.Contains(out, "last build") || !strings.Contains(out, "--no-compile") {
+			t.Errorf("%d: no warning that it ran the last build, or how to skip compiling:\n%s", status, out)
+		}
+		if got := strings.Join(requests(), " "); got != "compile conversation" {
+			t.Errorf("%d: requests = %q, want %q", status, got, "compile conversation")
+		}
+	}
+}

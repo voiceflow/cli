@@ -11,7 +11,8 @@
 // conversation with the draft starts: before every run-script, and before a
 // send that launches. A send later in a conversation keeps its build, but if
 // its turn still ran a stale one, vf compiles right after and says so, so the
-// next turn runs the edits. --no-compile runs whatever was last compiled.
+// next turn runs the edits. --no-compile runs whatever was last compiled, and
+// so does a run whose key may not compile (401 or 403), with a warning.
 // The published version is a release, and is never compiled.
 
 package conversation
@@ -94,19 +95,19 @@ func compileDraft(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias stri
 		return nil
 	}
 	start := time.Now()
-	if err := compile(cmd, s, projectID, alias); err != nil {
-		return err
+	if err := compileRequest(cmd, s, projectID, alias); err != nil {
+		// A key or role can be allowed to run conversations but not to
+		// compile. That shouldn't stop a conversation that ran before vf
+		// compiled first, so it runs the last build, as --no-compile would.
+		if status := output.StatusCode(err); status == 401 || status == 403 {
+			warn(cmd, "Couldn't compile the draft: "+output.ShortReason(cmd, err)+". This runs its last build, which may not have your latest edits. Add `--no-compile` to skip compiling.")
+			return nil
+		}
+		return compileFailed(cmd, err)
 	}
 	if !client.IsDryRun(cmd) && !output.IsAgentMode() {
 		w := cmd.ErrOrStderr()
 		fmt.Fprintln(w, output.UI(cmd, w).Status(ui.StatusDone, fmt.Sprintf("Compiled the draft of %s (%.1fs), so this runs your latest edits", alias, time.Since(start).Seconds())))
-	}
-	return nil
-}
-
-func compile(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
-	if err := compileRequest(cmd, s, projectID, alias); err != nil {
-		return compileFailed(cmd, err)
 	}
 	return nil
 }
