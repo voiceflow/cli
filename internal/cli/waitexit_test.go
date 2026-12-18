@@ -120,3 +120,28 @@ func TestTestRunWaitSuiteExitsNonZeroWhenARunFailed(t *testing.T) {
 		}
 	}
 }
+
+// Under -o json and --jq the verdict reads the raw body. One it can't read
+// fails the command rather than passing a pipeline on a result nobody read.
+func TestTestRunWaitFailsWhenItCantReadTheResult(t *testing.T) {
+	const notJSON, wrongShape = `<html>bad gateway</html>`, `{"done":"yes","runs":"none"}`
+	wait := []string{"test", "run", "wait", "-p", "p1", "-e", "main", "-r", "runa"}
+	suite := []string{"test", "run", "wait-suite", "-p", "p1", "-e", "main", "-b", "bulk1", "-o", "json"}
+	cases := []struct {
+		body string
+		args []string
+	}{
+		{notJSON, append(wait, "-o", "json")},
+		{wrongShape, append(wait, "-o", "json")},
+		// --jq already fails on a body that isn't JSON at all.
+		{wrongShape, append(wait, "--jq", ".")},
+		{notJSON, suite},
+		{wrongShape, suite},
+	}
+	for _, c := range cases {
+		out, err := runAgainst(t, c.body, c.args...)
+		if err == nil || !strings.Contains(err.Error(), "couldn't read the wait result") {
+			t.Errorf("%v with %s: got error %v; output:\n%s", c.args, c.body, err, out)
+		}
+	}
+}

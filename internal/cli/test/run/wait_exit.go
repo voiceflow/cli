@@ -8,12 +8,13 @@
 // still going when the wait stopped, or a run ID that wasn't found makes the
 // command exit 1, and the error says which. -o json and --jq skip decoding
 // the response, so the verdict reads the raw body and puts it back to be
-// printed as before.
+// printed as before. A 2xx body it can't read exits 1 too.
 
 package run
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -28,6 +29,20 @@ import (
 
 func noVerdict() error { return nil }
 
+// unreadVerdict fails a wait whose 2xx answer couldn't be read, which only
+// -o json and --jq reach. Exiting 0 then would pass a pipeline on a result
+// nobody checked.
+func unreadVerdict(cmd *cobra.Command, res *http.Response) func() error {
+	if res == nil || res.StatusCode < 200 || res.StatusCode > 299 {
+		return noVerdict
+	}
+	return func() error {
+		return suiteError(cmd, "test_wait_unreadable",
+			"couldn't read the wait result, so whether the runs passed is unknown",
+			[]string{"The answer is printed above as the API sent it"})
+	}
+}
+
 // waitVerdict reads what `vf test run wait` got back, before it is printed,
 // and returns how the command exits once it has been: nil only when every
 // run passed.
@@ -39,7 +54,7 @@ func waitVerdict(cmd *cobra.Command, res *operations.StableTestRunControllerWait
 	if w == nil {
 		w = &components.StableTestRunWaitResponse{}
 		if !output.PeekJSON(res.HTTPMeta.Response, w) {
-			return noVerdict
+			return unreadVerdict(cmd, res.HTTPMeta.Response)
 		}
 	}
 	return func() error { return runsOutcome(cmd, w) }
@@ -55,7 +70,7 @@ func waitSuiteVerdict(cmd *cobra.Command, res *operations.StableTestRunControlle
 	if w == nil {
 		w = &components.StableTestRunSuiteWaitResponse{}
 		if !output.PeekJSON(res.HTTPMeta.Response, w) {
-			return noVerdict
+			return unreadVerdict(cmd, res.HTTPMeta.Response)
 		}
 	}
 	target := suiteTarget{bulkID: w.BulkID}
