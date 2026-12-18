@@ -43,10 +43,10 @@ func (v *textValue) Set(s string) error {
 	if err != nil {
 		return err
 	}
-	if f := v.cmd.Flags().Lookup(v.name); read && f != nil && len(f.Annotations[TakesJSON]) > 0 {
+	if f := v.cmd.Flags().Lookup(v.name); read && f != nil && takesAJSONString(f) {
 		// A JSON flag reads its value as JSON, so a file holding null or
-		// "Be brief." would clear the field or lose its quotes. A file's
-		// text is text: it goes in as a JSON string.
+		// "Be brief." would clear a string field or lose its quotes. A
+		// file's text is text: it goes in as a JSON string.
 		quoted, err := json.Marshal(text)
 		if err != nil {
 			return err
@@ -54,6 +54,14 @@ func (v *textValue) Set(s string) error {
 		text = string(quoted)
 	}
 	return v.Value.Set(text)
+}
+
+// takesAJSONString reports whether f is a JSON flag whose value is a string,
+// as --instructions is: its example (jsonexample.go) is a quoted string, not
+// an object or a list.
+func takesAJSONString(f *pflag.Flag) bool {
+	example := f.Annotations[TakesJSON]
+	return len(example) > 0 && strings.HasPrefix(example[0], `"`)
 }
 
 // ReadsText makes each named flag of cmd take @path and -, and says so in its
