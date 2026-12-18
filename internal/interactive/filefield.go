@@ -76,7 +76,9 @@ func textCheck(m flagutil.FlagMeta) func(string) error {
 		switch {
 		case text == "":
 			return required(m)
-		case at && !strings.HasPrefix(path, "@"): // @@ is a literal @
+		case at && (path == "" || strings.HasPrefix(path, "@")):
+			return nil // a lone @, and @@ for a literal @, are text, as readText reads them
+		case at:
 			return flagutil.CheckFile(strings.TrimSpace(path), "@ in --"+m.FlagName)
 		case strings.ContainsFunc(text, unicode.IsSpace) || !docExtensions[strings.ToLower(filepath.Ext(text))]:
 			return nil

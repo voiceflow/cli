@@ -68,6 +68,13 @@ func TestTheTextFieldTakesAFileWithAnAt(t *testing.T) {
 	if refused := refusedFor(*asked, "text"); refused != "there is no file "+filepath.Join(wd, "faq.md")+" to read for @ in --text" {
 		t.Errorf("refused %q", refused)
 	}
+
+	// @@ is a literal @, as --text reads it: text, not a file to look for.
+	asked = interactive.AnswerForm(t, map[string]string{"text": "@@example.txt"}, false)
+	inTheHomePrompt(t, added, "document", "create-text")
+	if refused := refusedFor(*asked, "text"); refused != "" {
+		t.Errorf("@@example.txt refused %q", refused)
+	}
 }
 
 // refusedFor is what the field for flag said under its answer.
