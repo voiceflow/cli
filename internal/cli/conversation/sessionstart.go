@@ -40,7 +40,7 @@ import (
 
 const startLong = `Start a fresh conversation with the agent, and make it the current session.
 
-With the draft, vf compiles it first, so the session runs your latest edits. Variables given with --var or --variables are set before the launch, as a known caller's would be. -s reuses a session ID, such as a phone number the agent expects: vf ends the conversation it had and clears its state first, so the session starts clean.
+With the draft, vf compiles it first, so the session runs your latest edits. Variables given with --var or --variables are set before the launch, as a known caller's would be. -s reuses a session ID, such as a phone number the agent expects: vf ends the conversation it had and clears its state first, so the session starts clean. On the published version, where the ID may be a real caller's, vf asks first at a terminal, and refuses anywhere else without --yes.
 
 At a terminal, start goes on to a chat: each line you enter is a turn, and a button's label presses it. /end ends the session, /new starts a fresh one, and Ctrl-D leaves it going. Scripts and agents get the greeting and the session's ID.`
 
@@ -69,6 +69,7 @@ func addSessionStart(parent *cobra.Command) {
 	cmd.Flags().String("persona", "", "The persona to launch as, by name.")
 	addNoCompileFlag(cmd) // autocompile.go
 	addShowDebugFlag(cmd) // reply.go
+	addClearYes(cmd)      // sessionclear.go: --yes, to clear a published conversation unasked
 	parent.AddCommand(cmd)
 }
 
@@ -101,6 +102,9 @@ func runSessionStart(cmd *cobra.Command, args []string) error {
 	if o.given = o.id != ""; !o.given {
 		o.id = sessions.NewID()
 	}
+	if err := confirmClear(cmd.Context(), cmd, s, opts, scope, o); err != nil { // sessionclear.go: a published conversation isn't cleared unasked
+		return err
+	}
 	t, err := startSession(cmd, s, opts, scope, o)
 	if err != nil {
 		return err
@@ -118,7 +122,11 @@ func runSessionStart(cmd *cobra.Command, args []string) error {
 		if err := compiled(); err != nil {
 			return err
 		}
-		return chat(cmd, s, opts, scope, sessions.Session{ID: o.id, Version: o.version, Buttons: t.buttons()})
+		rec, ok := sessions.Lookup(scope.ProjectID, scope.EnvironmentAlias, o.id) // as recorded, StartedAt and all, for /end's transcript
+		if !ok {
+			rec = sessions.Session{ID: o.id, Version: o.version, Buttons: t.buttons()}
+		}
+		return chat(cmd, s, opts, scope, rec)
 	}
 	writeNext(cmd,
 		ui.Tip{Command: sessionCommand("send", scope, "") + ` "<message>"`, Does: "Say the next thing"},
@@ -156,7 +164,7 @@ func startSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Opt
 	}
 	// The requests before the launch go without the trace that tells a
 	// Ctrl-C whether the turn went out: only the launch is a turn.
-	if err := prepareSession(client.WithoutSpinner(cmd.Context()), s, opts, scope, o); err != nil {
+	if err := prepareSession(ui.WithSpinning(cmd.Context()), s, opts, scope, o); err != nil {
 		wait.stop()
 		if canceled(err) {
 			return nil, nothingSent(cmd, err)
@@ -232,6 +240,13 @@ func setVariables(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Op
 // {"state":{"stack":…,"variables":…}}, or nil when the API has none: a 404,
 // or a dry run.
 func readState(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, id, version string) (map[string]any, error) {
+	answer, _, err := readStateAnswer(ctx, s, opts, scope, id, version)
+	return answer, err
+}
+
+// readStateAnswer is readState with the response itself, which a dry run's
+// Result prints: the request it would send.
+func readStateAnswer(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, id, version string) (map[string]any, *operations.StableConversationStateControllerGetResponse, error) {
 	req := operations.StableConversationStateControllerGetRequest{
 		UserID: id, ProjectID: scope.ProjectID, EnvironmentAlias: scope.EnvironmentAlias,
 		Version: operations.StableConversationStateControllerGetVersion(version),
@@ -239,15 +254,15 @@ func readState(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Optio
 	res, err := s.Conversation.State.Get(ctx, req, rawAnswer(opts)...)
 	if err != nil {
 		if output.StatusCode(err) == 404 {
-			return nil, nil
+			return nil, nil, nil
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	var answer map[string]any
 	if !output.PeekJSON(res.HTTPMeta.Response, &answer) {
-		return nil, nil
+		return nil, res, nil
 	}
-	return answer, nil
+	return answer, res, nil
 }
 
 // stateOf is the state in a state answer.

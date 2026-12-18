@@ -25,6 +25,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk"
@@ -75,6 +76,9 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := mustNameSession(cmd, scope); err != nil { // session.go: agents in parallel share the current one
+		return err
+	}
 	message := strings.Join(args, " ")
 	if message == "" && !flagutil.FlagChanged(cmd, actionFlag) && !flagutil.FlagChanged(cmd, buttonFlag) && Chats(cmd) {
 		return chatFromSend(cmd, scope) // sessionchat.go: at a terminal, a chat
@@ -89,6 +93,14 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 	rec, going := sessionOf(cmd, scope)
 	var launch *sessionTurn
 	if !going {
+		// What can be checked without a session is checked before one
+		// starts: a launch compiles, runs the agent and spends credits.
+		if flagutil.FlagChanged(cmd, buttonFlag) {
+			return noReplyToPress(cmd, scope)
+		}
+		if _, _, err := actionToSend(cmd, scope, sessions.Session{}, message); err != nil {
+			return err
+		}
 		o := startOptions{id: sessions.NewID(), version: "draft"}
 		if launch, err = startSession(cmd, s, opts, scope, o); err != nil {
 			return err
@@ -170,6 +182,11 @@ func talk(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 		return nil, nil, err
 	}
 	t.ranEdit = compiles && !starts
+	if !client.IsDryRun(cmd) && (t.ended() || actionType(req.Body.Action) == "end") {
+		// Its conversation answers nothing more: the next send starts a
+		// fresh one. The record stays, for its transcript.
+		_ = sessions.End(scope.ProjectID, scope.EnvironmentAlias, rec.ID)
+	}
 	rememberButtons(cmd, scope, rec.ID, t)
 	return t, compileAfterStaleSessionTurn(cmd, s, rec.Version, t.stale, scope.ProjectID, scope.EnvironmentAlias, steerNote(fresh)), nil // autocompile.go: an edit the turn missed
 }
@@ -249,6 +266,18 @@ func actionToSend(cmd *cobra.Command, scope sessionScope, rec sessions.Session, 
 	}
 	text := components.TextRequest{Type: components.TextRequestTypeText, Payload: message}
 	return components.CreateAnyRequestTextRequest(text), message, nil
+}
+
+// noReplyToPress refuses --button with no session going: a button is one
+// the session's last reply offered, and there is none yet.
+func noReplyToPress(cmd *cobra.Command, scope sessionScope) error {
+	x := output.Explanation{
+		Type:  "usage_error",
+		Title: "--button presses a button the session's last reply offered, and no session is going",
+		Why:   []string{"Nothing was sent."},
+		Next:  []string{"Start one, and see the buttons its first reply offers: `" + sessionCommand("start", scope, "") + "`"},
+	}
+	return output.Report(cmd, x, output.WithExitCode(errors.New(x.Title), output.ExitUsage))
 }
 
 // buttonNamed is the request of the button labelled label that the last

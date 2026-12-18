@@ -31,7 +31,7 @@ func initSendCmd(parent *cobra.Command) error {
 		Use:     "send",
 		Short:   "Send",
 		Long:    "Send message to a conversation.",
-		Example: "  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{\"type\":\"end\"}' --version-param draft", // text.go replaces it
+		Example: "  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{\"type\":\"end\"}' --version-param draft",
 		RunE:    runSendCmd,
 	}
 	draftUnlessPublished(sendCmdMeta) // version.go: --version-param defaults to draft, as run-script's does
@@ -94,6 +94,9 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	res, err := s.Conversation.Send(wait.ctx, *req, sdkOpts...)
+	if err == nil {
+		err = readWholeAnswer(res) // canceled.go: a cut-off answer is a turn that may have run
+	}
 	wait.stop() // autocompile.go: the spinner line goes before anything prints
 	if err != nil {
 		return sendFailed(cmd, wait, req, err) // canceled.go: a Ctrl-C says whether the message went out

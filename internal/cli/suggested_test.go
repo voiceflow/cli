@@ -234,9 +234,7 @@ func explainMistake(t *testing.T, root *cobra.Command, args []string) (output.Ex
 		}
 		return output.ExplainError(cmd, err), cmd, true
 	}
-	if msg := err.Error(); unknownFlagRE.MatchString(msg) || needsValueRE.MatchString(msg) || badArgumentRE.MatchString(msg) {
-		parseFlagsAfterError(cmd) // as renderError does
-	}
+	flagsAfterError(cmd, args, err) // as execute does
 	return explainCLIError(cmd, err), cmd, true
 }
 

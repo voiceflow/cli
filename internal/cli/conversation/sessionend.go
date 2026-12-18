@@ -25,6 +25,7 @@ package conversation
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"sync"
 	"time"
 
@@ -69,6 +70,9 @@ func runSessionEnd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := mustNameSession(cmd, scope); err != nil { // session.go: agents in parallel share the current one
+		return err
+	}
 	rec, ok := sessionOf(cmd, scope)
 	if !ok {
 		return noSession(cmd, scope)
@@ -105,6 +109,13 @@ func endSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Optio
 	req := sendRequest(scope, rec.ID, rec.Version, endAction(reason))
 	res, err := s.Conversation.Send(client.WithSpinnerMessage(cmd.Context(), "Ending the session…"), *req, rawAnswer(opts)...)
 	if err != nil {
+		if output.StatusCode(err) == http.StatusNotFound && !client.IsDryRun(cmd) {
+			// The conversation is gone (its state expired or was
+			// deleted): there is nothing to end, and a session kept
+			// current would fail the same way every time.
+			_ = sessions.End(scope.ProjectID, scope.EnvironmentAlias, rec.ID)
+			warn(cmd, "Session "+rec.ID+"'s conversation is gone, so vf no longer keeps it as the current session.")
+		}
 		return nil, "", output.Error(cmd, err)
 	}
 	if client.IsDryRun(cmd) {
@@ -114,9 +125,12 @@ func endSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Optio
 	if known != "" {
 		return res, known, nil
 	}
-	found, err := FindTranscript(client.WithSpinnerMessage(cmd.Context(), "Finding its transcript…"), s, opts, scope.ProjectID, scope.EnvironmentAlias, rec.ID, rec.StartedAt)
+	found, err := FindTranscript(client.WithSpinnerMessage(cmd.Context(), "Finding its transcript…"), s, opts, scope.ProjectID, scope.EnvironmentAlias, rec)
 	if err != nil {
-		return nil, "", output.Error(cmd, err)
+		// The end went through: only finding the transcript failed, and
+		// ending it again would find no session. Say so, and how to look.
+		warn(cmd, "Ended session "+rec.ID+", but vf couldn't look up its transcript ("+output.ShortReason(cmd, err)+"). '"+transcriptSearch(scope, rec.ID)+"' lists it.")
+		return res, "", nil
 	}
 	if found == nil {
 		return res, "", nil
@@ -196,7 +210,7 @@ func lookUpEvaluations(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operation
 	}
 	done := make(chan found, 1)
 	go func() {
-		ctx, cancel := context.WithTimeout(client.WithoutSpinner(cmd.Context()), evaluationsWait)
+		ctx, cancel := context.WithTimeout(ui.WithSpinning(cmd.Context()), evaluationsWait)
 		defer cancel()
 		res, err := s.Evaluation.List(ctx, operations.StableEvaluationControllerListV2Request{ProjectID: projectID}, opts...)
 		if err != nil || res == nil {
@@ -229,14 +243,20 @@ func transcriptSearch(scope sessionScope, id string) string {
 	return "vf transcript search --session " + shellWord(id) + session.Scope(scope.ProjectID, "") + " --environment-alias " + shellWord(scope.EnvironmentAlias)
 }
 
-// FindTranscript is session id's transcript: of the project's transcripts
-// in environment alias with that session ID, the newest created at or
-// after since, or the newest of all when since is zero. While there is
-// none it looks again, for up to 5 s, then gives nil.
-func FindTranscript(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Option, projectID, alias, id string, since time.Time) (*components.StableTranscriptSummary, error) {
+// FindTranscript is session rec's transcript: of the project's transcripts
+// in environment alias, of rec's version ("" for either), with its ID, the
+// newest created at or after it started, or the newest of all when that
+// isn't known. While there is none it looks again, for up to 5 s, then
+// gives nil.
+func FindTranscript(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Option, projectID, alias string, rec sessions.Session) (*components.StableTranscriptSummary, error) {
+	id, version, since := rec.ID, rec.Version, rec.StartedAt
 	body := components.StableTranscriptSearchRequestV2{SessionID: &id}
 	if alias != "" {
 		body.EnvironmentAlias = &alias
+	}
+	if version != "" {
+		// Draft and published keep separate conversations for one ID.
+		body.Version = components.StableTranscriptSearchRequestV2Version(version).ToPointer()
 	}
 	req := operations.StableTranscriptControllerSearchV2Request{ProjectID: projectID, Body: body}
 	deadline := time.Now().Add(TranscriptWait)
@@ -262,12 +282,13 @@ func FindTranscript(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.
 // newestSince is the newest transcript of session id in res created at or
 // after since, or nil.
 func newestSince(res *operations.StableTranscriptControllerSearchV2Response, id string, since time.Time) *components.StableTranscriptSummary {
+	earliest := since.Add(-clockSlack)
 	if res == nil || res.StableTranscriptSearchResponseV2 == nil {
 		return nil
 	}
 	var newest *components.StableTranscriptSummary
 	for i, t := range res.StableTranscriptSearchResponseV2.Transcripts {
-		if t.SessionID != id || (!since.IsZero() && t.CreatedAt.Before(since.Add(-clockSlack))) {
+		if t.SessionID != id || (!since.IsZero() && t.CreatedAt.Before(earliest)) {
 			continue
 		}
 		if newest == nil || t.CreatedAt.After(newest.CreatedAt) {

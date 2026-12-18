@@ -85,7 +85,7 @@ func checkingRead(cmd *cobra.Command) string {
 		}
 		line := withScope(cmd, read.CommandPath()) // hintfit.go: with -p, -e and what else it requires, as cmd was given them
 		if name != "list" {
-			line = withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", sentType(cmd))) // nextneeds.go, updated.go: the ID and --type
+			line = withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", sentType(cmd), "")) // nextneeds.go, updated.go: the ID and --type
 		}
 		if !strings.Contains(line, "<") {
 			return line

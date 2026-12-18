@@ -28,14 +28,14 @@ var dailyTokenUsageCmdMeta = []flagutil.FlagMeta{
 func initDailyTokenUsageCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "daily-token-usage",
-		Short:   "Query daily token usage",
-		Long:    "Daily breakdown of organization token usage grouped by class and category within a date range.",
+		Short:   "Query daily cost",
+		Long:    "Daily breakdown of organization cost grouped by class and category within a date range.",
 		Example: "  vf query daily-token-usage --organization-id <id> --end-date <value> --start-date <value>",
 		RunE:    runDailyTokenUsageCmd,
 		Aliases: []string{"dtu"},
 	}
 	flagutil.RegisterFlags(cmd, dailyTokenUsageCmdMeta)
-	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryDailyTokenUsageRequest](dailyTokenUsageCmdMeta); err != nil {
+	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryDailyTokenUsageV2Request](dailyTokenUsageCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for daily-token-usage: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
@@ -53,7 +53,7 @@ func runDailyTokenUsageCmd(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryDailyTokenUsageRequest](cmd, dailyTokenUsageCmdMeta, "Body", "body")
+	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryDailyTokenUsageV2Request](cmd, dailyTokenUsageCmdMeta, "Body", "body")
 	if err != nil {
 		return err
 	}

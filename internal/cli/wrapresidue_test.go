@@ -75,4 +75,15 @@ func TestDocsPageBreaksBetweenWords(t *testing.T) {
 	if fitPage(ui.Plain(), page) != page {
 		t.Error("off a terminal the page should be as it came")
 	}
+
+	// Code indented four spaces after a blank line is code too; indented
+	// under a list item, it is the item's text.
+	indented := "Run it:\n\n" + code + "\n" + code + "\n\n- An item\n" + "    " + prose
+	got = fitPage(ui.New(io.Discard, ui.Options{Decorate: true, Width: 70}), indented)
+	if strings.Count(got, "\n"+code+"\n") != 1 || !strings.Contains(got, "\n"+code+"\n"+code+"\n") {
+		t.Errorf("indented code should stay as written:\n%s", got)
+	}
+	if strings.Contains(got, "    "+prose) {
+		t.Errorf("an indented list item's text should wrap:\n%s", got)
+	}
 }

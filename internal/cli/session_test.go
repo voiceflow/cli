@@ -58,6 +58,11 @@ type sessionAPI struct {
 	// presses Ctrl-C, once each: the API gets the request, then the process
 	// gets SIGINT, and the answer waits until vf gives up on it.
 	ctrlC map[string]bool
+	// endStatus and searchStatus, when set, answer the end action and a
+	// transcript search with that status.
+	endStatus, searchStatus int
+	// scriptEnds has a script's last turn end the conversation.
+	scriptEnds bool
 }
 
 // pressCtrlC is SIGINT to this process during the request r, when the test
@@ -140,7 +145,7 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 		transcript := api.scriptTranscript
 		api.mu.Unlock()
 		json.NewEncoder(w).Encode(map[string]any{"userID": user, "transcriptID": transcript, "needsRecompile": false, "notSent": []any{},
-			"turns": []any{map[string]any{"user": "hi", "agent": []any{"We're open 9 to 5."}}}})
+			"turns": []any{map[string]any{"user": "hi", "agent": []any{"We're open 9 to 5."}, "ended": api.scriptEnds}}})
 	case strings.Contains(r.URL.Path, "/conversation/"):
 		var req struct {
 			Action struct {
@@ -170,6 +175,11 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, `{"needsRecompile":%v,"traces":[{"type":"text","payload":{"message":"We're open 9 to 5."}}]}`, stale)
 		case typ == "end":
 			say("end")
+			if api.endStatus != 0 {
+				w.WriteHeader(api.endStatus)
+				io.WriteString(w, `{"message":"Not found"}`)
+				return
+			}
 			io.WriteString(w, `{"needsRecompile":false,"traces":[{"type":"end"}]}`)
 		default:
 			say(typ)
@@ -177,6 +187,11 @@ func (api *sessionAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	case strings.HasSuffix(r.URL.Path, "/transcript/search"):
 		say("search")
+		if api.searchStatus != 0 {
+			w.WriteHeader(api.searchStatus)
+			io.WriteString(w, `{"message":"Bad request"}`)
+			return
+		}
 		api.mu.Lock()
 		answer := api.searches[0]
 		if len(api.searches) > 1 {
@@ -518,7 +533,7 @@ func TestEndFindsTheSessionsTranscript(t *testing.T) {
 		`{"transcripts":[` + old + `],"returned":1,"hasMore":false}`,
 		`{"transcripts":[` + fresh + `,` + old + `],"returned":2,"hasMore":false}`,
 	}
-	out, errOut, err := api.session(home, true, "end", "-o", "json")
+	out, errOut, err := api.session(home, true, "end", "-s", "s-reused", "-o", "json") // an agent names its session
 	if err != nil {
 		t.Fatalf("%v\n%s", err, errOut)
 	}
@@ -603,4 +618,201 @@ func quotedCommands(text string) []string {
 		lines = append(lines, m[1])
 	}
 	return lines
+}
+
+// With no session going, a send checks what it can before it starts one,
+// which compiles, launches and spends credits: a bad --action, or a
+// --button, which no reply has offered yet, sends and records nothing. A
+// valid message still starts a session (TestASendWithNoSessionStartsOne).
+func TestASendWithNoSessionChecksBeforeItStarts(t *testing.T) {
+	api := newSessionAPI(t)
+	for _, args := range [][]string{
+		{"send", "--action", "{"},
+		{"send", "--action", `{"type":"lauch"}`},
+		{"send", "--button", "Hours"},
+	} {
+		home := t.TempDir()
+		_, errOut, err := api.session(home, false, args...)
+		if code := output.ExitCode(err); code != output.ExitUsage {
+			t.Errorf("%v: exit %d, want %d\n%s", args, code, output.ExitUsage, errOut)
+		}
+		if seen, _ := api.requests(); len(seen) != 0 {
+			t.Errorf("%v: sent %q", args, seen)
+		}
+		if s, ok := sessions.Current("p1", "main"); ok {
+			t.Errorf("%v: recorded session %s", args, s.ID)
+		}
+	}
+}
+
+// A turn that ends the conversation, the end action or an end trace in the
+// agent's reply, leaves no session current: the next send starts a fresh
+// one rather than talk to a conversation that answers nothing more.
+func TestATurnThatEndsTheConversationLeavesNoSessionCurrent(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	if _, errOut, err := api.session(home, false, "start"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if _, errOut, err := api.session(home, false, "send", "--action", `{"type":"end"}`); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if s, ok := sessions.Current("p1", "main"); ok {
+		t.Errorf("session %s is still current after its conversation ended", s.ID)
+	}
+	api.requests()
+	if _, errOut, err := api.session(home, false, "send", "hi"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if seen, _ := api.requests(); strings.Join(seen, ", ") != "compile, launch, text hi" {
+		t.Errorf("the next send should start a fresh session, sent %q", seen)
+	}
+}
+
+// A session turn whose answer is cut off by --timeout after it went out says
+// it may have reached the agent, as conversation send does, rather than
+// print an empty reply and exit 0.
+func TestASessionTurnCutOffSaysItMayHaveReachedTheAgent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/compile") {
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+			return
+		}
+		io.WriteString(w, `{"traces":[`) // the turn runs, and its answer never ends
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	_, stderr, err := runInHome(t, t.TempDir(), srv.URL, true, "session", "start", "-p", "p1", "-e", "main", "--timeout", "1s")
+	if err == nil || !strings.Contains(stderr, "may have reached it") || !strings.Contains(stderr, `"error_type": "timeout_after_sending"`) {
+		t.Errorf("err %v:\n%s", err, stderr)
+	}
+}
+
+// On the published version an ID -s names may be a real caller's, so start
+// won't end and clear its conversation unasked: off a terminal it refuses,
+// having read only the state, unless --yes says to go ahead. The draft, as
+// TestStartWithAnIDUsedBefore shows, and a new ID go ahead as before.
+func TestStartWithAnIDOnPublishedAsksFirst(t *testing.T) {
+	api := newSessionAPI(t)
+	api.state = goingState
+	start := []string{"start", "-s", "+15551234567", "-v", "published"}
+	for _, agent := range []bool{false, true} {
+		_, errOut, err := api.session(t.TempDir(), agent, start...)
+		if code := output.ExitCode(err); code != output.ExitUsage || !strings.Contains(errOut, "add --yes") {
+			t.Errorf("agent %v: exit %d, want %d\n%s", agent, code, output.ExitUsage, errOut)
+		}
+		if seen, _ := api.requests(); strings.Join(seen, ", ") != "state get" {
+			t.Errorf("agent %v: sent %q, want only the state read", agent, seen)
+		}
+	}
+	if _, errOut, err := api.session(t.TempDir(), false, append(start, "--yes")...); err != nil {
+		t.Fatalf("--yes: %v\n%s", err, errOut)
+	}
+	if seen, _ := api.requests(); strings.Join(seen, ", ") != "state get, end, state delete, launch" {
+		t.Errorf("--yes: sent %q", seen)
+	}
+	// A published ID with nothing going has nothing to clear.
+	api.state = noneState
+	if _, errOut, err := api.session(t.TempDir(), false, start...); err != nil {
+		t.Errorf("nothing going: %v\n%s", err, errOut)
+	}
+}
+
+// The current session is kept per project and environment, not per caller.
+// A person's send without -s goes to the one started last, and -s still
+// reaches an earlier one. An agent, which may run beside others, names its
+// session on every command: without -s it is refused, and nothing is sent.
+func TestTwoSessionsOnOneEnvironment(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	for _, id := range []string{"s-first", "s-second"} {
+		if _, errOut, err := api.session(home, false, "start", "-s", id); err != nil {
+			t.Fatalf("%v\n%s", err, errOut)
+		}
+	}
+	api.requests()
+	if _, errOut, err := api.session(home, false, "send", "hi"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if _, users := api.requests(); users[len(users)-1] != "s-second" {
+		t.Errorf("send without -s went to %v, want the newest", users)
+	}
+	if _, errOut, err := api.session(home, false, "send", "-s", "s-first", "hi"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if _, users := api.requests(); users[len(users)-1] != "s-first" {
+		t.Errorf("send -s s-first went to %v", users)
+	}
+
+	for _, args := range [][]string{{"send", "hi"}, {"get"}, {"update", "--var", "tier=gold"}, {"end"}} {
+		_, errOut, err := api.session(home, true, args...)
+		if code := output.ExitCode(err); code != output.ExitUsage || !strings.Contains(errOut, "needs -s in agent mode") {
+			t.Errorf("agent %v: exit %d, want %d\n%s", args, code, output.ExitUsage, errOut)
+		}
+		if seen, _ := api.requests(); len(seen) != 0 {
+			t.Errorf("agent %v: sent %q", args, seen)
+		}
+	}
+}
+
+// A session whose conversation is gone (its state expired or was deleted)
+// can't be ended, and isn't kept current: the next end says no session is
+// going, rather than fail the same way again.
+func TestEndingASessionThatIsGoneForgetsIt(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	if _, errOut, err := api.session(home, false, "start"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	api.endStatus = http.StatusNotFound
+	_, errOut, err := api.session(home, false, "end")
+	if code := output.ExitCode(err); code != output.ExitNotFound || !strings.Contains(errOut, "no longer keeps it as the current session") {
+		t.Errorf("exit %d, want %d\n%s", code, output.ExitNotFound, errOut)
+	}
+	if s, ok := sessions.Current("p1", "main"); ok {
+		t.Errorf("session %s is still current", s.ID)
+	}
+}
+
+// When the end went through and only the transcript search failed, end
+// says the session ended, and how to look for the transcript: ending it
+// again would find no session.
+func TestASearchThatFailsAfterTheEndSaysTheSessionEnded(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	if _, errOut, err := api.session(home, false, "start", "-s", "s-ended"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	api.searchStatus = http.StatusBadRequest
+	out, errOut, err := api.session(home, true, "end", "-s", "s-ended", "-o", "json")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	var result struct{ Ended bool }
+	if json.Unmarshal([]byte(out), &result) != nil || !result.Ended || !strings.Contains(errOut, "couldn't look up its transcript") || !strings.Contains(errOut, "vf transcript search --session s-ended") {
+		t.Errorf("stdout %s\nstderr %s", out, errOut)
+	}
+}
+
+// A dry run of session get prints the request it would send, with -o json
+// as everywhere: stdout was empty.
+func TestSessionGetDryRunPrintsTheRequest(t *testing.T) {
+	api := newSessionAPI(t)
+	out, errOut, err := api.session(t.TempDir(), false, "get", "-s", "s-1", "--dry-run", "-o", "json")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	var plan struct {
+		DryRun bool   `json:"dry_run"`
+		Method string `json:"method"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || !plan.DryRun || plan.Method != "GET" {
+		t.Errorf("stdout:\n%s", out)
+	}
 }

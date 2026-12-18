@@ -17,7 +17,9 @@ import (
 	"net/url"
 )
 
+// Conversation - Talk to an agent: send messages, run scripts
 type Conversation struct {
+	// Read and change a user's conversation state
 	State *State
 
 	rootSDK          *VoiceflowSDK

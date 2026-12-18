@@ -143,6 +143,6 @@ func afterPatch(cmd *cobra.Command, res interface{}) func() {
 	if read == nil {
 		return func() {}
 	}
-	tip.Command = withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", nil)) // hintfit.go, nextneeds.go: with -p, -e and the --playbook-id the patch had
+	tip.Command = withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", nil, "")) // hintfit.go, nextneeds.go: with -p, -e and the --playbook-id the patch had
 	return func() { writeNext(UI(cmd, os.Stderr), []ui.Tip{tip}) }
 }

@@ -100,9 +100,9 @@ func TestTheDefaultTableAtATerminalNamesEachFolder(t *testing.T) {
 		t.Errorf("off a terminal the list should print as it came, got %T after %d requests", got, asked)
 	}
 
-	was := readsATerminal
-	readsATerminal = func(*cobra.Command) bool { return true }
-	t.Cleanup(func() { readsATerminal = was })
+	was := output.TableAtATerminal
+	output.TableAtATerminal = func(*cobra.Command) bool { return true }
+	t.Cleanup(func() { output.TableAtATerminal = was })
 	got, ok := withFolderNames(cmd, s, req, res).(*documentsByFolder)
 	if !ok || len(got.Result.Documents) != 1 {
 		t.Fatalf("at a terminal the default table should name the folder, got %#v after %d requests", got, asked)

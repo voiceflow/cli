@@ -105,8 +105,9 @@ Only the glyph takes the state color; the message stays in the default color.
 ## Home banner
 
 What bare `vf` prints at a terminal (`internal/cli/home.go`, drawn by
-`ui.Banner`), here at 80 columns. Off a terminal, in agent mode, or with
-`TERM=dumb`, bare `vf` prints help, unchanged.
+`ui.Banner`), here at 80 columns. Off a terminal, in agent mode, with
+`TERM=dumb`, `--no-interactive`, or JSON, YAML, TOON or `--jq` output, bare `vf`
+prints help, unchanged.
 
 ```
 ╭─ Voiceflow CLI v0.350.0 ─────────────────────────────────────────────────────╮

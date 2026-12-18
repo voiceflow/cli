@@ -76,13 +76,11 @@ func withCoverage(cmd *cobra.Command, res *operations.StableEnvironmentControlle
 	return res
 }
 
-// forPeople is whether output is pretty or a table: a person reads it.
+// forPeople is whether a person reads the diff in pretty output, which
+// sayWhatWasCompared then says in words. Every other format, a table among
+// them, carries notCompared: a table has no line for the words.
 func forPeople(cmd *cobra.Command) bool {
-	if output.WantsRawJSON(cmd) || output.IsAgentMode() {
-		return false
-	}
-	format := output.FormatOf(cmd)
-	return format == "pretty" || format == "table"
+	return output.ForAPerson(cmd)
 }
 
 // addNotCompared puts notCompared last in the raw answer, which -o json,

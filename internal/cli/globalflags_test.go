@@ -5,6 +5,10 @@ package cli
 import (
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
+
+	"github.com/voiceflow/cli/internal/output"
 )
 
 // The sections 'vf --help' lists the global flags in.
@@ -41,5 +45,39 @@ func TestVfHelpListsEveryGlobalFlag(t *testing.T) {
 	}
 	if strings.Contains(got, "Global Flags:") {
 		t.Errorf("vf --help should list the global flags as its own:\n%s", got)
+	}
+}
+
+// In agent mode a command's help still lists and describes every global
+// flag: agents read it to learn --output-format, --jq and --dry-run.
+func TestAgentModeHelpListsEveryGlobalFlag(t *testing.T) {
+	for name, set := range map[string]func(){
+		"--agent-mode": func() {},
+		"an agent's environment": func() {
+			t.Setenv("FORCE_AGENT_MODE", "1")
+			output.InitAgentMode(&cobra.Command{Use: "vf"})
+		},
+	} {
+		args := []string{"secret", "create"}
+		if name == "--agent-mode" {
+			args = append(args, "--agent-mode")
+		}
+		root := testRoot(t)
+		set()
+		var out strings.Builder
+		root.SetOut(&out)
+		root.SetArgs(append(args, "--help"))
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		got := out.String()
+		for _, want := range append(globalFlagSections, "--jq string", "--dry-run") {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: help lacks %q:\n%s", name, want, got)
+			}
+		}
+		if strings.Contains(got, "lists all 13") {
+			t.Errorf("%s: help folded the global flags:\n%s", name, got)
+		}
 	}
 }

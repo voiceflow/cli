@@ -36,7 +36,7 @@ vf api-tool [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf api-tool create](vf_api-tool_create.md)	 - Create API tool
 * [vf api-tool delete](vf_api-tool_delete.md)	 - Delete API tool
 * [vf api-tool get](vf_api-tool_get.md)	 - Get API tool

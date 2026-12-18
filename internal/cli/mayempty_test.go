@@ -88,7 +88,8 @@ func TestAFlagTypedEmptyIsNotRepeatedInTheHint(t *testing.T) {
 		if output.ExitCode(err) != output.ExitUsage {
 			t.Errorf("%s: exit %d, want 2\n%s", mode, output.ExitCode(err), out)
 		}
-		for _, want := range []string{"vf playbook create --environment-alias main --project-id p1 --name <value>", "--name was given empty, and it needs a value."} {
+		// --dry-run, typed, stays in the line (missingflags.go, keptGlobals).
+		for _, want := range []string{"vf playbook create --environment-alias main --project-id p1 --dry-run --name <value>", "--name was given empty, and it needs a value."} {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s: want %q in:\n%s", mode, want, out)
 			}

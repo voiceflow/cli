@@ -26,7 +26,7 @@ func TestEveryMissingFlagIsNamedInOneRun(t *testing.T) {
 		"vf function create needs --environment-alias and --code",
 		"--no-interactive is set, so vf didn't ask for them.",
 		"`vf environment list --project-id p1` shows the values --environment-alias takes",
-		"Pass them: `vf function create --name \"two words\" --project-id p1 --environment-alias <value> --code <value>`",
+		"Pass them: `vf function create --name \"two words\" --project-id p1 --dry-run --environment-alias <value> --code <value>`",
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in:\n%s", want, all)
@@ -98,10 +98,12 @@ func TestAndList(t *testing.T) {
 func TestOnlyAMissingActionKeepsTheFlagsGiven(t *testing.T) {
 	given := []string{"conversation", "send", "-p", "p1", "-e", "main", "-u", "u1", "-v", "draft"}
 	line := "vf conversation send --environment-alias main --project-id p1 --user-id u1 --version-param draft --text <value>"
+	// runWithStdin adds --dry-run, which the line keeps.
+	dryRun := strings.Replace(line, " --text", " --dry-run --text", 1)
 
 	x := runWithStdin(t, "", given...)
 	all := explained(x)
-	for _, want := range []string{"vf conversation send needs --text (or --action)", "Pass it: `" + line + "`"} {
+	for _, want := range []string{"vf conversation send needs --text (or --action)", "Pass it: `" + dryRun + "`"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in:\n%s", want, all)
 		}
@@ -167,7 +169,7 @@ func TestAMissingActionNamesText(t *testing.T) {
 // --version-param is left out: it defaults to draft.
 func TestTheCommandLineRepeatsOnlyWhatWasTyped(t *testing.T) {
 	x := runWithStdin(t, "", "conversation", "send", "-p", "p1", "--text", "hello")
-	want := "Pass them: `vf conversation send --project-id p1 --text hello --user-id <value> --environment-alias <value>`"
+	want := "Pass them: `vf conversation send --project-id p1 --text hello --dry-run --user-id <value> --environment-alias <value>`"
 	if all := explained(x); !strings.Contains(all, want) || strings.Contains(all, "--action") {
 		t.Errorf("want %q, and no --action, in:\n%s", want, all)
 	}
@@ -198,7 +200,7 @@ func TestTheListOfValuesLooksWhereTheCommandDoes(t *testing.T) {
 // into "the body is none of its forms".
 func TestThePassLineGivesAUnionItsForm(t *testing.T) {
 	x := runWithStdin(t, "", "tool", "create", "-e", "main", "--no-interactive")
-	want := "Pass it: `vf tool create --environment-alias main --project-id <value> --body-param.api <value>`"
+	want := "Pass it: `vf tool create --environment-alias main --dry-run --project-id <value> --body-param.api <value>`"
 	if all := explained(x); !strings.Contains(all, want) {
 		t.Errorf("want %q in:\n%s", want, all)
 	}
@@ -224,7 +226,7 @@ func TestABodyOfNoFormGetsTheLineWithOne(t *testing.T) {
 	if _, err := root.ExecuteC(); err == nil {
 		t.Fatalf("no error:\n%s", buf.String())
 	}
-	want := "Give it one, such as: 'vf tool create --environment-alias main --project-id p1 --body-param.api <value>'"
+	want := "Give it one, such as: 'vf tool create --environment-alias main --project-id p1 --dry-run --body-param.api <value>'"
 	if !strings.Contains(buf.String(), "none of its forms") || !strings.Contains(buf.String(), want) {
 		t.Errorf("want %q in:\n%s", want, buf.String())
 	}

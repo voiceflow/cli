@@ -125,8 +125,14 @@ func readTable(text, name string) ([]string, []map[string]any, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s isn't valid %s: %w", name, kind, err)
 	}
-	columns := make([]string, len(header))
-	for i, h := range header {
+	// A spreadsheet writes a column past the table that was ever touched as
+	// an empty one at the end of every line: plan,price, then Pro,$20,.
+	named := len(header)
+	for named > 1 && strings.TrimSpace(header[named-1]) == "" {
+		named--
+	}
+	columns := make([]string, named)
+	for i, h := range header[:named] {
 		h = strings.TrimSpace(h)
 		switch {
 		case h == "":
@@ -147,6 +153,13 @@ func readTable(text, name string) ([]string, []map[string]any, error) {
 		}
 		if !slices.ContainsFunc(record, func(v string) bool { return strings.TrimSpace(v) != "" }) {
 			continue
+		}
+		if len(record) > named {
+			if i := slices.IndexFunc(record[named:], func(v string) bool { return strings.TrimSpace(v) != "" }); i >= 0 {
+				line, _ := r.FieldPos(0)
+				return nil, nil, fmt.Errorf("line %d of %s has a value in column %d, and its header row names no column there", line, name, named+i+1)
+			}
+			record = record[:named]
 		}
 		if len(record) != len(columns) {
 			line, _ := r.FieldPos(0)

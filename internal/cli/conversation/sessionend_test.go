@@ -16,6 +16,7 @@ import (
 
 	"github.com/voiceflow/cli/internal/sdk"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
+	"github.com/voiceflow/cli/internal/sessions"
 )
 
 // transcriptServer answers each search with the next of answers, the last
@@ -56,7 +57,7 @@ func TestFindTranscriptLooksAgainUntilItIsThere(t *testing.T) {
 	quickLooks(t, time.Second)
 	started := time.Now()
 	s, searches := transcriptServer(t, transcripts(), transcripts(), transcripts(summary("t-1", "s-1", started)))
-	found, err := FindTranscript(context.Background(), s, nil, "p1", "main", "s-1", started)
+	found, err := FindTranscript(context.Background(), s, nil, "p1", "main", sessions.Session{ID: "s-1", StartedAt: started})
 	if err != nil || found == nil || found.ID != "t-1" || searches() != 3 {
 		t.Errorf("found %+v, %v after %d searches", found, err, searches())
 	}
@@ -67,7 +68,7 @@ func TestFindTranscriptGivesUpAfterAWhile(t *testing.T) {
 	started := time.Now()
 	// Only an earlier conversation with the same ID: not this session's.
 	s, searches := transcriptServer(t, transcripts(summary("t-old", "s-1", started.Add(-time.Hour))))
-	found, err := FindTranscript(context.Background(), s, nil, "p1", "main", "s-1", started)
+	found, err := FindTranscript(context.Background(), s, nil, "p1", "main", sessions.Session{ID: "s-1", StartedAt: started})
 	if err != nil || found != nil || searches() < 2 {
 		t.Errorf("found %+v, %v after %d searches", found, err, searches())
 	}
@@ -81,11 +82,32 @@ func TestFindTranscriptTakesTheNewestSinceTheStart(t *testing.T) {
 		summary("t-new", "s-1", started.Add(-2*time.Second)), // this computer's clock a little ahead
 		summary("t-other", "s-2", started.Add(time.Minute)),
 	))
-	if found, err := FindTranscript(context.Background(), s, nil, "p1", "main", "s-1", started); err != nil || found == nil || found.ID != "t-new" {
+	if found, err := FindTranscript(context.Background(), s, nil, "p1", "main", sessions.Session{ID: "s-1", StartedAt: started}); err != nil || found == nil || found.ID != "t-new" {
 		t.Errorf("found %+v, %v", found, err)
 	}
 	// With no start known, the newest of all.
-	if found, err := FindTranscript(context.Background(), s, nil, "p1", "main", "s-1", time.Time{}); err != nil || found == nil || found.ID != "t-new" {
+	if found, err := FindTranscript(context.Background(), s, nil, "p1", "main", sessions.Session{ID: "s-1"}); err != nil || found == nil || found.ID != "t-new" {
 		t.Errorf("with no start: found %+v, %v", found, err)
+	}
+}
+
+// A session's version is in the search: draft and published keep separate
+// conversations for one ID.
+func TestFindTranscriptSearchesTheSessionsVersion(t *testing.T) {
+	quickLooks(t, 0)
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, transcripts())
+	}))
+	t.Cleanup(srv.Close)
+	s := sdk.New(sdk.WithServerURL(srv.URL), sdk.WithSecurity(components.Security{Token: "vfp_fake"}))
+	if _, err := FindTranscript(context.Background(), s, nil, "p1", "main", sessions.Session{ID: "s-1", Version: "published", StartedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, `"version":"published"`) {
+		t.Errorf("searched %s", body)
 	}
 }

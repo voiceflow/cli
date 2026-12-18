@@ -87,7 +87,9 @@ func TestEvaluationRunOnAnOpenTranscriptSaysHowToEndIt(t *testing.T) {
 		if !strings.Contains(env.Message, "has not ended yet") {
 			t.Errorf("%s: message lost the API's words: %q", c.name, env.Message)
 		}
-		if hints := strings.Join(env.Hints, "\n"); !strings.Contains(hints, c.want) || strings.Contains(hints, "--dry-run") {
+		// Off a terminal a command is in single quotes, so it holds none:
+		// 'vf … --action '{…}'' would close the quote early.
+		if hints := strings.Join(env.Hints, "\n"); !strings.Contains(hints, c.want) || strings.Contains(hints, "--dry-run") || strings.Contains(hints, "'{") {
 			t.Errorf("%s: hints should end the conversation with\n  %s\nnot suggest --dry-run:\n%s", c.name, c.want, hints)
 		}
 

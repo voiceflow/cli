@@ -74,7 +74,7 @@ func readsOfText(cmd *cobra.Command, see ui.Tip) []ui.Tip {
 	var tips []ui.Tip
 	for _, field := range wrote {
 		read := reads[field]
-		tips = append(tips, ui.Tip{Command: withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", nil)), Does: "the " + field + " as saved"}) // nextneeds.go: the --playbook-id the update was given
+		tips = append(tips, ui.Tip{Command: withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", nil, "")), Does: "the " + field + " as saved"}) // nextneeds.go: the --playbook-id the update was given
 	}
 	if other {
 		tips = append(tips, see)

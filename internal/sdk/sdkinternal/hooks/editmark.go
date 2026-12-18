@@ -20,15 +20,34 @@
 package hooks
 
 import (
+	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/voiceflow/cli/internal/sessions"
 )
 
 type editMarkHook struct{}
 
-var _ afterSuccessHook = (*editMarkHook)(nil)
+var (
+	_ beforeRequestHook = (*editMarkHook)(nil)
+	_ afterSuccessHook  = (*editMarkHook)(nil)
+)
+
+// compileSentKey holds, in a compile's context, when it went out.
+type compileSentKey struct{}
+
+// BeforeRequest notes when a compile goes out. The build it makes holds the
+// edits saved before then, not those saved while it runs: marked compiled
+// when its answer came back, an edit another vf command saved meanwhile
+// would count as built, and the next turn would skip the compile it needs.
+func (h *editMarkHook) BeforeRequest(hookCtx BeforeRequestContext, req *http.Request) (*http.Request, error) {
+	if hookCtx.OperationID != "StableEnvironmentController_compile" {
+		return req, nil
+	}
+	return req.WithContext(context.WithValue(req.Context(), compileSentKey{}, sessions.Now())), nil
+}
 
 // dryRunHeader marks the stand-in answer of a --dry-run (output/dryrun.go):
 // nothing was sent, so nothing changed.
@@ -58,7 +77,11 @@ func (h *editMarkHook) AfterSuccess(hookCtx AfterSuccessContext, res *http.Respo
 	projectID, env := projectAndEnvironment(res.Request)
 	switch {
 	case op == "StableEnvironmentController_compile":
-		_ = sessions.MarkCompiled(projectID, env)
+		sent, ok := res.Request.Context().Value(compileSentKey{}).(time.Time)
+		if !ok {
+			sent = sessions.Now()
+		}
+		_ = sessions.MarkCompiledAt(projectID, env, sent)
 	case op == "StableProjectController_delete":
 		_ = sessions.ForgetProject(projectID) // projectgone.go: gone, with its sessions and marks
 	case isEdit(res.Request.Method, op):

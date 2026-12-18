@@ -102,7 +102,7 @@ func TestARepeatedFileSendsNothing(t *testing.T) {
 	if code := ExitCode(err); code != output.ExitUsage {
 		t.Errorf("vf: exit %d, want %d", code, output.ExitUsage)
 	}
-	runLine(context.Background(), ui.Plain(), line) // the home prompt
+	runLine(context.Background(), ui.Plain(), nil, line) // the home prompt
 	if got := stderr(); strings.Count(got, "--file was given twice, as refunds.md and as accounts.md") != 2 {
 		t.Errorf("vf and the home prompt should each say so:\n%s", got)
 	}
@@ -125,5 +125,19 @@ func captureStderr(t *testing.T) func() string {
 	return func() string {
 		data, _ := os.ReadFile(f.Name())
 		return string(data)
+	}
+}
+
+// In the home prompt a line may set a global flag vf was opened with: the
+// line's value wins (sessionFlags), and the flag isn't given twice.
+func TestALineSetsAGlobalFlagTheSessionHas(t *testing.T) {
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	stderr := captureStderr(t)
+	output.ResetAgentMode()
+	t.Cleanup(output.ResetAgentMode)
+	runLine(context.Background(), ui.Plain(), []string{"--output-format=json"}, []string{"project", "list", "-o", "yaml", "--dry-run"})
+	if got := stderr(); strings.Contains(got, "given twice") {
+		t.Errorf("the session's flag counted against the line's:\n%s", got)
 	}
 }

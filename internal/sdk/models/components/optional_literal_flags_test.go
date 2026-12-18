@@ -10,10 +10,10 @@ import (
 	"testing"
 )
 
-type roundTrip interface {
-	json.Marshaler
-	json.Unmarshaler
-}
+// roundTrip is any of the response types. Speakeasy writes MarshalJSON for
+// some types and not others, so the test goes through encoding/json, which
+// uses them when they exist.
+type roundTrip = any
 
 func TestOptionalLiteralFlagsRoundTrip(t *testing.T) {
 	cases := []struct {
@@ -54,7 +54,7 @@ func TestOptionalLiteralFlagsRoundTrip(t *testing.T) {
 					input = c.present
 				}
 				v, get := c.decoded()
-				if err := v.UnmarshalJSON([]byte(input)); err != nil {
+				if err := json.Unmarshal([]byte(input), v); err != nil {
 					t.Fatalf("decoding %s: %v", input, err)
 				}
 
@@ -62,7 +62,7 @@ func TestOptionalLiteralFlagsRoundTrip(t *testing.T) {
 					t.Errorf("API sent %s=%v, getter returned %v", c.flag, sent, got)
 				}
 
-				raw, err := v.MarshalJSON()
+				raw, err := json.Marshal(v)
 				if err != nil {
 					t.Fatal(err)
 				}

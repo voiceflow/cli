@@ -92,7 +92,7 @@ func startScript(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.Stable
 	}
 	scope := sessionScope{ProjectID: req.ProjectID, EnvironmentAlias: req.EnvironmentAlias, Version: version}
 	o := startOptions{id: *req.Body.UserID, given: true, version: version, by: "run-script"}
-	if err := prepareSession(client.WithoutSpinner(cmd.Context()), s, opts, scope, o); err != nil {
+	if err := prepareSession(ui.WithSpinning(cmd.Context()), s, opts, scope, o); err != nil {
 		wait.stop()
 		if canceled(err) {
 			return nil, nothingSent(cmd, err)
@@ -130,6 +130,14 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 		warn(cmd, "vf couldn't remember the session ("+err.Error()+"): name it with -s "+id+" on each command.")
 	}
 	end, _ := cmd.Flags().GetBool(endFlag)
+	known, _ := answer["transcriptID"].(string)
+	if scriptEnded(answer) {
+		// The agent ended the conversation in the script's last turn: it
+		// answers nothing more, so the session isn't current, and --end
+		// sends no second end. The record stays, for its transcript.
+		_ = sessions.End(scope.ProjectID, scope.EnvironmentAlias, id)
+		return scriptOver(cmd, s, scope, rec, res, answer, known)
+	}
 	if !end {
 		if !output.ForAPerson(cmd) {
 			answer["session"] = id // as start, send, get and end name it; userID stays, for scripts that read it
@@ -149,7 +157,6 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 	if err != nil {
 		return err
 	}
-	known, _ := answer["transcriptID"].(string)
 	evals := lookUpEvaluations(cmd, s, opts, scope.ProjectID) // sessionend.go: for the Next line
 	_, transcript, err := endSession(cmd, s, opts, scope, rec, "Ended with vf session run-script --end", known)
 	if err != nil {
@@ -167,6 +174,41 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 		return err
 	}
 	sayEnded(cmd, scope, id, transcript, evals)
+	return nil
+}
+
+// scriptEnded is whether the script's last turn ended its conversation.
+func scriptEnded(answer map[string]any) bool {
+	turns, _ := answer["turns"].([]any)
+	if len(turns) == 0 {
+		return false
+	}
+	last, _ := turns[len(turns)-1].(map[string]any)
+	ended, _ := last["ended"].(bool)
+	return ended
+}
+
+// scriptOver prints a script whose conversation the agent ended, with its
+// transcript, found if the answer didn't name it, as an end's would be.
+func scriptOver(cmd *cobra.Command, s *sdk.VoiceflowSDK, scope sessionScope, rec sessions.Session, res *operations.StableConversationControllerRunScriptResponse, answer map[string]any, transcript string) error {
+	opts, err := output.PrepareCallOpts(cmd)
+	if err != nil {
+		return err
+	}
+	if transcript == "" {
+		if found, err := FindTranscript(client.WithSpinnerMessage(cmd.Context(), "Finding its transcript…"), s, opts, scope.ProjectID, scope.EnvironmentAlias, rec); err == nil && found != nil {
+			transcript = found.ID
+		}
+	}
+	if !output.ForAPerson(cmd) {
+		answer["session"] = rec.ID
+		ended(answer, transcript)
+		return output.Result(cmd, answer)
+	}
+	if err := output.Result(cmd, res); err != nil {
+		return err
+	}
+	sayEnded(cmd, scope, rec.ID, transcript, lookUpEvaluations(cmd, s, opts, scope.ProjectID))
 	return nil
 }
 

@@ -38,9 +38,9 @@ const (
 	transcriptFlag = "transcript-id"
 )
 
-// takesASession gives evaluation run --session, which finds the transcript
+// TakesASession gives evaluation run --session, which finds the transcript
 // before the run.
-func takesASession(cmd *cobra.Command) {
+func TakesASession(cmd *cobra.Command) {
 	cmd.Flags().StringP(sessionFlag, "s", "",
 		"The session whose transcript to evaluate, instead of -t: vf finds the newest transcript with its ID, as 'vf session end' does.")
 	run := cmd.RunE
@@ -100,16 +100,19 @@ func findTranscript(cmd *cobra.Command, projectID, id string) (string, error) {
 		return "", err
 	}
 	ctx := client.WithSpinnerMessage(cmd.Context(), "Finding session "+id+"'s transcript…")
-	found, err := conversation.FindTranscript(ctx, s, opts, projectID, env, id, rec.StartedAt)
+	if rec.ID == "" {
+		rec.ID = id // a session vf didn't start
+	}
+	found, err := conversation.FindTranscript(ctx, s, opts, projectID, env, rec)
 	if err != nil {
 		return "", output.Error(cmd, err)
 	}
 	if found != nil {
 		return found.ID, nil
 	}
-	search := "vf transcript search --session " + quote(id) + session.Scope(projectID, "")
+	search := "vf transcript search --session " + output.ShellArg(id) + session.Scope(projectID, "")
 	if env != "" {
-		search += " --environment-alias " + quote(env)
+		search += " --environment-alias " + output.ShellArg(env)
 	}
 	x := output.Explanation{
 		Type:  "not_found",

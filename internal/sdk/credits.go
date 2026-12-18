@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Credits - Check whether a project has credits left to run
 type Credits struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

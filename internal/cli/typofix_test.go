@@ -42,9 +42,7 @@ func runAsMain(t *testing.T, args ...string) (*cobra.Command, output.Explanation
 	if err == nil || err.Error() == "" {
 		return cmd, output.Explanation{}, err
 	}
-	if msg := err.Error(); unknownFlagRE.MatchString(msg) || needsValueRE.MatchString(msg) || badArgumentRE.MatchString(msg) {
-		parseFlagsAfterError(cmd) // as renderError does
-	}
+	flagsAfterError(cmd, args, err) // as execute does
 	return cmd, explainCLIError(cmd, err), err
 }
 
@@ -109,4 +107,44 @@ type unknownCommandError struct{ word, path string }
 
 func (e *unknownCommandError) Error() string {
 	return `unknown command "` + e.word + `" for "` + e.path + `"`
+}
+
+// A suggested line keeps --dry-run and --server-url as typed: without them a
+// preview would become a real write, or go to another API. A --body holding
+// a secret's value isn't repeated, as it isn't kept in history.
+func TestASuggestedLineKeepsTheGuardsAndHidesASecretBody(t *testing.T) {
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	for _, c := range []struct {
+		args       []string
+		want, gone string
+	}{
+		// A misspelt command.
+		{[]string{"workspace", "craete", "--name", "Sandbox", "--dry-run", "--server-url", "http://127.0.0.1:1"},
+			"vf workspace create --dry-run --name Sandbox --server-url http://127.0.0.1:1", ""},
+		{[]string{"secret", "creat", "-p", "p1", "--body", `{"name":"KEY","defaultValue":"hunter2"}`},
+			"vf secret create --body <as before> --project-id p1", "hunter2"},
+		// A stray word given as the ID.
+		{[]string{"function", "delete", "f1", "-p", "p1", "-e", "main", "--dry-run"},
+			"vf function delete --environment-alias main --project-id p1 --dry-run --function-id f1", ""},
+		{[]string{"secret", "set-value", "s1", "-p", "p1", "--body", `{"value":"hunter2"}`},
+			"--body <as before>", "hunter2"},
+	} {
+		x, _, ok := explainMistake(t, testRoot(t), c.args)
+		all := explained(x)
+		if !ok || !strings.Contains(all, c.want) || (c.gone != "" && strings.Contains(all, c.gone)) {
+			t.Errorf("%v: want %q, and no %q, in:\n%s", c.args, c.want, c.gone, all)
+		}
+	}
+}
+
+// A line with a second misspelt flag can't be fixed whole: the one fixed
+// would come back without the other and its value.
+func TestNoWholeLineWithASecondMisspeltFlag(t *testing.T) {
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	x, _, ok := explainMistake(t, testRoot(t), []string{"secret", "create", "-p", "p1", "--nmae", "KEY", "--defualt-value", "v"})
+	if all := explained(x); !ok || strings.Contains(all, "Did you mean `vf secret create") {
+		t.Errorf("offered a line without one of the flags:\n%s", all)
+	}
 }

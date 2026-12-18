@@ -295,11 +295,21 @@ func MarkEdited(projectID, env string) error {
 
 // MarkCompiled records that the draft of the project's environment was just
 // compiled: the edits vf made before now are in it.
-func MarkCompiled(projectID, env string) error {
+func MarkCompiled(projectID, env string) error { return MarkCompiledAt(projectID, env, now()) }
+
+// MarkCompiledAt records a compile of the draft of the project's
+// environment that went out at sent: the edits vf made before then are in
+// it, and one saved while it ran is not. An earlier compile's answer that
+// comes back later doesn't move the mark back.
+func MarkCompiledAt(projectID, env string, sent time.Time) error {
 	if projectID == "" || env == "" {
 		return nil
 	}
-	return change(func(f *file) { f.scope(projectID, env).CompiledAt = now().UTC() })
+	return change(func(f *file) {
+		if sc := f.scope(projectID, env); sent.UTC().After(sc.CompiledAt) {
+			sc.CompiledAt = sent.UTC()
+		}
+	})
 }
 
 // ForgetProject drops all vf remembers of the project, in every
@@ -316,6 +326,10 @@ func ForgetProject(projectID string) error {
 	}
 	return change(func(f *file) { maps.DeleteFunc(f.Scopes, mine) })
 }
+
+// Now is the time the marks are kept in; a var in the package, so tests can
+// set it.
+func Now() time.Time { return now() }
 
 // Edited reports whether vf edited the draft of the project's environment
 // since its last compile.

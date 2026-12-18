@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Check - Manage the checks a test makes
 type Check struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

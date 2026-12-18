@@ -90,6 +90,8 @@ func TestEnvironmentDiffSaysThePromptIsNotCompared(t *testing.T) {
 		{name: "pretty, changed", body: changedDiff, want: []string{"diff:", promptLine}, not: []string{"No differences", "notCompared"}},
 		{name: "agent mode, unchanged", body: unchangedDiff, agent: true, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},
 		{name: "yaml, unchanged", body: unchangedDiff, args: []string{"-o", "yaml"}, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},
+		// A table says it too, as a field: it has no line for the words.
+		{name: "table, unchanged", body: unchangedDiff, args: []string{"-o", "table"}, want: []string{"NOT COMPARED", "global prompt"}, not: []string{"No differences", promptLine}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -372,5 +374,19 @@ func TestTestRunGetShowsTheVerdictThenTheTurns(t *testing.T) {
 			out, _ := runView(t, url, c.agent, append(get, c.args...)...)
 			wantInOrder(t, out, c.want, c.not)
 		})
+	}
+}
+
+// A published query that finds nothing suggests the same question of the
+// draft. The question and version come from the request as sent, --body
+// included, and the question is quoted so a shell reads it as typed: $20
+// isn't expanded.
+func TestAnUnpublishedQuerySuggestsTheDraftAsAsked(t *testing.T) {
+	url := viewServer(t, map[string]string{"/v1/stable/knowledge-base/query": `{"answer":{"output":null,"chunks":[]}}`})
+	out, _ := runView(t, url, false, "knowledge-base", "query", "-p", "p1", "-e", "main",
+		"--body", `{"question":"Is the $20 plan refundable?","version":"published"}`)
+	want := `vf knowledge-base query --question "Is the \$20 plan refundable?"`
+	if !strings.Contains(out, want) {
+		t.Errorf("want %s in:\n%s", want, out)
 	}
 }

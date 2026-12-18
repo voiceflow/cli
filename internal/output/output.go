@@ -438,21 +438,13 @@ func Error(cmd *cobra.Command, err error) error {
 	colorize := ShouldColorize(colorFlag)
 	explained := explain(cmd, err, statusCode, body) // explain.go: added to the JSON as explanation, hints and docs_url
 
-	jsonData := MarshalEnvelope(ErrorEnvelope(explained, err)) // envelope.go: one shape for every error, with the response body under body
-
-	// Inject response headers if --include-headers is set
+	envelope := ErrorEnvelope(explained, err) // envelope.go: one shape for every error, with the response body under body
 	if includeHeaders {
-		headers := extractErrorResponseHeaders(err)
-		if len(headers) > 0 {
-			var parsed interface{}
-			if parseErr := json.Unmarshal(jsonData, &parsed); parseErr == nil {
-				merged := injectHeaders(parsed, headers)
-				if mergedData, mergeErr := json.MarshalIndent(merged, "", "  "); mergeErr == nil {
-					jsonData = mergedData
-				}
-			}
-		}
+		// Added before marshaling, so the envelope keeps its key order and
+		// its < and > unescaped.
+		injectHeaders(envelope, extractErrorResponseHeaders(err))
 	}
+	jsonData := MarshalEnvelope(envelope)
 
 	printJSON(out, jsonData, colorize)
 

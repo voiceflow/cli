@@ -25,6 +25,7 @@ type Suggestion struct {
 	Required bool   // a flag the command cannot run without, that you must give
 	Filled   bool   // a required flag vf fills itself; Detail says with what
 	Group    bool   // a command with commands under it, which does nothing bare
+	Args     bool   // a command that needs an argument, named <like-this> in its Use
 	From     int    // byte offset in the line where Label is inserted
 }
 
@@ -65,6 +66,12 @@ func CommandsFilling(root *cobra.Command, extra []Suggestion, fill Filler) Compl
 type token struct {
 	text  string
 	start int
+}
+
+// needsArgs reports whether c takes a required argument: its Use names one in
+// angle brackets, as "get <page>" does. Optional ones are in square brackets.
+func needsArgs(c *cobra.Command) bool {
+	return strings.Contains(c.Use, "<")
 }
 
 func complete(root *cobra.Command, extra []Suggestion, line string, fill Filler) []Suggestion {
@@ -140,7 +147,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	p := partial.text
 	var prefix, contains []Suggestion
 	for _, child := range visibleChildren(cmd) {
-		s := Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), From: partial.start}
+		s := Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), Args: needsArgs(child), From: partial.start}
 		switch {
 		case strings.HasPrefix(child.Name(), p) || hasAliasPrefix(child, p):
 			prefix = append(prefix, s)
@@ -188,7 +195,7 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 			}
 			for _, word := range strings.Fields(path)[1:] {
 				if strings.HasPrefix(word, p) {
-					deep = append(deep, Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), From: cmdStart})
+					deep = append(deep, Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), Args: needsArgs(c), From: cmdStart})
 					return
 				}
 			}
@@ -205,12 +212,12 @@ func subcommands(root, cmd *cobra.Command, partial token, cmdStart int, extra []
 	if len(out) == 0 && len(p) >= fuzzyMin {
 		var cands []fuzzyCand
 		for _, child := range visibleChildren(cmd) {
-			cands = append(cands, fuzzyCand{Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), From: partial.start}, 0})
+			cands = append(cands, fuzzyCand{Suggestion{Label: child.Name(), Detail: usage.SummaryOf(child), Group: hasSubcommands(child), Args: needsArgs(child), From: partial.start}, 0})
 		}
 		if cmd == root && len(p) >= deepSearchMin {
 			walk(root, func(c *cobra.Command, path string) {
 				if strings.Contains(path, " ") {
-					cands = append(cands, fuzzyCand{Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), From: cmdStart}, 0})
+					cands = append(cands, fuzzyCand{Suggestion{Label: path, Detail: usage.SummaryOf(c), Group: hasSubcommands(c), Args: needsArgs(c), From: cmdStart}, 0})
 				}
 			})
 		}

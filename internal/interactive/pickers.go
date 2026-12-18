@@ -265,6 +265,8 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 			}
 		}
 		return "", err
+	case err != nil && ctx.Err() != nil:
+		return "", ctx.Err() // Ctrl-C while the list loads: stop, rather than ask for the ID
 	case err != nil:
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "Couldn't list your "+picker.Plural+": "+output.ShortReason(p.cmd, err)))
 		return p.typeID(flag, picker)

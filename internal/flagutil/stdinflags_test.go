@@ -265,6 +265,7 @@ func TestBodyDashOnAnEmptyStdinSaysSo(t *testing.T) {
 // `sleep 15 | vf test turn create --body-param.user.…` waited 10s on the pipe,
 // and a `while read` loop ran once: a body that is a union as a whole is
 // filled by a flag whose field is the body itself, which the check skipped.
+// Giving it, or one of its variants, is giving the body.
 func TestAWholeBodyUnionsFlagsTurnStdinOff(t *testing.T) {
 	meta := []FlagMeta{
 		{FlagName: "project-id", FieldPath: "ProjectID", Kind: FlagKindString},
@@ -273,11 +274,14 @@ func TestAWholeBodyUnionsFlagsTurnStdinOff(t *testing.T) {
 	for _, args := range [][]string{
 		{"--project-id", "p1", "--body-param.user.text", "hi"},
 		{"--project-id", "p1", "--body-param", `{"type":"user"}`},
+		{"--body-param", `{"type":"user"}`},
+		{"--body-param.user.type", "user"},
 	} {
 		cmd := &cobra.Command{Use: "create"}
 		cmd.Flags().String("project-id", "", "")
 		cmd.Flags().String("body-param", "", "")
 		cmd.Flags().String("body-param.user.text", "", "")
+		cmd.Flags().String("body-param.user.type", "", "")
 		if err := cmd.ParseFlags(args); err != nil {
 			t.Fatal(err)
 		}
@@ -293,5 +297,23 @@ func TestAWholeBodyUnionsFlagsTurnStdinOff(t *testing.T) {
 	}
 	if bodyFlagsGiven(cmd, meta, "Body") {
 		t.Error("a path parameter alone isn't a body flag")
+	}
+}
+
+// `--body -` at a terminal fails at once rather than reading it: in the home
+// prompt a read left waiting would take the next line typed.
+func TestBodyDashAtATerminalIsntRead(t *testing.T) {
+	saved := stdinIsTerminal
+	stdinIsTerminal = func() bool { return true }
+	t.Cleanup(func() { stdinIsTerminal = saved })
+	f := stdinFile(t, `{"name":"typed"}`, 0)
+
+	cmd, _ := stdinCommand(t, "--project-id", "p1", "--body", "-")
+	_, err := BuildRequest[stdinTestRequest](cmd, stdinTestMeta, "Body", "body")
+	if err == nil || !strings.Contains(err.Error(), "which here is the terminal") || !strings.Contains(err.Error(), "| update --body -") {
+		t.Errorf("err = %v", err)
+	}
+	if at, _ := f.Seek(0, io.SeekCurrent); at != 0 {
+		t.Errorf("read the terminal to %d", at)
 	}
 }

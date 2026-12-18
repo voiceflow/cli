@@ -30,7 +30,7 @@ func markBodyFlags(cmd *cobra.Command, t reflect.Type, meta []FlagMeta) {
 	var names []string
 	for _, m := range meta {
 		top, _, _ := strings.Cut(m.FieldPath, ".")
-		if !inBody(t, top) || cmd.Flags().Lookup(m.FlagName) == nil {
+		if !isRequestBody(t, top) || cmd.Flags().Lookup(m.FlagName) == nil {
 			continue
 		}
 		names = append(names, m.FlagName)
@@ -44,8 +44,8 @@ func markBodyFlags(cmd *cobra.Command, t reflect.Type, meta []FlagMeta) {
 	cmd.Annotations[bodyFlagsKey] = strings.Join(names, ",")
 }
 
-// inBody reports whether t's field name is its request body.
-func inBody(t reflect.Type, name string) bool {
+// isRequestBody reports whether t's field name is its request body.
+func isRequestBody(t reflect.Type, name string) bool {
 	for t.Kind() == reflect.Ptr {
 		t = t.Elem()
 	}

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -301,5 +302,21 @@ func ctrlCDuringAChatTurn(t *testing.T) {
 	}
 	if current, _ := sessions.Current("p1", "main"); current.ID != id {
 		t.Errorf("the session should still be the current one: %q", current.ID)
+	}
+}
+
+// /end in the chat start opens finds the transcript of the conversation it
+// started, not an earlier one of the same ID: the chat has the session as
+// recorded, with when it started.
+func TestAChatsEndSkipsAnEarlierTranscriptOfTheID(t *testing.T) {
+	api := newSessionAPI(t)
+	api.searches = []string{searchAnswer(searchRow{"t-old", "s-chat0002", time.Hour})}
+	typing(t, "/end")
+	out, errOut, err := api.session(t.TempDir(), false, "start", "-s", "s-chat0002")
+	if err != nil {
+		t.Fatalf("%v\n%s%s", err, out, errOut)
+	}
+	if strings.Contains(out, "t-old") {
+		t.Errorf("/end took the earlier conversation's transcript:\n%s%s", out, errOut)
 	}
 }

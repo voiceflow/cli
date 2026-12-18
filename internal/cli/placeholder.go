@@ -15,11 +15,12 @@
 //
 // Now a value that is a placeholder as vf writes them is refused, exit 2,
 // before anything is asked or sent, naming each flag. A placeholder is the
-// whole value in < and >, and is one of vf's: words joined by spaces, |, _
-// or - (<as before>, <draft|published>, <project_id>), a generic word
-// (<value>, <name>), or the flag's own name (--query <query>). A tag like
-// <div> or <speak> is a value as typed: a function's code or a prompt may
-// hold one. An ID or an alias, --project-id <id>, is left to the API: it
+// whole value in < and >, and is one of vf's: words joined by |, _ or -
+// (<draft|published>, <project_id>), one of the phrases vf writes (<as
+// before>), a generic word (<value>, <name>), or the flag's own name
+// (--query <query>). A tag like <div> or <speak>, or other words in < and >
+// such as a voice cue, <laughs softly>, is a value as typed: a function's
+// code or a prompt may hold one. An ID or an alias, --project-id <id>, is left to the API: it
 // names nothing, so it is refused there, and a help example run with
 // --dry-run shows the body it would send.
 
@@ -111,6 +112,13 @@ func flagValues(f *pflag.Flag) []string {
 // placeholderValue is a value in < and >, with no markup in it.
 var placeholderValue = regexp.MustCompile(`^<([^<>/="'` + "`" + `]+)>$`)
 
+// spacedPlaceholders are the placeholders of more than one word that vf
+// writes in its hints and Next lines.
+var spacedPlaceholders = []string{
+	"as before", "when to hand off", "the whole text", "the whole list", "what it does",
+	"output name", "input name", "document id", "its id",
+}
+
 // placeholderWords are the generic words vf writes as a placeholder.
 var placeholderWords = []string{"value", "name", "alias", "key", "token", "file"}
 
@@ -122,8 +130,13 @@ func isPlaceholder(flag, v string) bool {
 		return false
 	}
 	inner := strings.TrimSpace(m[1])
-	if strings.ContainsAny(inner, " |_-…") || strings.HasSuffix(inner, "...") {
-		return true // <as before>, <draft|published>, <project_id>, <input-id>, <step…>
+	if strings.Contains(inner, " ") {
+		// Words with spaces are text a person may mean, a voice cue such as
+		// <laughs softly>, unless vf writes them.
+		return slices.Contains(spacedPlaceholders, strings.ToLower(inner))
+	}
+	if strings.ContainsAny(inner, "|_-…") || strings.HasSuffix(inner, "...") {
+		return true // <draft|published>, <project_id>, <input-id>, <step…>
 	}
 	inner = strings.ToLower(inner)
 	return slices.Contains(placeholderWords, inner) || inner == flag || inner == strings.ReplaceAll(flag, "-", "_")

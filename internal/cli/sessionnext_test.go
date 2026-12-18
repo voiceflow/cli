@@ -96,8 +96,9 @@ func TestASendSaysHowToGoOnAndToEnd(t *testing.T) {
 		t.Errorf("`%s` as written: sent %q as %v: %v\n%s%s", next[1], seen, users, err, out, errOut)
 	}
 
-	// Scripts and agents get the session in the answer, and no steps.
-	out, errOut, err = api.session(t.TempDir(), true, "send", "hi")
+	// Scripts and agents get the session in the answer, and no steps. An
+	// agent names its session with -s (session.go, mustNameSession).
+	out, errOut, err = api.session(t.TempDir(), true, "send", "-s", "s-agent0001", "hi")
 	if err != nil || strings.Contains(out+errOut, "Next") || strings.Contains(out+errOut, "<message>") || !strings.Contains(out, "session: s-") {
 		t.Errorf("agent mode: %v\n%s%s", err, out, errOut)
 	}

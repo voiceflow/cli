@@ -124,6 +124,11 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 			writeTurn(cmd, t)
 			rec.Buttons = t.buttons()
 			err = compiled()
+			if err == nil && t.ended() {
+				// The agent ended the conversation: it answers nothing more.
+				sayEnded(cmd, scope, rec.ID, "", lookUpEvaluations(cmd, s, opts, scope.ProjectID))
+				return nil
+			}
 		}
 		if stop() {
 			armed = true // canceled.go has said whether the message went out

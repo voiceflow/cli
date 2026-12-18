@@ -96,7 +96,7 @@ func patchAgain(cmd *cobra.Command, field string, fix bool) []string {
 		lines[1] = "Fix the {token} with a patch of the {token} itself"
 	}
 	if read := sibling(cmd, "read-"+field); read != nil {
-		lines = append(lines, "`"+withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", nil))+"` shows the "+field+" as saved") // hintfit.go, nextneeds.go: with -p, -e and the --playbook-id the patch had
+		lines = append(lines, "`"+withScope(cmd, read.CommandPath()+alsoNeeded(cmd, read, "", nil, ""))+"` shows the "+field+" as saved") // hintfit.go, nextneeds.go: with -p, -e and the --playbook-id the patch had
 	}
 	return lines
 }
@@ -138,7 +138,7 @@ func updateLine(cmd, update *cobra.Command, id string, obj map[string]interface{
 	if len(written) == 0 {
 		return ""
 	}
-	return withScope(cmd, update.CommandPath()+" --"+idFlag+" "+id+alsoNeeded(cmd, update, idFlag, obj)) + text.String() + " --" + StrictFlag // hintfit.go: with -p and -e
+	return withScope(cmd, update.CommandPath()+" --"+idFlag+" "+id+alsoNeeded(cmd, update, idFlag, obj, "")) + text.String() + " --" + StrictFlag // hintfit.go: with -p and -e
 }
 
 // flagOfPath is cmd's flag for the field a reference's path starts with:

@@ -8,10 +8,14 @@ import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/hooks"
 )
 
+// Billing - Check an organization's plan, limits and credits
 type Billing struct {
+	// Get, estimate and change an organization's subscription
 	Subscription *Subscription
-	Credits      *BillingCredits
-	Limits       *Limits
+	// Check and top up an organization's credits
+	Credits *BillingCredits
+	// Check plan limits against current usage
+	Limits *Limits
 
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration
