@@ -211,12 +211,24 @@ func compile(ctx context.Context, cmd *cobra.Command, s *sdk.VoiceflowSDK, proje
 	return err
 }
 
+// draftWontCompile reports whether the compile's status says the draft
+// itself doesn't compile, rather than that the request didn't get through.
+func draftWontCompile(status int) bool {
+	switch status {
+	case 401, 403, 404, 408, 429:
+		return false
+	}
+	return status >= 400 && status < 500
+}
+
 // compileFailed explains a compile that failed: nothing was sent, and
-// --no-compile runs the last build instead. An answer from the API that
-// isn't about the credential or the IDs is the draft not compiling:
-// error_type compile_failed, exit 1. A 404 keeps its own type and exit
-// code (4), since the fix is the same as for any other command; a 401 or
-// 403 doesn't stop the turn (startTurn).
+// --no-compile runs the last build instead. A 4xx that isn't about the
+// credential, the IDs, time or the rate is the draft not compiling:
+// error_type compile_failed, exit 1. Anything else keeps the type and exit
+// code it has for any other command: a 404's not_found and 4, and a 408,
+// 429 or 5xx's connection_error, rate_limit_error or server_error, which
+// agents (voiceflow/agent-plugins) retry. A 401 or 403 doesn't stop the turn
+// (startTurn).
 func compileFailed(cmd *cobra.Command, err error) error {
 	if canceled(err) {
 		return nothingSent(cmd, err) // canceled.go: a Ctrl-C during the compile sent nothing
@@ -227,13 +239,11 @@ func compileFailed(cmd *cobra.Command, err error) error {
 		title += " · " + status
 	}
 	x.Title = title
-	if status := output.StatusCode(err); status >= 400 && status != 401 && status != 403 && status != 404 {
+	if status := output.StatusCode(err); draftWontCompile(status) {
+		// The agent, not the command's flags, is what didn't compile.
 		x.Type = "compile_failed"
-		if status < 500 {
-			// The agent, not the command's flags, is what didn't compile.
-			x.Why = []string{"Something in the agent's draft keeps it from compiling."}
-			x.Next = []string{"Fix what the message names in the agent, then run it again"}
-		}
+		x.Why = []string{"Something in the agent's draft keeps it from compiling."}
+		x.Next = []string{"Fix what the message names in the agent, then run it again"}
 	}
 	x.Next = append(x.Next, "Add `--no-compile` to talk to the last build instead")
 	return output.Report(cmd, x, err)

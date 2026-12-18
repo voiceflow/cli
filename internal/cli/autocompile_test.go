@@ -302,7 +302,7 @@ func TestACompileAfterTheTurnThatFailsOnlyWarns(t *testing.T) {
 
 // A draft that won't compile stops the turn before it spends credits: the
 // compile's error, nothing sent, error_type compile_failed and exit 1. A 404
-// is the IDs, and keeps its own type and code. (A 401 or 403 is a key that
+// is the IDs, and a 429 or 5xx the API, and each keeps its own type and code. (A 401 or 403 is a key that
 // may not compile, which runs the last build instead:
 // TestAKeyThatCantCompileRunsTheLastBuild.)
 func TestADraftThatWontCompileSendsNothing(t *testing.T) {
@@ -313,8 +313,12 @@ func TestADraftThatWontCompileSendsNothing(t *testing.T) {
 	}{
 		{400, "compile_failed", output.ExitFailure},
 		{422, "compile_failed", output.ExitFailure},
-		{500, "compile_failed", output.ExitFailure},
 		{404, "not_found", output.ExitNotFound},
+		// A rate limit or an outage isn't the draft: it keeps the type
+		// agents retry.
+		{429, "rate_limit_error", output.ExitFailure},
+		{500, "server_error", output.ExitFailure},
+		{503, "server_error", output.ExitFailure},
 	} {
 		for _, args := range [][]string{
 			{"send", "-u", "u1", "-p", "p1", "-e", "main", "--text", "hi"},
