@@ -42,8 +42,9 @@ import (
 // bind.
 const StrictFlag = "strict"
 
-// StrictHelp is --strict's help.
-const StrictHelp = "Exit 1 when a {token} or a mention in what you wrote binds to nothing and is kept as text. The change is saved either way."
+// StrictHelp is --strict's help. It can't show a mention's backticks:
+// pflag would take `name` for the name of the flag's value.
+const StrictHelp = "Exit 1 when a {token} or a mention in what you wrote binds to nothing and is kept as text: a variable is written as its name in braces, and a tool, playbook or workflow as its name in backticks. The change is saved either way."
 
 // unboundAnswer is what --strict reads of an answer.
 type unboundAnswer struct {

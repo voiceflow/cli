@@ -557,7 +557,7 @@ func validateRequiredString(m FlagMeta, val string) error {
 
 func buildStringField(cmd *cobra.Command, v reflect.Value, m FlagMeta) error {
 	val, changed := GetStringFlag(cmd, m.FlagName)
-	if err := validateRequiredString(m, val); err != nil {
+	if err := validateRequiredString(m, val); err != nil && !emptyOnPurpose(cmd, m, changed) { // mayempty.go: '' is a value where help says it may be empty
 		return err
 	}
 	if shouldSkipUnchanged(m, changed) {

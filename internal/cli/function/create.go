@@ -36,6 +36,7 @@ func initCreateCmd(parent *cobra.Command) error {
 	flagutil.RegisterFlags(cmd, createCmdMeta)
 	flagutil.ReadsText(cmd, "code") // flagutil/textfile.go: @file and - read the text
 	describeCode(cmd)               // codehelp.go: help shows what the code looks like
+	offerStrict(cmd)                // declared.go: --strict fails on a name the code uses undeclared
 	if err := flagutil.ValidateMeta[operations.StableFunctionControllerCreateRequest](createCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}
@@ -82,8 +83,9 @@ func runCreateCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
+	undeclared := checkCreatedCode(cmd, req, res) // declared.go: names what the code uses that the function doesn't declare
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return undeclared()
 }

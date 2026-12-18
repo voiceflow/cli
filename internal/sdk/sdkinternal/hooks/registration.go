@@ -6,4 +6,7 @@ func initHooks(h *Hooks) {
 	h.registerBeforeRequestHook(&clientTypeHook{})
 
 	h.registerBeforeRequestHook(&teachHook{})
+
+	h.registerBeforeRequestHook(&editMarkHook{}) // editmark.go: when a compile went out
+	h.registerAfterSuccessHook(&editMarkHook{})  // editmark.go: an edit marks the draft to compile before the next turn
 }

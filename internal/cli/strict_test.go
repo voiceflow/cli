@@ -105,7 +105,7 @@ func TestStrictIsOfferedWhereATokenCanFailToBind(t *testing.T) {
 		for _, sub := range c.Commands() {
 			walk(sub)
 		}
-		if c.Flags().Lookup(output.StrictFlag) != nil {
+		if f := c.Flags().Lookup(output.StrictFlag); f != nil && strings.HasPrefix(f.Usage, output.StrictHelp) { // function create's and update's is their own (function/declared.go)
 			got = append(got, c.CommandPath())
 		}
 		if m := sdkCall.FindStringSubmatch(runSource(t, c)); m != nil && answersUnbound(t, m[1]) {

@@ -35,7 +35,6 @@ func initRunCmd(parent *cobra.Command) error {
 		return fmt.Errorf("invalid metadata for run: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
-	sayTheTranscriptMustHaveEnded(cmd) // notended.go: the transcript's conversation must have ended
 	parent.AddCommand(cmd)
 	return nil
 }

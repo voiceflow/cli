@@ -78,8 +78,9 @@ func runExecuteCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
+	failed := executeVerdict(cmd, req, res) // executeexit.go: a run that failed exits 1
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return failed()
 }

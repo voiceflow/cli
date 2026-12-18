@@ -94,7 +94,7 @@ func TestCtrlCAfterTheMessageWentOutSaysItMayHaveReachedTheAgent(t *testing.T) {
 	said := homeLine(t, ctx, "conversation", "send", "-p", "6b0e33f2297e8fc83d574d93", "-u", "pu-2", "-e", "main", "--text", "Do you ship to Canada?")
 
 	got := requests()
-	if len(got) != 2 || got[0] != "compile" || !strings.Contains(got[1], `"payload":"Do you ship to Canada?"`) {
+	if len(got) != 1 || !strings.Contains(got[0], `"payload":"Do you ship to Canada?"`) { // a turn mid-conversation doesn't compile (rule B)
 		t.Fatalf("the API got %q", got)
 	}
 	flat := strings.Join(strings.Fields(said), " ")
@@ -106,7 +106,7 @@ func TestCtrlCAfterTheMessageWentOutSaysItMayHaveReachedTheAgent(t *testing.T) {
 	if strings.Contains(said, "Canceled") || strings.Contains(flat, "Nothing was sent") {
 		t.Errorf("says the turn was canceled:\n%s", said)
 	}
-	want := `vf conversation state get --user-id pu-2 --project-id 6b0e33f2297e8fc83d574d93 --environment-alias main --version-param draft --jq ".state.variables | {last_utterance, last_response}"`
+	want := `vf session get --session pu-2 --project-id 6b0e33f2297e8fc83d574d93 --environment-alias main --jq ".state.variables | {last_utterance, last_response}"`
 	if line := shownCommand(t, said); line != want {
 		t.Errorf("gives `%s`, want `%s`", line, want)
 	}
@@ -132,7 +132,7 @@ func TestCtrlCBeforeTheMessageWentOutSaysNothingWasSent(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		requests := ctrlCServer(t, "compile", cancel)
-		said := homeLine(t, ctx, "conversation", "send", "-p", "p1", "-u", "pu-2", "-e", "main", "--text", "Do you ship to Canada?")
+		said := homeLine(t, ctx, "conversation", "send", "-p", "p1", "-u", "pu-2", "-e", "main", "-a", `{"type":"launch"}`) // a launch compiles first (rule B)
 		if got := requests(); len(got) != 1 || got[0] != "compile" {
 			t.Errorf("the API got %q", got)
 		}
@@ -174,7 +174,7 @@ func TestCtrlCAfterAScriptWentOut(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-u", "+15551234567"}, "vf conversation state get --user-id +15551234567 --project-id p1 --environment-alias main --version-param draft"},
+		{[]string{"-u", "+15551234567"}, "vf session get --session +15551234567 --project-id p1 --environment-alias main --jq"},
 		{nil, "vf transcript search --project-id p1 --environment-alias main"},
 	} {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -206,7 +206,7 @@ func TestTheCommandACanceledTurnGivesRuns(t *testing.T) {
 			t.Errorf("%q: `%s`: %v", user, line, problems)
 		}
 		words, err := cmdcheck.Words(line)
-		if err != nil || !strings.Contains(strings.Join(words, "\x00"), "\x00--user-id\x00"+user+"\x00") || !strings.Contains(line, "--version-param published") {
+		if err != nil || !strings.Contains(strings.Join(words, "\x00"), "\x00--session\x00"+user+"\x00") || !strings.Contains(line, "--version-param published") {
 			t.Errorf("%q: `%s` names another user or version: %q", user, line, words)
 		}
 	}
