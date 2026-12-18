@@ -11,8 +11,8 @@ import (
 func InitMessageRoot(parent *cobra.Command) error {
 	var MessageCmd = &cobra.Command{
 		Use:   "message",
-		Short: "Manage reusable messages and their variants",
-		Long:  "Manage reusable messages and their variants",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -50,6 +50,10 @@ func InitMessageRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteVariantCmd(MessageCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(MessageCmd); err != nil {
 		return err
 	}
 
