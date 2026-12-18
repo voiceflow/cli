@@ -63,8 +63,6 @@ const (
 	suiteWaitRetryDelay = 5 * time.Second
 )
 
-var suiteIDFlags = []string{"test-ids", "folder-ids"}
-
 // addCreateSuiteWait registers --wait and --max-wait on create-suite and wraps
 // its RunE. Without --wait the generated command runs unchanged.
 func addCreateSuiteWait(cmd *cobra.Command) {
@@ -72,11 +70,6 @@ func addCreateSuiteWait(cmd *cobra.Command) {
 		"Wait until every run in the suite has finished, then print the results. Exits non-zero unless every run passed.")
 	cmd.Flags().Duration(suiteMaxWaitFlag, suiteDefaultMaxWait,
 		"With --wait, how long to wait in total (e.g. 10m). The suite keeps running after that; keep waiting with 'vf test run wait-suite'.")
-	for _, name := range suiteIDFlags {
-		if flag := cmd.Flags().Lookup(name); flag != nil {
-			flag.Usage += " Separate IDs with commas or repeat the flag."
-		}
-	}
 	usage.AddFlags("test run create-suite",
 		usage.UsageFlag{Spec: "--" + suiteWaitFlag, Help: cmd.Flags().Lookup(suiteWaitFlag).Usage},
 		usage.UsageFlag{Spec: "--" + suiteMaxWaitFlag + " <duration>", Help: cmd.Flags().Lookup(suiteMaxWaitFlag).Usage})

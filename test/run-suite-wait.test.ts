@@ -413,6 +413,15 @@ describe('create-suite IDs', () => {
     expect(requests[0]!.body).toEqual({ folderIDs: ['f1', 'f2'] });
   });
 
+  it('says once in the help how to pass several IDs', async () => {
+    const result = await vf(['test', 'run', 'create-suite', '--help']);
+
+    for (const flag of ['--test-ids', '--folder-ids']) {
+      const line = result.stdout.split('\n').find((text) => text.includes(flag + ' stringArray'))!;
+      expect(line.match(/repeat the flag/gi), flag).toHaveLength(1);
+    }
+  });
+
   it('accepts a JSON array of IDs, with or without --wait', async () => {
     waitReplies = [waitReply({ total: 2, passed: 2, failed: 0, canceled: 0, unfinished: 0 })];
 
