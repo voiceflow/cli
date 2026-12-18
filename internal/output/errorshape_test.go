@@ -35,7 +35,9 @@ func printedError(t *testing.T, cmd *cobra.Command, err error) map[string]interf
 
 // voiceflow/agent-plugins retries connection_error, rate_limit_error and
 // server_error, so a timeout stays a connection_error; a local error, which a
-// retry can't fix, isn't one.
+// retry can't fix, isn't one. Agents branch on error_type and on the exit
+// code, so both are pinned here: renaming a type or moving it to another
+// code fails this test.
 func TestAgentModeErrorTypes(t *testing.T) {
 	withCredential(t, Credential{Kind: CredentialKey, Source: "--token"})
 	timeout := fmt.Errorf("error sending request: %w", &url.Error{Op: "Get", URL: "https://api.example.com/v1/x", Err: context.DeadlineExceeded})
@@ -43,14 +45,20 @@ func TestAgentModeErrorTypes(t *testing.T) {
 		name string
 		err  error
 		want string
+		exit int
 	}{
-		{"timeout", timeout, "connection_error"},
-		{"body read cut off by --timeout", fmt.Errorf("reading the response: %w", context.DeadlineExceeded), "connection_error"},
-		{"402", apiError(402, `{"message":"The workspace is out of credits"}`, nil), "payment_required"},
-		{"local error", errors.New("invalid --limit value"), "error"},
-		{"401", apiError(401, `{"message":"Unauthorized"}`, nil), "authentication_error"},
-		{"500", apiError(500, `{"message":"Internal server error"}`, nil), "server_error"},
-		{"503 with no body", apiError(503, "", nil), "server_error"},
+		{"timeout", timeout, "connection_error", ExitTimeout},
+		{"body read cut off by --timeout", fmt.Errorf("reading the response: %w", context.DeadlineExceeded), "connection_error", ExitTimeout},
+		{"connection refused", fmt.Errorf("error sending request: %w", &url.Error{Op: "Get", URL: "https://api.example.com/v1/x", Err: errors.New("dial tcp: connection refused")}), "connection_error", ExitFailure},
+		{"402", apiError(402, `{"message":"The workspace is out of credits"}`, nil), "payment_required", ExitFailure},
+		{"local error", errors.New("invalid --limit value"), "error", ExitFailure},
+		{"not signed in", noCredential{}, "authentication_error", ExitAuth},
+		{"401", apiError(401, `{"message":"Unauthorized"}`, nil), "authentication_error", ExitAuth},
+		{"403", apiError(403, `{"message":"Forbidden"}`, nil), "authorization_error", ExitFailure},
+		{"404", apiError(404, `{"message":"Project not found"}`, nil), "not_found", ExitNotFound},
+		{"429", apiError(429, `{"message":"Too many requests"}`, nil), "rate_limit_error", ExitFailure},
+		{"500", apiError(500, `{"message":"Internal server error"}`, nil), "server_error", ExitFailure},
+		{"503 with no body", apiError(503, "", nil), "server_error", ExitFailure},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -59,8 +67,12 @@ func TestAgentModeErrorTypes(t *testing.T) {
 			InitAgentMode(&cobra.Command{Use: "vf"})
 			t.Cleanup(ResetAgentMode)
 
-			if got := printedError(t, projectGet(t), tc.err)["error_type"]; got != tc.want {
+			m := printedError(t, projectGet(t), tc.err)
+			if got := m["error_type"]; got != tc.want {
 				t.Errorf("error_type = %v, want %s", got, tc.want)
+			}
+			if got := m["exit_code"]; got != float64(tc.exit) {
+				t.Errorf("exit_code = %v, want %d", got, tc.exit)
 			}
 		})
 	}
