@@ -66,6 +66,8 @@ func TestAPlaceholderFromASuggestionIsRefused(t *testing.T) {
 		{"function", "patch-code", "-p", "p1", "-e", "main", "--function-id", "f1", "--old-string", "<div>", "--new-string", "<span>"},
 		{"playbook", "create", "-p", "p1", "-e", "main", "--name", "<b>Returns</b>"},
 		{"agent", "patch-prompt", "-p", "p1", "-e", "main", "--old-string", "x", "--new-string", "<speak>"},
+		// Words in < and > that vf doesn't write, a voice cue, are text.
+		{"agent", "patch-prompt", "-p", "p1", "-e", "main", "--old-string", "x", "--new-string", "<laughs softly>"},
 		{"playbook", "create", "--project-id", "<id>", "-e", "<value>", "--name", "Returns"},
 	} {
 		if out, err := runLineIn(t, "", append(append([]string{}, line...), "--dry-run", "--no-interactive", "--agent-mode=false")...); err != nil {
