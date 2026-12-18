@@ -26,7 +26,8 @@
 // the agent…" on one line, and nothing of it stays after the turn; a
 // compile over 2 s leaves a muted line saying how long it took. A draft that
 // won't compile stops before anything is sent, with error_type
-// compile_failed.
+// compile_failed. A key that may run conversations but not compile (401 or
+// 403) runs the last build, with a warning, as before.
 //
 // An edit vf didn't make (in Creator, or by another client), or one that
 // lands while a turn runs, still leaves that turn on the old build, and the
@@ -144,14 +145,24 @@ func startTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, compiles bool, projectID
 	if compiles {
 		message, hint = compilingMessage, compilingHint
 	}
-	quiet := client.WithoutSpinner(cmd.Context())
+	quiet := ui.WithSpinning(cmd.Context()) // the turn's line is the one spinner
 	w := &turnWait{cmd: cmd, line: spinLine(cmd, message, hint), began: time.Now()}
 	w.ctx, w.sent = tracingSent(quiet) // canceled.go: a Ctrl-C says whether the turn went out
 	if !compiles {
 		return w, nil
 	}
 	start := time.Now()
-	if err := compile(quiet, s, projectID, alias); err != nil {
+	if err := compile(quiet, cmd, s, projectID, alias); err != nil {
+		// A key or role can be allowed to run conversations but not to
+		// compile. That shouldn't stop a turn that ran before vf compiled
+		// first, so it runs the last build, as --no-compile would.
+		if status := output.StatusCode(err); status == 401 || status == 403 {
+			w.stop()
+			warn(cmd, "Couldn't compile the draft: "+output.ShortReason(cmd, err)+". This runs its last build, which may not have your latest edits. Add `--no-compile` to skip compiling.")
+			w.line = spinLine(cmd, waitingMessage, waitingHint)
+			w.stopOnce = sync.Once{}
+			return w, nil
+		}
 		w.stop()
 		return nil, compileFailed(cmd, err)
 	}
@@ -204,7 +215,7 @@ func compileAfterStaleTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, version stri
 	}
 	return func() error {
 		ctx := client.WithSpinnerMessage(cmd.Context(), compilingMessage)
-		if err := compile(ctx, s, projectID, alias); err != nil {
+		if err := compile(ctx, cmd, s, projectID, alias); err != nil {
 			// The turn ran and printed: failing now would read as a send
 			// that didn't happen, and invite sending it again. The next turn
 			// compiles first instead.
@@ -217,16 +228,33 @@ func compileAfterStaleTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, version stri
 	}
 }
 
-func compile(ctx context.Context, s *sdk.VoiceflowSDK, projectID, alias string) error {
-	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, operations.WithSkipDeserialization())
+// compile compiles the draft of alias in projectID with the options cmd's
+// own request goes with, --header among them, so a gateway that needs a
+// header lets it through too. cmd has checked them (output.PrepareCallOpts).
+func compile(ctx context.Context, cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
+	opts, _ := output.PrepareCallOpts(cmd)
+	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, append(opts, operations.WithSkipDeserialization())...)
 	return err
 }
 
+// draftWontCompile reports whether the compile's status says the draft
+// itself doesn't compile, rather than that the request didn't get through.
+func draftWontCompile(status int) bool {
+	switch status {
+	case 401, 403, 404, 408, 429:
+		return false
+	}
+	return status >= 400 && status < 500
+}
+
 // compileFailed explains a compile that failed: nothing was sent, and
-// --no-compile runs the last build instead. An answer from the API that
-// isn't about the credential or the IDs is the draft not compiling:
-// error_type compile_failed, exit 1. A 401 or 404 keeps its own type and
-// exit code (3, 4), since the fix is the same as for any other command.
+// --no-compile runs the last build instead. A 4xx that isn't about the
+// credential, the IDs, time or the rate is the draft not compiling:
+// error_type compile_failed, exit 1. Anything else keeps the type and exit
+// code it has for any other command: a 404's not_found and 4, and a 408,
+// 429 or 5xx's connection_error, rate_limit_error or server_error, which
+// agents (voiceflow/agent-plugins) retry. A 401 or 403 doesn't stop the turn
+// (startTurn).
 func compileFailed(cmd *cobra.Command, err error) error {
 	if canceled(err) {
 		return nothingSent(cmd, err) // canceled.go: a Ctrl-C during the compile sent nothing
@@ -237,13 +265,11 @@ func compileFailed(cmd *cobra.Command, err error) error {
 		title += " · " + status
 	}
 	x.Title = title
-	if status := output.StatusCode(err); status >= 400 && status != 401 && status != 403 && status != 404 {
+	if status := output.StatusCode(err); draftWontCompile(status) {
+		// The agent, not the command's flags, is what didn't compile.
 		x.Type = "compile_failed"
-		if status < 500 {
-			// The agent, not the command's flags, is what didn't compile.
-			x.Why = []string{"Something in the agent's draft keeps it from compiling."}
-			x.Next = []string{"Fix what the message names in the agent, then run it again"}
-		}
+		x.Why = []string{"Something in the agent's draft keeps it from compiling."}
+		x.Next = []string{"Fix what the message names in the agent, then run it again"}
 	}
 	x.Next = append(x.Next, "Add `--no-compile` to talk to the last build instead")
 	return output.Report(cmd, x, err)

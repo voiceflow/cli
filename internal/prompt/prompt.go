@@ -5,6 +5,7 @@ package prompt
 import (
 	"errors"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -253,8 +254,9 @@ func (m *model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			// on a Claude Code slash command does: "vers" runs version, and
 			// "agent read-ins" runs with its project and environment filled
 			// in. A group, or a command with a flag you must give, waits for
-			// more; so does a flag, which waits for its value.
-			if m.menuVisible() || strings.HasPrefix(picked.Label, "-") {
+			// more; so does a flag, which waits for its value, and a command
+			// that needs an argument, such as "docs get <page>".
+			if m.menuVisible() || strings.HasPrefix(picked.Label, "-") || picked.Args {
 				return m, nil
 			}
 		}
@@ -349,6 +351,21 @@ func (m *model) accept() {
 	s := m.suggestions[m.sel]
 	before, after := m.split()
 	head := before[:min(s.From, len(before))] + s.Label
+	// The rest of the word under the cursor is the end of what the label
+	// replaces: "project l|sit" becomes "project list", not "project list sit".
+	// A flag's attached =value stays.
+	if i := strings.IndexAny(after, " ="); i >= 0 {
+		after = after[i:]
+	} else {
+		after = ""
+	}
+	if strings.HasPrefix(after, "=") {
+		m.input.SetValue(head + after)
+		m.input.SetCursor(utf8.RuneCountInString(head))
+		m.dismissed, m.browsing = false, false
+		m.refresh()
+		return
+	}
 	if !strings.HasPrefix(after, " ") {
 		after = " " + after
 	}
@@ -451,12 +468,17 @@ func (m *model) searchRow() string {
 		return ""
 	}
 	line := m.history[m.hit]
-	at := strings.Index(strings.ToLower(line), strings.ToLower(m.query))
-	if m.query == "" || at < 0 {
+	if m.query == "" {
 		return line
 	}
-	end := at + len(m.query)
-	return line[:at] + m.ui.Bold(line[at:end]) + line[end:]
+	// Matched in the line itself, not a lowercased copy: lowercasing can
+	// change a character's length in bytes ("Ⱥ" is 3, "ⱥ" 2), and an offset
+	// into the copy could cut the line mid-character or run past its end.
+	at := regexp.MustCompile("(?i)" + regexp.QuoteMeta(m.query)).FindStringIndex(line)
+	if at == nil {
+		return line
+	}
+	return line[:at[0]] + m.ui.Bold(line[at[0]:at[1]]) + line[at[1]:]
 }
 
 // searchFooter replaces the footer while ctrl-r searches: what is being
@@ -485,6 +507,11 @@ func (m *model) View() string {
 	}
 
 	w := m.boxWidth()
+	if w < 5 {
+		// Too narrow for the borders and a character between them: the
+		// line alone, unboxed.
+		return u.Accent(pointer) + " " + m.input.View()
+	}
 	inner := w - 4
 	row := m.lead(u.Accent(pointer)) + " " + m.input.View()
 	if m.searching {

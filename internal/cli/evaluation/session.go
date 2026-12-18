@@ -107,9 +107,9 @@ func findTranscript(cmd *cobra.Command, projectID, id string) (string, error) {
 	if found != nil {
 		return found.ID, nil
 	}
-	search := "vf transcript search --session " + quote(id) + session.Scope(projectID, "")
+	search := "vf transcript search --session " + output.ShellArg(id) + session.Scope(projectID, "")
 	if env != "" {
-		search += " --environment-alias " + quote(env)
+		search += " --environment-alias " + output.ShellArg(env)
 	}
 	x := output.Explanation{
 		Type:  "not_found",

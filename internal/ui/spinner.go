@@ -3,13 +3,13 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"sync"
 	"time"
 
-	"github.com/charmbracelet/x/ansi"
-	"golang.org/x/term"
+	"github.com/charmbracelet/lipgloss"
 )
 
 // SpinnerFrames are the Working glyph's animation, Claude Code's: a dot that
@@ -59,6 +59,21 @@ func (u *UI) SpinAfter(w io.Writer, delay time.Duration, msg, hint string) *Spin
 	return s
 }
 
+type spinningKey struct{}
+
+// WithSpinning marks ctx as already having a spinner on screen, so work done
+// under it (an API call's own spinner, internal/client/spinner.go) draws no
+// second one on the same line.
+func WithSpinning(ctx context.Context) context.Context {
+	return context.WithValue(ctx, spinningKey{}, true)
+}
+
+// Spinning reports whether ctx was marked by WithSpinning.
+func Spinning(ctx context.Context) bool {
+	on, _ := ctx.Value(spinningKey{}).(bool)
+	return on
+}
+
 // Active reports whether the spinner is drawing, which it does only at a
 // terminal.
 func (s *Spinner) Active() bool { return s.u.Decorated() }
@@ -104,13 +119,12 @@ func (s *Spinner) run(delay time.Duration) {
 }
 
 func (s *Spinner) draw(frame int) {
-	glyph := SpinnerFrames[frame%len(SpinnerFrames)]
 	elapsed := formatElapsed(time.Since(s.start))
 	s.mu.Lock()
 	msg, hint := s.msg, s.hint
 	s.mu.Unlock()
-	msg, hint = fitSpinner(s.width(), glyph, msg, elapsed, hint)
-	line := s.u.Accent(glyph) + " " + msg + " " + s.u.Muted(elapsed)
+	msg, hint = fitSpinner(TerminalWidth(s.w), msg, elapsed, hint)
+	line := s.u.Accent(SpinnerFrames[frame%len(SpinnerFrames)]) + " " + msg + " " + s.u.Muted(elapsed)
 	if hint != "" {
 		line += s.u.Muted(" " + Separator.Symbol() + " " + hint)
 	}
@@ -118,42 +132,27 @@ func (s *Spinner) draw(frame int) {
 	fmt.Fprint(s.w, "\r\x1b[2K"+line)
 }
 
-// width is how many columns a frame may take: the terminal's, measured each
-// frame so a resize is followed, or u's width off one (0: no limit).
-func (s *Spinner) width() int {
-	if s.u.Width() <= 0 {
-		return 0
-	}
-	if f, ok := s.w.(interface{ Fd() uintptr }); ok && term.IsTerminal(int(f.Fd())) {
-		return TerminalWidth(s.w)
-	}
-	return s.u.Width()
-}
-
-// fitSpinner fits a frame on one line of width columns. \r only returns to
-// the start of the current line, so a frame wider than the terminal wraps,
-// and each redraw leaves the wrapped part behind: a 94-column frame left a
-// line per frame at 80 columns, about 20 for a 2-second document wait. The
-// hint goes first, then the message is cut, ending in "…". The last column
-// stays empty, since a line that reaches it wraps on some terminals. A width
-// of 0 is no limit.
-func fitSpinner(width int, glyph, msg, elapsed, hint string) (string, string) {
-	if width <= 0 {
+// fitSpinner shortens the spinner's message and hint to fit one row of a
+// terminal columns wide. A line that wraps can't be redrawn in place: \r and
+// ESC[2K reach only its last row, so each frame would leave another behind.
+// The hint goes first, then the message loses its end to "…". The last
+// column stays empty, since some terminals wrap on writing to it.
+func fitSpinner(columns int, msg, elapsed, hint string) (string, string) {
+	room := columns - 1 - lipgloss.Width("✻ "+" "+elapsed)
+	if hint != "" && lipgloss.Width(msg+" · "+hint) <= room {
 		return msg, hint
 	}
-	room := width - 1
-	fixed := ansi.StringWidth(glyph) + 1 + 1 + ansi.StringWidth(elapsed) // "✻ " + msg + " 12s"
-	withHint := fixed + ansi.StringWidth(msg)
-	if hint != "" {
-		withHint += 1 + ansi.StringWidth(Separator.Symbol()) + 1 + ansi.StringWidth(hint)
-	}
-	if withHint <= room {
-		return msg, hint
-	}
-	if fixed+ansi.StringWidth(msg) <= room {
+	if lipgloss.Width(msg) <= room {
 		return msg, ""
 	}
-	return ansi.Truncate(msg, max(room-fixed, 0), "…"), ""
+	if room < 2 {
+		return "", ""
+	}
+	runes := []rune(msg)
+	for len(runes) > 0 && lipgloss.Width(string(runes)+"…") > room {
+		runes = runes[:len(runes)-1]
+	}
+	return string(runes) + "…", ""
 }
 
 // formatElapsed is 0s, 12s, 1m 05s: whole seconds, the way Claude Code counts.

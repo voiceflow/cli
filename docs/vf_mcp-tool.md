@@ -36,6 +36,6 @@ vf mcp-tool [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Build, test, and operate Voiceflow AI agents from your terminal
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf mcp-tool get](vf_mcp-tool_get.md)	 - Get MCP tool
 * [vf mcp-tool list](vf_mcp-tool_list.md)	 - List MCP tools

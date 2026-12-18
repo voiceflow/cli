@@ -59,6 +59,7 @@ func TestWriteWhoami(t *testing.T) {
 				"Browser session  signed in · renews automatically · ~/.config/vf/oauth.json\n",
 				"Access token     vf******nv  from VF_TOKEN\n",
 				"Scopes           universal.workspace.read\n",
+				"Issuer           https://auth.example\n",
 			},
 			unwanted: []string{"vfp_from_env"},
 		},
@@ -73,6 +74,20 @@ func TestWriteWhoami(t *testing.T) {
 				"Access token     vf******en  in the keychain · unused while you're signed in\n",
 			},
 			unwanted: []string{"⎿", "vfp_saved_token"},
+		},
+		{
+			// No refresh token, so it can't renew: the next command clears it.
+			name: "an expired session that can't renew",
+			setup: func(t *testing.T, home string, _ memKeyring) {
+				writeFile(t, filepath.Join(home, ".config", "vf", "oauth.json"),
+					`{"version":1,"issuer":"https://auth-api.voiceflow.com","client_id":"c","access_token":"a","expiry":"2020-01-01T00:00:00Z"}`)
+			},
+			want: []string{
+				"⚠ Your browser session has expired\n",
+				"  ⎿ Sign in again with vf auth login\n",
+				"Browser session  expired · ~/.config/vf/oauth.json\n",
+			},
+			unwanted: []string{"Signed in with your browser", "ends now", "Issuer"},
 		},
 	}
 	for _, c := range cases {
@@ -134,17 +149,20 @@ func TestWriteLogout(t *testing.T) {
 func TestWriteTokenSaved(t *testing.T) {
 	isolate(t)
 	for _, c := range []struct {
-		entered, keychain bool
-		want              string
+		change   tokenChange
+		keychain bool
+		want     string
 	}{
-		{true, true, "✓ Saved your access token\n  ⎿ In the keychain\n"},
-		{true, false, "✓ Saved your access token\n  ⎿ In ~/.config/vf/config.yaml\n"},
-		{false, false, "⚠ No token entered\n  ⎿ Nothing changed\n"},
+		{tokenSaved, true, "✓ Saved your access token\n  ⎿ In the keychain\n"},
+		{tokenSaved, false, "✓ Saved your access token\n  ⎿ In ~/.config/vf/config.yaml\n"},
+		{tokenUnchanged, false, "⚠ No token entered\n  ⎿ Nothing changed\n"},
+		{tokenCleared, false, "✓ Cleared your saved access token\n  ⎿ In ~/.config/vf/config.yaml\n"},
+		{tokenCleared, true, "✓ Cleared your saved access token\n  ⎿ In the keychain\n"},
 	} {
 		var out bytes.Buffer
-		writeTokenSaved(terminalUI(&out), &out, c.entered, c.keychain)
+		writeTokenSaved(terminalUI(&out), &out, c.change, c.keychain)
 		if out.String() != c.want {
-			t.Errorf("entered=%v keychain=%v:\ngot  %q\nwant %q", c.entered, c.keychain, out.String(), c.want)
+			t.Errorf("change=%v keychain=%v:\ngot  %q\nwant %q", c.change, c.keychain, out.String(), c.want)
 		}
 	}
 }

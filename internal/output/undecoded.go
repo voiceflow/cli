@@ -11,9 +11,10 @@
 // internal/client/keepanswer.go keeps the body of the latest successful GET
 // that answered JSON. When the SDK then can't decode that body, Error prints
 // it as the result instead, through Result, in the format asked for, and the
-// command succeeds, as -o json would have. Only reads: a write's command
-// may have more to do with its answer (wait for it, check it), so a write
-// still fails as before.
+// command succeeds, as -o json would have. Only reads, and only those whose
+// exit code doesn't judge the answer: a write's command, a wait, and a read
+// marked with ChecksItsAnswer may have more to do with it, so they still fail
+// as before.
 
 package output
 
@@ -27,6 +28,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 )
 
@@ -53,10 +55,27 @@ type asSent struct {
 	Answer   any
 }
 
+// answerChecked marks a command whose exit code judges its read's answer.
+const answerChecked = "vf:answer-checked"
+
+// ChecksItsAnswer marks cmd as a read whose exit code judges the answer, as
+// `test run wait` says whether the runs passed. An answer vf can't decode
+// fails it as before: printed as sent, it would exit 0 with nothing judged.
+// A command run with --wait is one too.
+func ChecksItsAnswer(cmd *cobra.Command) {
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+	cmd.Annotations[answerChecked] = "true"
+}
+
 // printUndecoded prints the answer kept as the result, when err says the
 // SDK couldn't decode it. It reports whether it did.
 func printUndecoded(cmd *cobra.Command, err error) (bool, error) {
 	if err == nil || !strings.Contains(err.Error(), "error unmarshaling json response body") {
+		return false, nil
+	}
+	if wait, _ := flagutil.GetBoolFlag(cmd, "wait"); wait || cmd.Annotations[answerChecked] != "" {
 		return false, nil
 	}
 	kept.Lock()

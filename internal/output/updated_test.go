@@ -15,6 +15,7 @@ import (
 
 	"github.com/voiceflow/cli/internal/cli"
 	"github.com/voiceflow/cli/internal/cmdcheck"
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
@@ -284,4 +285,58 @@ func hasGet(c *cobra.Command) bool {
 		}
 	}
 	return false
+}
+
+// An update's "see it now" keeps what get needs that the update knew: the
+// tool type of a body read from a file or stdin, which the flag doesn't
+// hold, and a --version-param typed, which get would otherwise default to
+// draft.
+func TestAnUpdatesNextKeepsTheTypeAndVersion(t *testing.T) {
+	root := newRoot(t)
+	for _, c := range []struct {
+		line, bodyType string
+		res            interface{}
+		next           string
+	}{
+		{`vf tool update -t t1 -p p1 -e main --body @tool.json`, "api",
+			&operations.StableToolControllerUpdateV2Response{StableTextUpdateResponse: &components.StableTextUpdateResponse{Message: "Tool t1 updated."}},
+			"vf tool get --tool-id t1 --type api --project-id p1 --environment-alias main"},
+		{`vf conversation state update -u u1 -p p1 -e main --version-param published --stack "[]"`, "",
+			&operations.StableConversationStateControllerUpdateResponse{StableUpdateResponse: &components.StableUpdateResponse{Message: "State updated."}},
+			"--version-param published"},
+	} {
+		words, err := cmdcheck.Words(c.line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd, _, _ := root.Find(words[1:])
+		if c.bodyType != "" {
+			cmd.Annotations[flagutil.BodyTypeNote] = c.bodyType // as BuildRequest notes it, reading the file
+		}
+		_, stderr := atATerminal(t, root, c.line, c.res)
+		next := nextLines(stderr)
+		if len(next) != 1 || !strings.Contains(next[0], c.next) {
+			t.Errorf("%s: Next should have %q, got %q:\n%s", c.line, c.next, next, stderr)
+		}
+	}
+}
+
+// An update that says what's next itself, as document update does with the
+// --wait to come back to, gets no "see it now" from Result: two Next
+// blocks in a row would point at nearly the same command.
+func TestAnUpdateThatGivesItsOwnNextGetsNoOther(t *testing.T) {
+	root := newRoot(t)
+	line := `vf document update --document-id d1 -p p1 -e main --content "Refunds take 5 days."`
+	words, err := cmdcheck.Words(line)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd, _, _ := root.Find(words[1:])
+	output.GivesItsOwnNext(cmd)
+	_, stderr := atATerminal(t, root, line, &operations.StableDocumentControllerUpdateV2Response{
+		StableUpdateResponse: &components.StableUpdateResponse{Message: "Document d1 now holds the new content."},
+	})
+	if next := nextLines(stderr); len(next) != 0 {
+		t.Errorf("Next = %q, want none:\n%s", next, stderr)
+	}
 }

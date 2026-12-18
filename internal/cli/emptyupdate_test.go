@@ -114,6 +114,22 @@ func TestAnUpdateThatSetsNoFieldIsNotSent(t *testing.T) {
 	}
 }
 
+// Setting no variables on a user's conversation state is allowed on
+// purpose: a script that builds the variables may have none this time. Its
+// body is {"variables": {}}, which names a field, so the empty-update guard
+// lets it through, as it does conversation state update's.
+func TestAnEmptyStateMergeIsSent(t *testing.T) {
+	for _, args := range [][]string{
+		{"conversation", "state", "update-variables", "-u", "u1", "-p", "p1", "-e", "main", "--version-param", "draft", "--variables", "{}"},
+		{"conversation", "state", "update", "-u", "u1", "-p", "p1", "-e", "main", "--version-param", "draft", "--body", "{}"},
+	} {
+		_, stderr, bodies, err := runUpdate(t, false, args...)
+		if err != nil || len(bodies) != 1 || strings.Contains(stderr, "nothing to change") {
+			t.Errorf("%v: sent %q (err %v)\n%s", args, bodies, err, stderr)
+		}
+	}
+}
+
 // An agent gets the envelope, with a type of its own.
 func TestAnUpdateThatSetsNoFieldTellsAnAgent(t *testing.T) {
 	_, stderr, bodies, err := runUpdate(t, true, "event", "update", "-p", "p1", "-e", "main", "--event-id", "e1")
@@ -150,5 +166,12 @@ func TestAnEmptyTextFlagIsSent(t *testing.T) {
 		if err != nil || len(bodies) != 1 || !strings.Contains(bodies[0], c.want) {
 			t.Errorf("%v: sent %q, want %s (err %v)\n%s", c.args, bodies, c.want, err, stderr)
 		}
+	}
+
+	// Only those flags: on any other, an empty shell variable, --instructions
+	// "$VAR", is no value, and the field is left alone, not cleared.
+	args := []string{"agent", "update", "-p", "p1", "-e", "main", "--instructions", "", "--prompt", "Be brief."}
+	if _, stderr, bodies, err := runUpdate(t, false, args...); err != nil || len(bodies) != 1 || strings.Contains(bodies[0], "instructions") {
+		t.Errorf("%v: sent %q, want no instructions (err %v)\n%s", args, bodies, err, stderr)
 	}
 }

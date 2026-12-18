@@ -85,17 +85,12 @@ func withFolderNames(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.St
 }
 
 // printsATable is whether the list prints as a table: with -o table, and by
-// default for a person at a terminal (output/listtable.go). The default
-// table showed FOLDER ID hex while only -o table named the folders (round-6
-// sweep, human-kb:F2, fix-verifier:N1).
+// default for a person at a terminal (output.TableAtATerminal, which decides
+// when output/listtable.go draws it). The default table showed FOLDER ID hex
+// while only -o table named the folders (round-6 sweep, human-kb:F2,
+// fix-verifier:N1).
 func printsATable(cmd *cobra.Command) bool {
-	return output.FormatOf(cmd) == "table" || (output.ForAPerson(cmd) && readsATerminal(cmd))
-}
-
-// readsATerminal is whether a person reads cmd's output at a terminal, where
-// pretty output is the table. A var, so a test can be at one.
-var readsATerminal = func(cmd *cobra.Command) bool {
-	return output.UI(cmd, cmd.OutOrStdout()).Decorated()
+	return output.FormatOf(cmd) == "table" || output.TableAtATerminal(cmd)
 }
 
 func anyInAFolder(docs []components.StableDocument) bool {

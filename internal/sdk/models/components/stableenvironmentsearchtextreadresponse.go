@@ -3,10 +3,6 @@
 
 package components
 
-import (
-	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
-)
-
 type StableEnvironmentSearchTextReadResponse struct {
 	Hits []StableSearchTextHit `json:"hits"`
 	// Matches in everything searched, not only this page.
@@ -19,17 +15,6 @@ type StableEnvironmentSearchTextReadResponse struct {
 	Incomplete *bool `json:"incomplete,omitzero"`
 	// What this search never reads.
 	NotSearched []string `json:"notSearched"`
-}
-
-func (s StableEnvironmentSearchTextReadResponse) MarshalJSON() ([]byte, error) {
-	return utils.MarshalJSON(s, "", false)
-}
-
-func (s *StableEnvironmentSearchTextReadResponse) UnmarshalJSON(data []byte) error {
-	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
-		return err
-	}
-	return nil
 }
 
 func (s *StableEnvironmentSearchTextReadResponse) GetHits() []StableSearchTextHit {

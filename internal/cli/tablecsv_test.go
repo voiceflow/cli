@@ -61,6 +61,9 @@ func TestATableComesFromACSVFile(t *testing.T) {
 		// As Excel saves CSV UTF-8: a BOM, a quoted comma, CRLF and an empty row below.
 		"plans.csv": "\ufeffplan,price,includes\r\nStarter,$0,\"1 agent, 100 calls\"\r\nPro,$20,Unlimited agents\r\n,,\r\n",
 		"plans.tsv": "plan\tprice\nPro\t$20\n",
+		// A column past the table that was ever touched: an empty one at the
+		// end of every line.
+		"trailing.csv": "plan,price,\nPro,$20,\n",
 	})
 	type body struct {
 		Name   string              `json:"name"`
@@ -83,6 +86,11 @@ func TestATableComesFromACSVFile(t *testing.T) {
 			Name:   "Plans",
 			Items:  []map[string]any{{"plan": "Pro", "price": "$20"}},
 			Schema: map[string][]string{"searchableFields": {"plan"}, "metadataFields": {"price"}},
+		}},
+		{[]string{"--csv", "trailing.csv"}, body{
+			Name:   "Plans",
+			Items:  []map[string]any{{"plan": "Pro", "price": "$20"}},
+			Schema: map[string][]string{"searchableFields": {"plan", "price"}},
 		}},
 	}
 	for _, c := range cases {
@@ -109,15 +117,16 @@ func TestATableComesFromACSVFile(t *testing.T) {
 // nothing is sent.
 func TestACSVThatIsntATableIsRefused(t *testing.T) {
 	inTableFolder(t, map[string]string{
-		"plans.csv":  "plan,price\nPro,$20\n",
-		"ragged.csv": "plan,price\nPro\n",
-		"twice.csv":  "plan,Plan,plan\nPro,x,y\n",
-		"noname.csv": "plan,\nPro,$20\n",
-		"header.csv": "plan,price\n",
-		"empty.csv":  "",
-		"quote.csv":  "plan\n\"Pro\n",
-		"plans.xlsx": "PK\x03\x04\xff\xfe\x00\x00",
-		"latin1.csv": "plan\nCaf\xe9\n",
+		"plans.csv":   "plan,price\nPro,$20\n",
+		"ragged.csv":  "plan,price\nPro\n",
+		"twice.csv":   "plan,Plan,plan\nPro,x,y\n",
+		"noname.csv":  "plan,,price\nPro,x,$20\n",
+		"unnamed.csv": "plan,\nPro,$20\n",
+		"header.csv":  "plan,price\n",
+		"empty.csv":   "",
+		"quote.csv":   "plan\n\"Pro\n",
+		"plans.xlsx":  "PK\x03\x04\xff\xfe\x00\x00",
+		"latin1.csv":  "plan\nCaf\xe9\n",
 	})
 	if err := os.Mkdir("sheets", 0o755); err != nil {
 		t.Fatal(err)
@@ -129,6 +138,7 @@ func TestACSVThatIsntATableIsRefused(t *testing.T) {
 		{[]string{"--csv", "ragged.csv"}, "line 2 of ragged.csv has 1 value, and its header row 2 columns"},
 		{[]string{"--csv", "twice.csv"}, "twice.csv's header row names plan twice"},
 		{[]string{"--csv", "noname.csv"}, "column 2 of noname.csv's header row has no name"},
+		{[]string{"--csv", "unnamed.csv"}, "line 2 of unnamed.csv has a value in column 2, and its header row names no column there"},
 		{[]string{"--csv", "header.csv"}, "header.csv has a header row and no rows under it"},
 		{[]string{"--csv", "empty.csv"}, "empty.csv is empty"},
 		{[]string{"--csv", "quote.csv"}, "quote.csv isn't valid CSV"},

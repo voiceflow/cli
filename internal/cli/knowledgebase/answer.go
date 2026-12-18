@@ -56,7 +56,7 @@ type source struct {
 
 // showAnswer prints a query's result: the response as sent for the formats
 // scripts read, and the answer, then its sources, for a person and in TOON.
-func showAnswer(cmd *cobra.Command, res *operations.StableKnowledgeBaseControllerQueryResponse) error {
+func showAnswer(cmd *cobra.Command, req *operations.StableKnowledgeBaseControllerQueryRequest, res *operations.StableKnowledgeBaseControllerQueryResponse) error {
 	headers, _ := flagutil.GetBoolFlag(cmd, "include-headers")
 	if res == nil || res.StableKnowledgeBaseQueryResponse == nil || client.IsDryRun(cmd) || headers || output.WantsRawJSON(cmd) {
 		return output.Result(cmd, res)
@@ -67,7 +67,7 @@ func showAnswer(cmd *cobra.Command, res *operations.StableKnowledgeBaseControlle
 	switch output.FormatOf(cmd) {
 	case "pretty":
 		out, done := output.ResultWriter(cmd)
-		writeAnswer(output.UI(cmd, cmd.OutOrStdout()), out, answer, asked, debug, unpublished(cmd))
+		writeAnswer(output.UI(cmd, cmd.OutOrStdout()), out, answer, asked, debug, unpublished(req))
 		done()
 		if debug {
 			fmt.Fprintln(cmd.OutOrStdout())
@@ -75,7 +75,7 @@ func showAnswer(cmd *cobra.Command, res *operations.StableKnowledgeBaseControlle
 		}
 		return nil
 	case "toon":
-		return output.Result(cmd, digest(answer, asked, debug, unpublished(cmd)))
+		return output.Result(cmd, digest(answer, asked, debug, unpublished(req)))
 	case "table":
 		if !asked {
 			return output.Result(cmd, struct {
@@ -96,15 +96,14 @@ const notYetPublished = "Documents added since the last publish may not be in it
 // suggests: the same question of the draft, which has every document added,
 // and the publish. Each runs as written, in the home prompt too. nil for a
 // draft query.
-func unpublished(cmd *cobra.Command) []ui.Tip {
-	if v, _ := flagutil.GetStringFlag(cmd, "version-param"); v != "published" {
+func unpublished(req *operations.StableKnowledgeBaseControllerQueryRequest) []ui.Tip {
+	// The request as sent, which --body and stdin fill as well as the flags.
+	if req == nil || req.Body.Version != components.StableKnowledgeBaseQueryRequestVersionPublished {
 		return nil
 	}
-	project, _ := flagutil.GetStringFlag(cmd, "project-id")
-	alias, _ := flagutil.GetStringFlag(cmd, "environment-alias")
-	question, _ := flagutil.GetStringFlag(cmd, "question")
+	project, alias, question := req.ProjectID, req.EnvironmentAlias, req.Body.Question
 	return []ui.Tip{
-		{Command: "vf knowledge-base query --question " + strconv.Quote(question) + session.Scope(project, alias), Does: "search the draft, which has every document added"},
+		{Command: "vf knowledge-base query --question " + output.ShellArg(question) + session.Scope(project, alias), Does: "search the draft, which has every document added"},
 		{Command: "vf environment publish" + session.PublishScope(project, alias) + " --name <name>", Does: "publish the draft, documents and all"},
 	}
 }

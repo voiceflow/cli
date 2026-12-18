@@ -32,11 +32,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 const transcriptNotEnded = "transcript_not_ended"
@@ -80,8 +80,8 @@ func endTheConversation(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations
 	if !ok || transcript.SessionID == "" || transcript.EnvironmentAlias == nil || *transcript.EnvironmentAlias == "" {
 		return []string{
 			fmt.Sprintf("`vf transcript get --project-id %s --transcript-id %s` shows the conversation's session ID (sessionID) and environment (environmentAlias)",
-				quote(req.ProjectID), quote(req.Body.TranscriptID)),
-			fmt.Sprintf("End it, then run this again: `vf session end -s <session-id> -p %s -e <environment-alias>`", quote(req.ProjectID)),
+				output.ShellArg(req.ProjectID), output.ShellArg(req.Body.TranscriptID)),
+			fmt.Sprintf("End it, then run this again: `vf session end -s <session-id> -p %s -e <environment-alias>`", output.ShellArg(req.ProjectID)),
 		}
 	}
 	version := ""
@@ -89,7 +89,7 @@ func endTheConversation(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations
 		version = " -v published"
 	}
 	return []string{fmt.Sprintf("End the session, then run this again: `vf session end -s %s -p %s -e %s%s`",
-		quote(transcript.SessionID), quote(req.ProjectID), quote(*transcript.EnvironmentAlias), version)}
+		output.ShellArg(transcript.SessionID), output.ShellArg(req.ProjectID), output.ShellArg(*transcript.EnvironmentAlias), version)}
 }
 
 // lookUp reads the transcript's summary. ok is false when it can't.
@@ -101,7 +101,7 @@ func lookUp(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, transcriptID str
 	if err != nil {
 		return components.StableTranscriptSummary{}, false
 	}
-	ctx, cancel := context.WithTimeout(client.WithoutSpinner(cmd.Context()), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ui.WithSpinning(cmd.Context()), 10*time.Second)
 	defer cancel()
 	res, err := s.Transcript.Get(ctx, operations.StableTranscriptControllerGetV2Request{
 		TranscriptID: transcriptID, ProjectID: projectID,
@@ -113,12 +113,4 @@ func lookUp(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, transcriptID str
 		return summary.Transcript, true
 	}
 	return components.StableTranscriptSummary{}, false
-}
-
-// quote quotes value for a POSIX shell, unless it needs none.
-func quote(value string) string {
-	if value != "" && strings.Trim(value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.,:/@%+=") == "" {
-		return value
-	}
-	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }

@@ -49,6 +49,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 // StdinReadTimeout bounds how long a command will wait for piped input before
@@ -184,7 +185,7 @@ func (f *firstReadSignal) Read(p []byte) (int, error) {
 // flag whose field is the body itself.
 func bodyFlagsGiven(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) bool {
 	for _, m := range meta {
-		if bodyFieldPath != "" && m.FieldPath != bodyFieldPath && !strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+		if !inBody(m.FieldPath, bodyFieldPath) {
 			continue
 		}
 		if FlagChanged(cmd, m.FlagName) || (m.Kind == FlagKindUnion && HasAnyFlagWithPrefix(cmd, m.FlagName+".")) {
@@ -192,6 +193,13 @@ func bodyFlagsGiven(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath string) b
 		}
 	}
 	return false
+}
+
+// inBody reports whether a flag at fieldPath fills part of the body at
+// bodyFieldPath. A union body (`test turn create --body-param`) is the body
+// field itself.
+func inBody(fieldPath, bodyFieldPath string) bool {
+	return bodyFieldPath == "" || fieldPath == bodyFieldPath || strings.HasPrefix(fieldPath, bodyFieldPath+".")
 }
 
 // unread is the command whose body flags left a piped or redirected stdin
@@ -231,7 +239,7 @@ func stdinLeftUnread(cmd *cobra.Command, meta []FlagMeta, bodyFieldPath, bodyFla
 	}
 	unread.cmd, unread.bodyFlag, unread.bodyFlags = cmd, bodyFlagName, nil
 	for _, m := range meta {
-		if bodyFieldPath == "" || strings.HasPrefix(m.FieldPath, bodyFieldPath+".") {
+		if inBody(m.FieldPath, bodyFieldPath) {
 			unread.bodyFlags = append(unread.bodyFlags, m)
 		}
 	}
@@ -267,6 +275,9 @@ func StdinLeftUnread(cmd *cobra.Command, flag string) (bodyFlag string, ok bool)
 	return "", false
 }
 
+// stdinIsTerminal reports whether vf's stdin is a terminal; tests replace it.
+var stdinIsTerminal = func() bool { return term.IsTerminal(int(os.Stdin.Fd())) }
+
 // bodyFlagValue is the whole-body flag's value; `--body -` reads it from
 // stdin, and `--body @body.json` from the file, as --code and --prompt read
 // theirs (textfile.go). JSON never starts with @, so nothing else is meant.
@@ -284,6 +295,11 @@ func bodyFlagValue(cmd *cobra.Command, name string) (string, error) {
 	}
 	if strings.TrimSpace(v) != "-" {
 		return v, nil
+	}
+	// A read from the terminal can't be stopped once it starts, and in the
+	// home prompt one left waiting would take the next line typed.
+	if cmd.InOrStdin() == os.Stdin && stdinIsTerminal() {
+		return "", fmt.Errorf("--%[1]s - reads the body from stdin, which here is the terminal\nPipe the body in: echo '{…}' | %[2]s --%[1]s -", name, cmd.CommandPath())
 	}
 	data, err := readStdinBounded(cmd.InOrStdin(), 0)
 	if err != nil {

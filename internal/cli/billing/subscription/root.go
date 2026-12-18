@@ -11,8 +11,8 @@ import (
 func InitSubscriptionRoot(parent *cobra.Command) error {
 	var SubscriptionCmd = &cobra.Command{
 		Use:   "subscription",
-		Short: "Get an organization's subscription and plan",
-		Long:  "Get an organization's subscription and plan",
+		Short: "Get, estimate and change an organization's subscription",
+		Long:  "Get, estimate and change an organization's subscription",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -22,6 +22,14 @@ func InitSubscriptionRoot(parent *cobra.Command) error {
 	}
 
 	if err := initGetCmd(SubscriptionCmd); err != nil {
+		return err
+	}
+
+	if err := initUpdateCmd(SubscriptionCmd); err != nil {
+		return err
+	}
+
+	if err := initEstimateCmd(SubscriptionCmd); err != nil {
 		return err
 	}
 

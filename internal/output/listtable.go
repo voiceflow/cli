@@ -26,7 +26,7 @@ var tableAtTerminal = map[string]bool{"vf document list": true}
 // is one of tableAtTerminal and a person is reading. It reports whether it
 // wrote it; a result with no table to show falls back to the usual output.
 func writeListTable(cmd *cobra.Command, out io.Writer, content any) bool {
-	if !UI(cmd, cmd.OutOrStdout()).Decorated() {
+	if !TableAtATerminal(cmd) {
 		return false
 	}
 	table, ok := listTable(cmd.CommandPath(), content, tableWidth(cmd))
@@ -34,6 +34,13 @@ func writeListTable(cmd *cobra.Command, out io.Writer, content any) bool {
 		_, _ = io.WriteString(out, table)
 	}
 	return ok
+}
+
+// TableAtATerminal reports whether cmd's result prints as its table without
+// -o table: cmd is one of tableAtTerminal, and a person reads its pretty
+// output at a terminal. A var so tests can be at one.
+var TableAtATerminal = func(cmd *cobra.Command) bool {
+	return tableAtTerminal[cmd.CommandPath()] && ForAPerson(cmd) && UI(cmd, cmd.OutOrStdout()).Decorated()
 }
 
 // listTable is content, the result of the command at path, as the table a

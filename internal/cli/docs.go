@@ -225,14 +225,19 @@ func fitPage(u *ui.UI, page string) string {
 		return page
 	}
 	lines := strings.Split(page, "\n")
-	code := false
+	code, indented := false, false
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
 			code = !code
 			continue
 		}
-		if code || strings.HasPrefix(trimmed, "|") {
+		// An indented code block: four spaces or a tab after a blank line,
+		// and the lines after it. Indented under a list item, with no blank
+		// line between, it is the item's text, and wraps.
+		startsIndented := strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")
+		indented = trimmed != "" && startsIndented && (indented || i == 0 || strings.TrimSpace(lines[i-1]) == "")
+		if code || indented || strings.HasPrefix(trimmed, "|") {
 			continue
 		}
 		lines[i] = ui.WrapLine(line, u.Width(), ui.Hang(line))

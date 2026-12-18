@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Variable - Manage the variables an agent reads and sets
 type Variable struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

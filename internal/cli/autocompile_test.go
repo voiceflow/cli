@@ -14,7 +14,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sessions"
@@ -314,8 +316,10 @@ func TestACompileAfterTheTurnThatFailsOnlyWarns(t *testing.T) {
 }
 
 // A draft that won't compile stops the turn before it spends credits: the
-// compile's error, nothing sent, error_type compile_failed and exit 1. A 401
-// or 404 is the credential or the IDs, and keeps its own type and code.
+// compile's error, nothing sent, error_type compile_failed and exit 1. A 404
+// is the IDs, and a 429 or 5xx the API, and each keeps its own type and code. (A 401 or 403 is a key that
+// may not compile, which runs the last build instead:
+// TestAKeyThatCantCompileRunsTheLastBuild.)
 func TestADraftThatWontCompileSendsNothing(t *testing.T) {
 	for _, c := range []struct {
 		status   int
@@ -324,9 +328,12 @@ func TestADraftThatWontCompileSendsNothing(t *testing.T) {
 	}{
 		{400, "compile_failed", output.ExitFailure},
 		{422, "compile_failed", output.ExitFailure},
-		{500, "compile_failed", output.ExitFailure},
-		{401, "authentication_error", output.ExitAuth},
 		{404, "not_found", output.ExitNotFound},
+		// A rate limit or an outage isn't the draft: it keeps the type
+		// agents retry.
+		{429, "rate_limit_error", output.ExitFailure},
+		{500, "server_error", output.ExitFailure},
+		{503, "server_error", output.ExitFailure},
 	} {
 		for _, args := range [][]string{
 			{"conversation", "send", "-u", "u1", "-p", "p1", "-e", "main", "-a", `{"type":"launch"}`},
@@ -442,4 +449,100 @@ func runMode2(t *testing.T, url string, agent bool, args ...string) (stdout, std
 	root.SetArgs(append(args, mode, "--no-interactive"))
 	err = renderError(root.ExecuteC()) // as main does
 	return out.String(), errOut.String(), err
+}
+
+// A key that may run conversations but not compile still runs them, on the
+// last build, and is told how to stop vf trying: a launch, which compiles,
+// and a script alike.
+func TestAKeyThatCantCompileRunsTheLastBuild(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		for _, args := range [][]string{
+			{"run-script", "-m", `["hi"]`, "-p", "p1", "-e", "main"},
+			{"send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "-a", `{"type":"launch"}`},
+		} {
+			url, requests := conversationServer(t, status, script)
+			out, err := runConversation(t, url, args...)
+			if err != nil {
+				t.Fatalf("%d %s: %v\n%s", status, args[0], err, out)
+			}
+			if !strings.Contains(out, "Couldn't compile the draft") || !strings.Contains(out, "last build") || !strings.Contains(out, "--no-compile") {
+				t.Errorf("%d %s: no warning that it ran the last build, or how to skip compiling:\n%s", status, args[0], out)
+			}
+			if got := strings.Join(requests(), " "); got != "compile conversation" {
+				t.Errorf("%d %s: requests = %q, want %q", status, args[0], got, "compile conversation")
+			}
+		}
+	}
+}
+
+// vf's compile carries --header as the turn does: a gateway that needs a
+// header would refuse it otherwise.
+func TestTheCompileCarriesHeader(t *testing.T) {
+	var mu sync.Mutex
+	var compiled atomic.Int32
+	without := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		mu.Lock()
+		if r.Header.Get("X-Gate") != "open" {
+			without = append(without, r.Method+" "+r.URL.Path)
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/compile") {
+			compiled.Add(1)
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+			return
+		}
+		io.WriteString(w, freshTurn)
+	}))
+	t.Cleanup(srv.Close)
+	// A launch starts a conversation, which compiles the draft first.
+	out, err := runConversation(t, srv.URL, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "-a", `{"type":"launch"}`, "-H", "X-Gate: open")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(without) > 0 {
+		t.Errorf("sent without --header: %v", without)
+	}
+	if compiled.Load() == 0 {
+		t.Error("nothing was compiled, so the test checked nothing")
+	}
+}
+
+// A --timeout that runs out after the turn went out, while vf waits for the
+// answer or reads it (-o json reads it after Send returns), says the message
+// may have reached the agent, with a type agents don't retry: retrying a
+// connection_error would send it twice.
+func TestATimeoutAfterTheTurnWentOutSaysItMayHaveReachedTheAgent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/compile") {
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		io.WriteString(w, `{"traces":[`) // the turn runs, and its answer never ends
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	for _, format := range [][]string{nil, {"-o", "json"}} {
+		args := append([]string{"conversation", "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi", "--timeout", "1s"}, format...)
+		_, stderr, err := runMode2(t, srv.URL, true, args...)
+		var e struct {
+			Type     string `json:"error_type"`
+			ExitCode int    `json:"exit_code"`
+		}
+		if jsonErr := json.Unmarshal([]byte(stderr), &e); jsonErr != nil {
+			t.Fatalf("%v: not one JSON object: %v\n%s", format, jsonErr, stderr)
+		}
+		if e.Type != "timeout_after_sending" || output.ExitCode(err) != output.ExitTimeout || !strings.Contains(stderr, "may have reached it") {
+			t.Errorf("%v: error_type %q, exit %d:\n%s", format, e.Type, output.ExitCode(err), stderr)
+		}
+	}
 }

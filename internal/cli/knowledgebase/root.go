@@ -21,7 +21,6 @@ func InitKnowledgeBaseRoot(parent *cobra.Command) error {
 		},
 		Aliases: []string{"kb"},
 	}
-	pointToDocuments(KnowledgeBaseCmd) // documents.go: help says documents are added with vf document
 
 	if err := initQueryCmd(KnowledgeBaseCmd); err != nil {
 		return err

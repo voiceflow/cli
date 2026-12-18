@@ -12,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/voiceflow/cli/internal/cli/widget"
+	"github.com/voiceflow/cli/internal/output"
 )
 
 // snippet is the start of what the API's snippet looks like.
@@ -68,7 +71,50 @@ const (
 	getDiff    = "GET /v1/stable/environment/main/diff"
 )
 
+// atATerminal has get-snippet's version check see a terminal, where a
+// person reads the result: what output.ForAPerson says, with stderr a
+// terminal.
+func atATerminal(t *testing.T) {
+	t.Helper()
+	saved := widget.ChecksVersion
+	widget.ChecksVersion = output.ForAPerson
+	t.Cleanup(func() { widget.ChecksVersion = saved })
+}
+
+// Only a person at a terminal gets the version check. Every other way of
+// reading the snippet sends the one request it always sent:
+// voiceflow/agent-plugins counts them.
+func TestWidgetSnippetSendsOneRequestForAMachine(t *testing.T) {
+	args := []string{"widget", "get-snippet", "-p", "p1", "-e", "main"}
+	for _, c := range []struct {
+		name  string
+		agent bool
+		extra []string
+	}{
+		{"agent mode", true, nil},
+		{"-o json", false, []string{"-o", "json"}},
+		{"-o toon", false, []string{"-o", "toon"}},
+		{"--jq", false, []string{"--jq", ".snippet"}},
+		{"pretty, not at a terminal", false, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if c.name != "pretty, not at a terminal" {
+				atATerminal(t)
+			}
+			url, requests := snippetServer(t, neverPublished, unchangedDiff)
+			_, stderr := runView(t, url, c.agent, append(append([]string{}, args...), c.extra...)...)
+			if got := requests(); got != getSnippet {
+				t.Errorf("requests:\n got %s\nwant %s", got, getSnippet)
+			}
+			if strings.Contains(stderr, "widget_serves_old_version") || strings.Contains(stderr, "environment publish") {
+				t.Errorf("warned:\n%s", stderr)
+			}
+		})
+	}
+}
+
 func TestWidgetSnippetWarnsWhenTheWidgetServesAnOldVersion(t *testing.T) {
+	atATerminal(t)
 	args := []string{"widget", "get-snippet", "-p", "p1", "-e", "main"}
 	cases := []struct {
 		name, environment, diff string
@@ -78,10 +124,6 @@ func TestWidgetSnippetWarnsWhenTheWidgetServesAnOldVersion(t *testing.T) {
 		warning                 string // "" when it shouldn't warn
 	}{
 		{"never published", neverPublished, unchangedDiff, false, nil,
-			getSnippet + ", " + getEnv, neverPublishedW},
-		{"never published, agent mode", neverPublished, unchangedDiff, true, nil,
-			getSnippet + ", " + getEnv, neverPublishedW},
-		{"never published, -o json", neverPublished, unchangedDiff, false, []string{"-o", "json"},
 			getSnippet + ", " + getEnv, neverPublishedW},
 		{"published, draft unchanged", publishedLater, unchangedDiff, false, nil,
 			getSnippet + ", " + getEnv + ", " + getDiff, ""},
@@ -107,20 +149,6 @@ func TestWidgetSnippetWarnsWhenTheWidgetServesAnOldVersion(t *testing.T) {
 			if c.warning == "" {
 				if strings.Contains(stderr, "environment publish") {
 					t.Errorf("warned:\n%s", stderr)
-				}
-				return
-			}
-			if c.agent {
-				var event struct {
-					Warning string   `json:"warning"`
-					Type    string   `json:"warning_type"`
-					Hints   []string `json:"hints"`
-				}
-				if err := json.Unmarshal([]byte(stderr), &event); err != nil {
-					t.Fatalf("stderr isn't one JSON warning: %v\n%s", err, stderr)
-				}
-				if event.Warning != c.warning || event.Type != "widget_serves_old_version" || len(event.Hints) != 1 || event.Hints[0] != publishHint {
-					t.Errorf("warning: %+v", event)
 				}
 				return
 			}

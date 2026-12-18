@@ -35,6 +35,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -70,12 +71,34 @@ func changed(cmd *cobra.Command, answer map[string]interface{}) (line string, ti
 		return "Published release " + name + " to environment " + named(env),
 			[]ui.Tip{{Command: withScope(cmd, "vf widget get-snippet"), Does: "the web chat snippet, which serves it"}} // hintfit.go: with -p and -e
 	case "update":
+		if cmd.Annotations[ownNextNote] != "" {
+			return "", nil // the command says what's next itself (GivesItsOwnNext)
+		}
 		if get := sibling(cmd, "get"); get != nil && firstString(answer, "message") != "" {
-			see := ui.Tip{Command: withScope(cmd, get.CommandPath()+alsoNeeded(cmd, get, "", sentType(cmd))), Does: "see it now"} // nextneeds.go: the ID and the rest get requires, as the update was given them
-			return "", readsOfText(cmd, see)                                                                                      // readback.go: a prompt or instructions written, by the read that shows them
+			line := get.CommandPath() + alsoNeeded(cmd, get, "", sentType(cmd), "") // nextneeds.go: the ID and the rest get requires, as the update was given them
+			// A version typed, which get would otherwise default to draft:
+			// after a published state's update, see the published state.
+			if v, typed := flagutil.GetStringFlag(cmd, "version-param"); typed && get.Flags().Lookup("version-param") != nil && !strings.Contains(line, "--version-param") {
+				line += " --version-param " + quoteArg(v)
+			}
+			see := ui.Tip{Command: withScope(cmd, line), Does: "see it now"}
+			return "", readsOfText(cmd, see) // readback.go: a prompt or instructions written, by the read that shows them
 		}
 	}
 	return "", nil
+}
+
+// ownNextNote marks a command that prints its own Next after its result.
+const ownNextNote = "vf:own-next"
+
+// GivesItsOwnNext marks cmd, an update, as printing its own Next after its
+// result, so Result leaves out the "see it now" it gives every update: two
+// Next blocks in a row would point at nearly the same command.
+func GivesItsOwnNext(cmd *cobra.Command) {
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+	cmd.Annotations[ownNextNote] = "true"
 }
 
 // writeNext prints tips under "Next:" on stderr, or nothing for none.
@@ -127,12 +150,16 @@ func sentType(cmd *cobra.Command) map[string]interface{} {
 		switch {
 		case ok && variant != "" && !strings.Contains(variant, ".") && cmd.Flags().Lookup(union) != nil:
 			sent["type"] = variant
-		case f.Name == "body" || f.Name == "body-param":
+		case f.Name == "body-param":
 			var body struct{ Type string }
 			if json.Unmarshal([]byte(f.Value.String()), &body) == nil && body.Type != "" && sent["type"] == nil {
 				sent["type"] = body.Type
 			}
 		}
 	})
+	// A whole body, from --body, its file or stdin, as it was read.
+	if t := flagutil.BodyType(cmd); t != "" && sent["type"] == nil {
+		sent["type"] = t
+	}
 	return sent
 }

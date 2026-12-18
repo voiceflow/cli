@@ -35,6 +35,13 @@ const shippingEntry = `{"description":null,"playbookID":"` + shippingPB + `"}`
 // body of each PATCH.
 func routingServer(t *testing.T, playbooks string) (url string, requests func() []string, patched func() []string) {
 	t.Helper()
+	return routingServerWith(t, playbooks, `{"description":"Book a call","workflowID":"wf1","requiredVariables":[],"condition":null}`)
+}
+
+// routingServerWith is routingServer for an agent with workflows, a JSON
+// list's entries.
+func routingServerWith(t *testing.T, playbooks, workflows string) (url string, requests func() []string, patched func() []string) {
+	t.Helper()
 	var mu sync.Mutex
 	var seen, bodies []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +56,7 @@ func routingServer(t *testing.T, playbooks string) (url string, requests func() 
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/v2/stable/agent":
 			_, _ = io.WriteString(w, `{"agent":{"llm":{"priorityProcessing":false},"promptLineCount":3,"instructionsLineCount":9,"pathToolOrder":[],`+
-				`"playbooks":[`+playbooks+`],"workflows":[{"description":"Book a call","workflowID":"wf1","requiredVariables":[],"condition":null}]}}`)
+				`"playbooks":[`+playbooks+`],"workflows":[`+workflows+`]}}`)
 		case r.Method == http.MethodPatch && r.URL.Path == "/v2/stable/agent":
 			_, _ = io.WriteString(w, `{"message":"Agent updated.","unresolvedReferences":[],"unresolvedMentions":[]}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/v2/stable/playbook/"+returnsPB:
@@ -198,7 +205,8 @@ func TestAgentRemovePlaybookDropsOnlyThatOne(t *testing.T) {
 		t.Errorf("stdout:\n%s", stdout)
 	}
 
-	// The last one goes too, as an empty list: a list left out changes nothing.
+	// The last one goes too, as an empty list, when the agent has workflows:
+	// a list left out changes nothing.
 	url, _, patched = routingServer(t, shippingEntry)
 	if _, stderr, err := runArgs(t, url, false, append([]string{"agent", "remove-playbook", "--playbook-id", shippingPB}, scope...)...); err != nil {
 		t.Fatalf("%v\n%s", err, stderr)
@@ -209,6 +217,20 @@ func TestAgentRemovePlaybookDropsOnlyThatOne(t *testing.T) {
 	_, stderr, err = runArgs(t, url, false, append([]string{"agent", "remove-playbook", "--playbook-id", returnsPB}, scope...)...)
 	if code := output.ExitCode(err); code != output.ExitNotFound || !strings.Contains(stderr, "isn't one of the agent's playbooks") {
 		t.Errorf("exit %d\n%s", code, stderr)
+	}
+	if got := strings.Join(requests(), ", "); got != "GET /v2/stable/agent" {
+		t.Errorf("requests: %s", got)
+	}
+}
+
+// The SDK says an agent with no playbooks and no workflows can't run, so the
+// last playbook of an agent without workflows stays, and nothing is sent.
+func TestAgentRemovePlaybookKeepsTheOnlyRouteLeft(t *testing.T) {
+	scope := []string{"-p", "p1", "-e", "main"}
+	url, requests, _ := routingServerWith(t, shippingEntry, "")
+	_, stderr, err := runArgs(t, url, false, append([]string{"agent", "remove-playbook", "--playbook-id", shippingPB}, scope...)...)
+	if err == nil || !strings.Contains(stderr, "is the agent's only playbook, and it has no workflows") || !strings.Contains(stderr, "vf agent add-playbook") {
+		t.Errorf("not refused: %v\n%s", err, stderr)
 	}
 	if got := strings.Join(requests(), ", "); got != "GET /v2/stable/agent" {
 		t.Errorf("requests: %s", got)

@@ -34,10 +34,10 @@ To add documents, use vf document:
   vf document list -o table -p <id> -e <alias>
       what's in it, and each document's status`
 
-// pointToDocuments says in cmd's help where documents are added, and names
+// PointToDocuments says in cmd's help where documents are added, and names
 // the commands that add them, for the home prompt's menu and an unknown
 // command's error (usage/addedwith.go).
-func pointToDocuments(cmd *cobra.Command) {
+func PointToDocuments(cmd *cobra.Command) {
 	cmd.Long = addingDocuments
 	if cmd.Annotations == nil {
 		cmd.Annotations = map[string]string{}

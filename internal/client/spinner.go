@@ -52,8 +52,8 @@ func StartSpinner(cmd *cobra.Command, msg string) (stop func()) {
 
 // StartSpinnerLine is StartSpinner for a wait in steps, such as a compile
 // then a conversation turn, on one line: Say changes the message and hint,
-// and Stop ends it. Make its requests WithoutSpinner, so they draw none of
-// their own. Where StartSpinner draws nothing, the line draws nothing.
+// and Stop ends it. Make its requests with ui.WithSpinning, so they draw
+// none of their own. Where StartSpinner draws nothing, the line draws nothing.
 func StartSpinnerLine(cmd *cobra.Command, msg, hint string) *ui.Spinner {
 	w := cmd.ErrOrStderr()
 	u := output.UI(cmd, w)
@@ -70,15 +70,6 @@ type spinnerMessageKey struct{}
 // not yet publishing anything.
 func WithSpinnerMessage(ctx context.Context, msg string) context.Context {
 	return context.WithValue(ctx, spinnerMessageKey{}, msg)
-}
-
-type noSpinnerKey struct{}
-
-// WithoutSpinner makes requests made with ctx draw no spinner of their own,
-// for a wait that draws one across many requests: `vf document create-text
-// --wait` polls the document, and a spinner per poll would fight its own.
-func WithoutSpinner(ctx context.Context) context.Context {
-	return context.WithValue(ctx, noSpinnerKey{}, true)
 }
 
 // spinnerMessage is what the command does, as its help says it ("List
@@ -101,8 +92,8 @@ type spinnerClient struct {
 // Do runs the request under a spinner. The spinner stops when the response
 // headers arrive, so a streamed body is never drawn over.
 func (c *spinnerClient) Do(req *http.Request) (*http.Response, error) {
-	if req.Context().Value(noSpinnerKey{}) != nil {
-		return c.inner.Do(req)
+	if ui.Spinning(req.Context()) {
+		return c.inner.Do(req) // the caller's spinner is already on this line
 	}
 	msg := c.msg
 	if m, ok := req.Context().Value(spinnerMessageKey{}).(string); ok {

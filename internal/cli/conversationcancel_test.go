@@ -73,7 +73,7 @@ func homeLine(t *testing.T, ctx context.Context, args ...string) string {
 	}
 	saved := os.Stderr
 	os.Stderr = f
-	runLine(ctx, ui.Plain(), append(args, "--agent-mode=false"))
+	runLine(ctx, ui.Plain(), nil, append(args, "--agent-mode=false"))
 	os.Stderr = saved
 	f.Close()
 	said, _ := os.ReadFile(path)

@@ -34,7 +34,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -222,6 +221,7 @@ func whenReprocessed(cmd *cobra.Command, req *operations.StableDocumentControlle
 		if req.Body.Content == nil {
 			return res, none
 		}
+		output.GivesItsOwnNext(cmd) // the Next below, with --wait, in place of output's "see it now"
 		return res, func() error {
 			if announces(cmd) {
 				nextSteps(cmd, []ui.Tip{{Command: ref.get(true), Does: "wait until the new text is searchable"}})
@@ -248,7 +248,8 @@ type updatedDocumentResponse struct {
 }
 
 // finalStatus is the update's answer as it prints after a wait: nothing for
-// a person at a terminal, since the outcome line says it all, and otherwise
+// a person at a terminal, since the outcome line says it all, unless stdout
+// goes elsewhere (`> result.txt`), which then gets the answer; and otherwise
 // the message with the final status under "status", in the typed answer and
 // in the raw one -o json and --jq print. A wait that couldn't read the
 // status leaves the answer as it came.
@@ -256,7 +257,7 @@ func finalStatus(cmd *cobra.Command, res *operations.StableDocumentControllerUpd
 	if res == nil {
 		return res
 	}
-	if announces(cmd) {
+	if announces(cmd) && printsToATerminal(cmd) {
 		return &updatedDocumentResponse{HTTPMeta: res.HTTPMeta}
 	}
 	if w.err != nil {
@@ -337,6 +338,12 @@ var announces = func(cmd *cobra.Command) bool {
 	return jq == "" && human && !output.IsAgentMode() && output.UI(cmd, cmd.ErrOrStderr()).Decorated()
 }
 
+// printsToATerminal is whether the result, on stdout, reaches a terminal:
+// announces says only that stderr does. A var so tests can be at one.
+var printsToATerminal = func(cmd *cobra.Command) bool {
+	return output.UI(cmd, cmd.OutOrStdout()).Decorated()
+}
+
 // announceAdded ends a create without --wait: what was added, its status, and
 // how to check on it.
 //
@@ -398,7 +405,7 @@ func (d docRef) publish(cmd *cobra.Command) string {
 	if name == "" {
 		name = "document " + d.id
 	}
-	return c + " --name " + strconv.Quote(did+" "+name)
+	return c + " --name " + output.ShellArg(did+" "+name)
 }
 
 // nextSteps prints tips under "Next:", as a create's are (output/created.go).
@@ -441,9 +448,13 @@ func pollDocument(cmd *cobra.Command, ref *docRef) waited {
 		w.err = err
 		return w
 	}
-	ctx := client.WithoutSpinner(cmd.Context())
+	parent := ui.WithSpinning(cmd.Context()) // showProgress draws the one spinner, not one per poll
 	start := time.Now()
 	deadline := start.Add(maxWait)
+	// --max-wait bounds the polls themselves too, so one the server never
+	// finishes answering ends the wait rather than hanging it.
+	ctx, cancel := context.WithDeadline(parent, deadline)
+	defer cancel()
 	stop := showProgress(cmd, *ref, maxWait)
 	defer stop()
 	failures := 0
@@ -453,6 +464,9 @@ func pollDocument(cmd *cobra.Command, ref *docRef) waited {
 		}, opts...)
 		w.took = time.Since(start)
 		if err != nil {
+			if ctx.Err() != nil && parent.Err() == nil {
+				return w // --max-wait ran out mid-poll: still processing, as far as vf knows
+			}
 			if ctx.Err() == nil && transient(err) && failures < pollRetries && time.Until(deadline) > 0 {
 				failures++
 				if sleep(ctx, min(pollInterval, time.Until(deadline))) == nil {
@@ -473,6 +487,9 @@ func pollDocument(cmd *cobra.Command, ref *docRef) waited {
 			return w
 		}
 		if err := sleep(ctx, min(pollInterval, time.Until(deadline))); err != nil {
+			if parent.Err() == nil {
+				return w // --max-wait ran out
+			}
 			w.err = err
 			return w
 		}
@@ -588,12 +605,12 @@ func failureReason(status components.KBDocumentStatus) string {
 }
 
 // setStatus puts status in a create's answer before it is printed: the typed
-// answer, or the raw body that -o json and --jq print as it came, with only
-// the status's value replaced.
+// answer, if it was decoded, and the raw body, with only the status's value
+// replaced. -o json and --jq print the body as it came, and so does -o yaml,
+// though its answer is decoded too.
 func setStatus(res createdDocument, status components.KBDocumentStatus) {
 	if typed := res.GetStableDocumentResponse(); typed != nil {
 		typed.Document.Status = status
-		return
 	}
 	httpRes := res.GetHTTPMeta().Response
 	if httpRes == nil || httpRes.Body == nil {
