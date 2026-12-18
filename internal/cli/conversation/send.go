@@ -31,7 +31,7 @@ func initSendCmd(parent *cobra.Command) error {
 		Use:     "send",
 		Short:   "Send",
 		Long:    "Send message to a conversation.",
-		Example: "  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{\"type\":\"end\"}' --version-param draft", // text.go replaces it
+		Example: "  vf conversation send --user-id <id> --project-id <id> --environment-alias <value> --action '{\"type\":\"end\"}' --version-param draft",
 		RunE:    runSendCmd,
 	}
 	flagutil.RegisterFlags(cmd, sendCmdMeta)
