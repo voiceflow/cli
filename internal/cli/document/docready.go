@@ -476,12 +476,12 @@ func failureReason(status components.KBDocumentStatus) string {
 }
 
 // setStatus puts status in a create's answer before it is printed: the typed
-// answer, or the raw body that -o json and --jq print as it came, with only
-// the status's value replaced.
+// answer, if it was decoded, and the raw body, with only the status's value
+// replaced. -o json and --jq print the body as it came, and so does -o yaml,
+// though its answer is decoded too.
 func setStatus(res createdDocument, status components.KBDocumentStatus) {
 	if typed := res.GetStableDocumentResponse(); typed != nil {
 		typed.Document.Status = status
-		return
 	}
 	httpRes := res.GetHTTPMeta().Response
 	if httpRes == nil || httpRes.Body == nil {
