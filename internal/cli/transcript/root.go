@@ -12,8 +12,8 @@ import (
 func InitTranscriptRoot(parent *cobra.Command) error {
 	var TranscriptCmd = &cobra.Command{
 		Use:   "transcript",
-		Short: "Search, read and delete conversation transcripts",
-		Long:  "Search, read and delete conversation transcripts",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -47,6 +47,10 @@ func InitTranscriptRoot(parent *cobra.Command) error {
 	}
 
 	if err := initQueryLogsCmd(TranscriptCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(TranscriptCmd); err != nil {
 		return err
 	}
 
