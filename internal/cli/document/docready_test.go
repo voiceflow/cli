@@ -18,9 +18,10 @@ import (
 
 func atATerminal(t *testing.T) {
 	t.Helper()
-	was := announces
+	was, wasOut := announces, printsToATerminal
 	announces = func(*cobra.Command) bool { return true }
-	t.Cleanup(func() { announces = was })
+	printsToATerminal = func(*cobra.Command) bool { return true }
+	t.Cleanup(func() { announces, printsToATerminal = was, wasOut })
 }
 
 // A create without --wait ends by saying what it added, its status, and how
@@ -93,6 +94,12 @@ func TestAnUpdateWaitShowsTheOutcomeNotTheStaleMessage(t *testing.T) {
 	atATerminal(t)
 	if shown, ok := finalStatus(cmd, res, ready).(*updatedDocumentResponse); !ok || shown.Result != nil {
 		t.Errorf("at a terminal nothing but the outcome line should print, got %#v", shown)
+	}
+
+	// `> result.txt` at a terminal: the file gets the answer.
+	printsToATerminal = func(*cobra.Command) bool { return false }
+	if shown, ok := finalStatus(cmd, res, ready).(*updatedDocumentResponse); !ok || shown.Result == nil || shown.Result.Status.Type != components.KnowledgeBaseDocumentStatusSuccess {
+		t.Errorf("with stdout redirected the answer should print with its final status, got %#v", shown)
 	}
 }
 

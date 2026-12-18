@@ -245,7 +245,8 @@ type updatedDocumentResponse struct {
 }
 
 // finalStatus is the update's answer as it prints after a wait: nothing for
-// a person at a terminal, since the outcome line says it all, and otherwise
+// a person at a terminal, since the outcome line says it all, unless stdout
+// goes elsewhere (`> result.txt`), which then gets the answer; and otherwise
 // the message with the final status under "status", in the typed answer and
 // in the raw one -o json and --jq print. A wait that couldn't read the
 // status leaves the answer as it came.
@@ -253,7 +254,7 @@ func finalStatus(cmd *cobra.Command, res *operations.StableDocumentControllerUpd
 	if res == nil {
 		return res
 	}
-	if announces(cmd) {
+	if announces(cmd) && printsToATerminal(cmd) {
 		return &updatedDocumentResponse{HTTPMeta: res.HTTPMeta}
 	}
 	if w.err != nil {
@@ -332,6 +333,12 @@ var announces = func(cmd *cobra.Command) bool {
 	}
 	human := format == "" || format == "pretty" || format == "table"
 	return jq == "" && human && !output.IsAgentMode() && output.UI(cmd, cmd.ErrOrStderr()).Decorated()
+}
+
+// printsToATerminal is whether the result, on stdout, reaches a terminal:
+// announces says only that stderr does. A var so tests can be at one.
+var printsToATerminal = func(cmd *cobra.Command) bool {
+	return output.UI(cmd, cmd.OutOrStdout()).Decorated()
 }
 
 // announceAdded ends a create without --wait: what was added, its status, and
