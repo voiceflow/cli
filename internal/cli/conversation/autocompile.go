@@ -32,7 +32,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -159,11 +158,7 @@ func resetCommand(req *operations.StableConversationControllerSendRequest) strin
 	for _, f := range []struct{ name, value string }{
 		{"user-id", req.UserID}, {"project-id", req.ProjectID}, {"environment-alias", req.EnvironmentAlias},
 	} {
-		value := f.value
-		if value == "" || strings.ContainsAny(value, " \t\"'\\$`") {
-			value = strconv.Quote(value)
-		}
-		words = append(words, "--"+f.name, value)
+		words = append(words, "--"+f.name, output.ShellArg(f.value))
 	}
 	return strings.Join(append(words, "--version-param", "draft"), " ")
 }
