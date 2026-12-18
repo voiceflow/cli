@@ -90,6 +90,8 @@ func TestEnvironmentDiffSaysThePromptIsNotCompared(t *testing.T) {
 		{name: "pretty, changed", body: changedDiff, want: []string{"diff:", promptLine}, not: []string{"No differences", "notCompared"}},
 		{name: "agent mode, unchanged", body: unchangedDiff, agent: true, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},
 		{name: "yaml, unchanged", body: unchangedDiff, args: []string{"-o", "yaml"}, want: []string{"diff:", "notCompared:", "global prompt"}, not: []string{"No differences", promptLine}},
+		// A table says it too, as a field: it has no line for the words.
+		{name: "table, unchanged", body: unchangedDiff, args: []string{"-o", "table"}, want: []string{"NOT COMPARED", "global prompt"}, not: []string{"No differences", promptLine}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
