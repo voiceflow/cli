@@ -499,12 +499,13 @@ func suiteAPIFailed(cmd *cobra.Command, target suiteTarget, err error) error {
 	return reported
 }
 
-// suiteError reports a failure of --wait or of a suite. In agent mode that is
-// the structured envelope every other failure uses; otherwise a message and
-// hints on stderr. Either way the process exits with errorType's code: 6 for
+// suiteError reports a failure of --wait or of a suite. In agent mode, and
+// with -o json or --jq, that is the structured envelope every other failure
+// uses, with errorType as its error_type; otherwise a message and hints on
+// stderr. Either way the process exits with errorType's code: 6 for
 // runs that didn't pass, 5 for runs still going, 2 for a bad flag.
 func suiteError(cmd *cobra.Command, errorType, message string, hints []string) error {
-	if output.IsAgentMode() {
+	if output.WantsJSONError(cmd) {
 		return output.AgentModeError(cmd, errorType, message, hints)
 	}
 	code := output.ExitCodeFor(errorType, 0)
