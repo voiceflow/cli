@@ -104,8 +104,9 @@ Only the glyph takes the state color; the message stays in the default color.
 ## Home banner
 
 What bare `vf` prints at a terminal (`internal/cli/home.go`, drawn by
-`ui.Banner`), here at 80 columns. Off a terminal, in agent mode, or with
-`TERM=dumb`, bare `vf` prints help, unchanged.
+`ui.Banner`), here at 80 columns. Off a terminal, in agent mode, with
+`TERM=dumb`, `--no-interactive`, or JSON, YAML, TOON or `--jq` output, bare `vf`
+prints help, unchanged.
 
 ```
 ╭─ Voiceflow CLI v0.350.0 ─────────────────────────────────────────────────────╮
@@ -164,7 +165,9 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
 - **The menu** follows the word being typed: commands while the line names a
   command (prefix matches, then names containing it, then, from three letters,
   deeper commands: `publ` offers `environment publish`), then that command's
-  flags, required first. Global flags appear once a `-` is typed. Eight rows
+  flags, required first. When nothing matches, the word is read as an
+  abbreviation, its letters in order and the first starting a word: `envpub`
+  offers `environment publish`, `--pid` offers `--project-id`. Global flags appear once a `-` is typed. Eight rows
   at most, scrolling with the selection, with a `↓ N more` row.
 - **Every command, from an empty line:** `/` (as in Claude Code) or Tab opens
   the menu with all of them, then `exit` and `clear`; typing narrows it. The
@@ -172,10 +175,28 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   `project list`.
 - **Keys:** Tab or Enter completes the word. Enter on a command that takes
   nothing more runs it (`vers` runs `version`); a group or a command with flags
-  waits for the rest. ↑↓ move through the menu or, with no menu, through
+  waits for the rest.
+- **A group never runs bare**, since all it would do is print its help. Its
+  name typed in full opens it like a partial name, and with its commands in the
+  menu, Enter takes the one the `❯` is on. A command's flags in the menu do not
+  stop Enter running the command; they wait for Tab. With the menu hidden (Esc),
+  Enter runs the line as typed.
+- **More keys:** ↑↓ move through the menu or, with no menu, through
   history; Esc hides the menu; Ctrl-C clears the line, and twice on an empty
   line exits, as does Ctrl-D or `exit`. `clear` clears the screen. A leading
   `vf` is ignored.
+- **History** outlives the session, as a shell's does: the newest 1,000
+  lines in `~/.config/vf/history`, readable by its owner only. A line that
+  may hold a credential (a token, `vfp_`, a secret, a password, an API key)
+  is never written there. Ctrl-R searches it, newest first, showing the match
+  in the box and `search history: publ` under it; Ctrl-R again steps older,
+  Enter runs the match, Tab puts it on the line to edit, Esc goes back.
+- **Long output folds,** as Claude Code folds long tool output: a result
+  taller than the screen prints a screenful, then one Muted line,
+  `… +182 lines · ctrl-o to show them`. Ctrl-O on an empty line, or `more`,
+  prints the rest. A few lines over never fold. Only inside the prompt and
+  at a terminal (`internal/output/fold.go`); a shell, a pipe and agent mode
+  always get every line.
 - **The footer** is one muted line: `/ for commands · ? for shortcuts` on an
   empty line, `enter to run · ctrl-c to clear` once there is text. `?` on an
   empty line swaps it for the shortcuts, in two columns where they fit; any
@@ -184,6 +205,7 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
 ```
   / or tab  all commands             ctrl-c      clear; twice exits
   ↑ ↓       menu or history          ctrl-d      exit
+  ctrl-r    search history           ctrl-o      show folded output
   enter     run, or finish a word    clear       clear the screen
   esc       hide the menu            vf explore  full-screen explorer
 ```
@@ -202,6 +224,27 @@ like Claude Code's and vfe's prompts. Signed out, the placeholder suggests
   and brings the prompt back; a second one exits.
 - **The scrollback** keeps a one-line echo, `❯ environment publish …` in Muted,
   above each command's output, so a session reads like a shell's.
+- **Help inside the prompt** (`internal/cli/prompt_help.go`) leaves out the
+  global flags, two dozen lines that are the same on every command. A group
+  lists its commands as the menu does, names in Accent and what they do in
+  Muted, then `workflow <command> --help shows a command's flags`. A command
+  keeps Cobra's Usage, Examples and Required/Optional Flags, then one Muted
+  line pointing at the global flags. `--help` on its own lists every group and
+  the global flags. Outside the prompt, and in agent mode, help is Cobra's,
+  unchanged: agents read it to learn `--output-format`, `--jq` and
+  `--dry-run`.
+
+```
+❯ workflow --help
+Build workflows: blocks, steps, branches and links
+
+  add-actions      Add port actions
+  add-blocks       Add workflow blocks
+  …
+  update-step      Update workflow step
+
+workflow <command> --help shows a command's flags
+```
 
 ## Aligning vfe
 
