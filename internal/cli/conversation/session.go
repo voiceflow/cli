@@ -231,6 +231,9 @@ type sessionTurn struct {
 // answer. A Ctrl-C says whether the turn went out (canceled.go).
 func takeTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, wait *turnWait, req *operations.StableConversationControllerSendRequest) (*sessionTurn, error) {
 	res, err := s.Conversation.Send(wait.ctx, *req, rawAnswer(opts)...)
+	if err == nil {
+		err = readWholeAnswer(res) // canceled.go: a cut-off answer is a turn that may have run
+	}
 	wait.stop()
 	if err != nil {
 		return nil, sendFailed(cmd, wait, req, err)
@@ -247,6 +250,17 @@ func takeTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option,
 	}
 	t.stale, _ = t.answer["needsRecompile"].(bool)
 	return t, nil
+}
+
+// ended is whether the turn ended its conversation: the agent's reply has
+// an end trace. A session whose conversation ended answers nothing more.
+func (t *sessionTurn) ended() bool {
+	for _, trace := range t.traces {
+		if trace["type"] == "end" {
+			return true
+		}
+	}
+	return false
 }
 
 // buttons are the buttons the turn's reply offers, for --button to press.

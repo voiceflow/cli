@@ -102,6 +102,11 @@ func chat(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Option, sco
 			writeTurn(cmd, t)
 			rec.Buttons = t.buttons()
 			err = compiled()
+			if err == nil && t.ended() {
+				// The agent ended the conversation: it answers nothing more.
+				sayEnded(cmd, scope, rec.ID, "")
+				return nil
+			}
 		}
 		if err != nil && cmd.Context().Err() != nil {
 			leaveGoing(cmd, scope, rec.ID) // Ctrl-C stopped the turn, and vf

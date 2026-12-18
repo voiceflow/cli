@@ -550,3 +550,77 @@ func quotedCommands(text string) []string {
 	}
 	return lines
 }
+
+// With no session going, a send checks what it can before it starts one,
+// which compiles, launches and spends credits: a bad --action, or a
+// --button, which no reply has offered yet, sends and records nothing. A
+// valid message still starts a session (TestASendWithNoSessionStartsOne).
+func TestASendWithNoSessionChecksBeforeItStarts(t *testing.T) {
+	api := newSessionAPI(t)
+	for _, args := range [][]string{
+		{"send", "--action", "{"},
+		{"send", "--action", `{"type":"lauch"}`},
+		{"send", "--button", "Hours"},
+	} {
+		home := t.TempDir()
+		_, errOut, err := api.session(home, false, args...)
+		if code := output.ExitCode(err); code != output.ExitUsage {
+			t.Errorf("%v: exit %d, want %d\n%s", args, code, output.ExitUsage, errOut)
+		}
+		if seen, _ := api.requests(); len(seen) != 0 {
+			t.Errorf("%v: sent %q", args, seen)
+		}
+		if s, ok := sessions.Current("p1", "main"); ok {
+			t.Errorf("%v: recorded session %s", args, s.ID)
+		}
+	}
+}
+
+// A turn that ends the conversation, the end action or an end trace in the
+// agent's reply, leaves no session current: the next send starts a fresh
+// one rather than talk to a conversation that answers nothing more.
+func TestATurnThatEndsTheConversationLeavesNoSessionCurrent(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	if _, errOut, err := api.session(home, false, "start"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if _, errOut, err := api.session(home, false, "send", "--action", `{"type":"end"}`); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if s, ok := sessions.Current("p1", "main"); ok {
+		t.Errorf("session %s is still current after its conversation ended", s.ID)
+	}
+	api.requests()
+	if _, errOut, err := api.session(home, false, "send", "hi"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if seen, _ := api.requests(); strings.Join(seen, ", ") != "compile, launch, text hi" {
+		t.Errorf("the next send should start a fresh session, sent %q", seen)
+	}
+}
+
+// A session turn whose answer is cut off by --timeout after it went out says
+// it may have reached the agent, as conversation send does, rather than
+// print an empty reply and exit 0.
+func TestASessionTurnCutOffSaysItMayHaveReachedTheAgent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/compile") {
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+			return
+		}
+		io.WriteString(w, `{"traces":[`) // the turn runs, and its answer never ends
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	_, stderr, err := runInHome(t, t.TempDir(), srv.URL, true, "session", "start", "-p", "p1", "-e", "main", "--timeout", "1s")
+	if err == nil || !strings.Contains(stderr, "may have reached it") || !strings.Contains(stderr, `"error_type": "timeout_after_sending"`) {
+		t.Errorf("err %v:\n%s", err, stderr)
+	}
+}
