@@ -138,6 +138,9 @@ func turnFromJSON(cmd *cobra.Command) bool {
 // turnFromFlags turns --user or --agent into the form it stands for, so the
 // request, --dry-run included, carries it as if the JSON had said it.
 func turnFromFlags(cmd *cobra.Command) error {
+	if err := testIDForTheForm(cmd); err != nil {
+		return err
+	}
 	agent, _ := flagutil.GetBoolFlag(cmd, agentFlag)
 	user, isUser := flagutil.GetStringFlag(cmd, userFlag)
 	sequential, _ := flagutil.GetBoolFlag(cmd, sequentialFlag)
@@ -175,6 +178,29 @@ func turnFromFlags(cmd *cobra.Command) error {
 		return err
 	}
 	return cmd.Flags().Set(form, string(turn))
+}
+
+// testIDForTheForm gives --test-id to the form given field by field,
+// --body-param.agent.payload and the like, whose own test-id BuildRequest
+// requires: help says --test-id gives it, and `-t t1
+// --body-param.agent.payload …` failed asking for
+// --body-param.agent.test-id. A test-id the form was given stays.
+func testIDForTheForm(cmd *cobra.Command) error {
+	testID, given := flagutil.GetStringFlag(cmd, testIDFlag)
+	if !given {
+		return nil
+	}
+	for _, form := range []string{"user", "agent", "simulation"} {
+		prefix := bodyParamFlag + "." + form + "."
+		f := cmd.Flags().Lookup(prefix + "test-id")
+		if f == nil || f.Changed || !flagutil.HasAnyFlagWithPrefix(cmd, prefix) {
+			continue
+		}
+		if err := cmd.Flags().Set(f.Name, testID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // finishTurn completes the request BuildRequest made, or adds to the

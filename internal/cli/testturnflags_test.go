@@ -73,6 +73,9 @@ func TestTurnCreateTakesTheTurnInPlainFlags(t *testing.T) {
 			`{"type":"simulation","testID":"t1","payload":{"scenario":"Returns shoes","maxTurns":5,"successCriteria":"Explains returns","variableStates":[]}}`},
 		{"variableStates given is kept", []string{"-t", "t1", "--body-param.user", `{"payload":{"response":"hi","variableStates":"persona1"}}`},
 			`{"type":"user","testID":"t1","payload":{"response":"hi","variableStates":"persona1"}}`},
+		// The form given field by field takes --test-id for its own test-id.
+		{"--test-id fills in the form's fields", []string{"-t", "t1", "--body-param.agent.payload", `{"sequential":true}`},
+			`{"type":"agent","testID":"t1","payload":{"sequential":true}}`},
 	}
 	for _, c := range cases {
 		for _, agent := range []bool{false, true} {
