@@ -31,7 +31,9 @@ func setPromptHelp(root *cobra.Command, u *ui.UI) {
 		// PersistentPreRunE would set it again, so read it from the line's
 		// own flags and environment here.
 		output.InitAgentMode(cmd)
-		if output.IsAgentMode() {
+		// standard is answerUsageAnywhere's: --usage on a group that
+		// doesn't run (auth, docs) prints the schema, here as in a shell.
+		if output.IsAgentMode() || usage.UsageRequested(cmd) {
 			standard(cmd, args)
 			return
 		}
