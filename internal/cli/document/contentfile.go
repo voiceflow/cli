@@ -27,7 +27,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -103,7 +102,7 @@ func setContentFrom(cmd *cobra.Command, path string) error {
 	if err != nil {
 		return refuse(cmd, err.Error(), nil, "Check the path; it's read from "+workingDir())
 	}
-	if !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
+	if !flagutil.IsText(text) {
 		base := filepath.Base(path)
 		return refuse(cmd, base+" isn't text, and a document's new text has to be",
 			[]string{"--file replaces the text of a text or Markdown document."},

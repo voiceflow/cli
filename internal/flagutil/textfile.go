@@ -15,11 +15,13 @@
 package flagutil
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -37,9 +39,19 @@ type textValue struct {
 }
 
 func (v *textValue) Set(s string) error {
-	text, err := readText(v.cmd, v.name, s)
+	text, read, err := readText(v.cmd, v.name, s)
 	if err != nil {
 		return err
+	}
+	if f := v.cmd.Flags().Lookup(v.name); read && f != nil && len(f.Annotations[TakesJSON]) > 0 {
+		// A JSON flag reads its value as JSON, so a file holding null or
+		// "Be brief." would clear the field or lose its quotes. A file's
+		// text is text: it goes in as a JSON string.
+		quoted, err := json.Marshal(text)
+		if err != nil {
+			return err
+		}
+		text = string(quoted)
 	}
 	return v.Value.Set(text)
 }
@@ -79,21 +91,35 @@ func SetText(cmd *cobra.Command, name, text string) error {
 }
 
 // readText is the text value stands for: a file's for @path, stdin's for -,
-// and value itself otherwise, less one @ for @@.
-func readText(cmd *cobra.Command, name, value string) (string, error) {
+// and value itself otherwise, less one @ for @@. read is whether it came
+// from a file or stdin.
+func readText(cmd *cobra.Command, name, value string) (text string, read bool, err error) {
 	switch {
 	case value == "-":
-		return textFromStdin(cmd, name)
-	case strings.HasPrefix(value, "@@"):
-		return value[1:], nil
-	case strings.HasPrefix(value, "@") && len(value) > 1:
-		text, err := ReadTextFile(value[1:], "--"+name)
-		if errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("%w; to give text that starts with @, write @@", err)
+		text, err = textFromStdin(cmd, name)
+		if err == nil && !IsText(text) {
+			err = fmt.Errorf("what was piped in isn't text, and --%s takes text", name)
 		}
-		return text, err
+		return text, true, err
+	case strings.HasPrefix(value, "@@"):
+		return value[1:], false, nil
+	case strings.HasPrefix(value, "@") && len(value) > 1:
+		text, err = ReadTextFile(value[1:], "--"+name)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			err = fmt.Errorf("%w; to give text that starts with @, write @@", err)
+		case err == nil && !IsText(text):
+			err = fmt.Errorf("%s isn't text, and --%s takes text", filepath.Base(value[1:]), name)
+		}
+		return text, true, err
 	}
-	return value, nil
+	return value, false, nil
+}
+
+// IsText reports whether text could be typed: valid UTF-8 with no NUL, as a
+// PDF, an image or a Word file is not.
+func IsText(text string) bool {
+	return utf8.ValidString(text) && !strings.ContainsRune(text, 0)
 }
 
 // ReadTextFile reads the file at path, ~/ for the home directory, for the
