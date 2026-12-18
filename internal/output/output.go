@@ -264,7 +264,7 @@ func Result(cmd *cobra.Command, res interface{}) error {
 		}
 		fmt.Fprint(out, string(data))
 	case "table":
-		if err := printTable(out, content); err != nil {
+		if err := printTableOf(out, content); err != nil { // tableview.go: the rows a response wraps, or why not
 			return err
 		}
 	case "toon":

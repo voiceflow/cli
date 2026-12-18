@@ -79,8 +79,9 @@ func runWaitSuiteCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
+	verdict := waitSuiteVerdict(cmd, res) // wait_exit.go: exit non-zero unless every run passed
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
-	return nil
+	return verdict()
 }

@@ -74,6 +74,9 @@ func TestUnknownCommandsAndFlagsSuggestTheNearest(t *testing.T) {
 	if x.Title != "vf workspace create has no flag -z" || !strings.Contains(explained(x), "`vf workspace create --help` lists its flags") {
 		t.Errorf("shorthand:\n%s", explained(x))
 	}
+	if strings.Contains(explained(x), "Did you mean") {
+		t.Errorf("-z stands for nothing, so nothing is near it:\n%s", explained(x))
+	}
 	x = explainCLIError(create, errors.New("flag needs an argument: --name"))
 	if x.Title != "--name needs a value" {
 		t.Errorf("no value: %q", x.Title)
@@ -219,6 +222,23 @@ func TestCheckAccessFindsTheTargetAmongYourWorkspaces(t *testing.T) {
 	}
 	if _, ok = checkAccess(create("--name", "x")); ok {
 		t.Errorf("no target, no lookup")
+	}
+}
+
+// Every unknown short flag used to get "Did you mean `--jq`?": a one-letter
+// name is within two edits of any short flag name.
+func TestAnUnknownShortFlagSuggestsWhatItMeansElsewhere(t *testing.T) {
+	root := testRoot(t)
+	update := find(t, root, "agent", "update")
+	if update.Flags().ShorthandLookup("p") != nil || update.Flags().Lookup("project-id") == nil {
+		t.Fatal("the test needs a command with --project-id and no -p")
+	}
+	x := explainCLIError(update, errors.New("unknown shorthand flag: 'p' in -p"))
+	if got := explained(x); !strings.Contains(got, "Did you mean `--project-id`?") || strings.Contains(got, "--jq") {
+		t.Errorf("-p on vf agent update:\n%s", got)
+	}
+	if got := similarFlags(update, "pi"); len(got) != 0 {
+		t.Errorf("--pi is near nothing, got %q", got)
 	}
 }
 
