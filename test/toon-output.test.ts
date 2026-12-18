@@ -75,10 +75,10 @@ afterAll(async () => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-function run(args: string[]) {
+function run(args: string[], { stripFinalNewline = true } = {}) {
   const env: Record<string, string | undefined> = Object.fromEntries(AGENT_ENV_VARS.map((name) => [name, undefined]));
   Object.assign(env, { HOME: home, VF_TOKEN: 'vfp_test', CLAUDECODE: '1' });
-  return execa({ reject: false, timeout: 20_000, stdin: 'ignore', env, extendEnv: true })(VF, [...args, '--server-url', serverURL]);
+  return execa({ reject: false, timeout: 20_000, stdin: 'ignore', env, extendEnv: true, stripFinalNewline })(VF, [...args, '--server-url', serverURL]);
 }
 
 describe('TOON output in agent mode', () => {
@@ -93,6 +93,12 @@ describe('TOON output in agent mode', () => {
     const result = await run(['agent', 'get', ...PROJECT, '--include-instructions', '--output-format', 'toon']);
     expect(result.exitCode, result.stderr).toBe(0);
     expect(result.stdout).toContain(INSTRUCTIONS);
+  });
+
+  it('ends with a newline, so what is printed next starts a line of its own', async () => {
+    const result = await run(['agent', 'get', ...PROJECT, '--include-instructions'], { stripFinalNewline: false });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(/[^\n]\n$/);
   });
 
   it('renders a union as the API returns it, not as its Go wrapper', async () => {

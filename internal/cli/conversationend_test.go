@@ -174,6 +174,8 @@ func TestSendActionErrorNamesTheForm(t *testing.T) {
 	})
 	t.Run("a type no form has", func(t *testing.T) {
 		// Every branch's type is wrong: the end branch too, for a type "ned".
+		// vf refuses such a type itself (actiontype.go) unless
+		// --custom-action sends it, as here, when the API's error is the one.
 		body := strings.Replace(unionError, `[{"code":"invalid_type","expected":"string","message":"Invalid input: expected string, received undefined","path":["payload","reason"]}]`,
 			`[{"code":"invalid_value","message":"Invalid input: expected \"end\"","path":["type"],"values":["end"]}]`, 1)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -182,7 +184,7 @@ func TestSendActionErrorNamesTheForm(t *testing.T) {
 			io.WriteString(w, body)
 		}))
 		t.Cleanup(srv.Close)
-		_, errOut, err := runSend(t, srv.URL, false, "--action", `{"type":"ned","payload":{}}`)
+		_, errOut, err := runSend(t, srv.URL, false, "--action", `{"type":"ned","payload":{}}`, "--custom-action")
 		if err == nil {
 			t.Fatal("no error")
 		}

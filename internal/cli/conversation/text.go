@@ -22,7 +22,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/voiceflow/cli/internal/flagutil"
-	"github.com/voiceflow/cli/internal/interactive"
 	"github.com/voiceflow/cli/internal/output"
 )
 
@@ -85,24 +84,4 @@ func textAsAction(cmd *cobra.Command) error {
 		return err
 	}
 	return cmd.Flags().Set(actionFlag, string(action))
-}
-
-// noMessage explains a send that says nothing to send, with both ways to say
-// it; other errors pass through.
-func noMessage(cmd *cobra.Command, err error) error {
-	if err == nil || err.Error() != "missing required flag: --"+actionFlag {
-		return err
-	}
-	x := output.Explanation{
-		Type:  "missing_flag",
-		Title: cmd.CommandPath() + " needs something to send: --text or --action",
-		Next: []string{
-			"Say something: `" + cmd.CommandPath() + " --" + textFlag + " <message>`",
-			`Or send any other action as JSON, such as a launch: --action '{"type":"launch"}'`,
-		},
-	}
-	if !output.IsAgentMode() && !interactive.IsInteractive(cmd) {
-		x.Why = []string{"vf asks for the message only at a terminal, and this isn't one."}
-	}
-	return output.Report(cmd, x, err)
 }

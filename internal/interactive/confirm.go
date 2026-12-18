@@ -23,13 +23,14 @@ func AskYesNo(ctx context.Context, title, note string) (bool, error) {
 		width = 80
 	}
 	yes := false
-	err = huh.NewForm(huh.NewGroup(huh.NewConfirm().
+	form := huh.NewForm(huh.NewGroup(huh.NewConfirm().
 		Title(title).
 		Description(note).
 		Affirmative("Yes").
 		Negative("No").
-		Value(&yes))).
-		WithOutput(os.Stderr).
+		Value(&yes)))
+	form = escCancels(form) // esccancel.go: Esc answers No, as Ctrl-C does
+	err = form.WithOutput(os.Stderr).
 		WithWidth(width).
 		WithTheme(formTheme()).
 		WithShowHelp(false).

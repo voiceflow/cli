@@ -78,5 +78,6 @@ func runDiffCmd(cmd *cobra.Command, args []string) error {
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
+	sayNoDifferences(cmd, res) // nodiff.go: a diff that found nothing says so
 	return nil
 }

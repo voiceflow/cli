@@ -15,6 +15,7 @@
 // network. Requires: go build -o vf ./cmd/vf
 
 import { execa } from 'execa';
+import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -132,18 +133,38 @@ const API_NAME = /`?\b(?:[a-z]+(?:_[a-z]+)+(?:\.[a-z]+(?:_[a-z]+)*)?|[a-z][a-z0-
  * Matches a spec description as help shows it: backticks become quotes, and
  * an API name may have become the vf command or flag for it, as
  * voiceflow_workflow.list becomes 'vf workflow list' and `environmentAlias`
- * --environment-alias (internal/flagutil/apinames.go).
+ * --environment-alias (internal/flagutil/apinames.go). Two names that are one
+ * command in vf are said once: "create_run or create_many_runs" is 'vf test
+ * run create'.
  */
 function helpPattern(description: string): RegExp {
   const literal = (text: string) => squash(text.replaceAll('`', "'")).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let pattern = '';
   let last = 0;
   for (const name of description.matchAll(API_NAME)) {
-    pattern += `${literal(description.slice(last, name.index))}(?:${literal(name[0])}|'vf [a-z -]+'|--[\\w.-]+)`;
+    const between = description.slice(last, name.index);
+    const named = `(?:${literal(name[0])}|'vf [a-z -]+'|--[\\w.-]+)`;
+    pattern += last > 0 && /^(?:,? or |,? and |, )$/.test(between) ? `(?:${literal(between)}${named})?` : literal(between) + named;
     last = name.index + name[0].length;
   }
   return new RegExp(pattern + literal(description.slice(last)));
 }
+
+/**
+ * Flags whose help vf writes itself, so --help doesn't hold the spec's text,
+ * each with the help vf writes, which --help must hold instead: the spec
+ * describes --version-scope with the MCP tool's fields
+ * (internal/cli/analytics/query/versionscope.go), and an analytics query's
+ * --end-date takes a day (daterange.go).
+ */
+const OWN_HELP = [
+  { command: /^analytics query /, name: 'version-scope', help: 'Only published versions: the live version and every past release of the environment --environment-alias names' },
+  { command: /^analytics query /, name: 'end-date', help: 'End of the range: a day, 2026-06-30, through 23:59:59.999 UTC' },
+];
+
+/** The help vf writes for a command's flag, if it writes it. */
+const ownHelp = (command: string[], name: string) =>
+  OWN_HELP.find((own) => own.name === name && own.command.test(command.join(' ')))?.help;
 
 /** The escapes a KDL string can hold, beyond \u{...}. */
 const KDL_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', s: ' ', '"': '"', '\\': '\\', '/': '/' };
@@ -185,15 +206,24 @@ interface BacktickedFlag {
 }
 
 /**
- * Every flag whose description uses backticks, read from `vf --usage`: the KDL
- * schema keeps each description exactly as the spec wrote it, where --help
- * shows it after the CLI has rewritten it.
+ * The KDL schema the generator wrote for `vf` as a whole, from
+ * internal/usage/schema.go. It keeps each description exactly as the spec wrote
+ * it, where --help shows it after the CLI has rewritten it (and so does
+ * --usage, which takes each flag's help from the flag).
  */
+async function specSchema(): Promise<string> {
+  const source = await readFile(path.resolve(__dirname, '..', 'internal', 'usage', 'schema.go'), 'utf8');
+  const literal = source.match(/^\t"":\s+("(?:[^"\\]|\\.)*"),$/m)?.[1];
+  if (literal === undefined) throw new Error('no schema for vf in internal/usage/schema.go');
+  return JSON.parse(literal) as string; // the generator's Go string literal is valid JSON
+}
+
+/** Every flag whose description, as the spec wrote it, uses backticks. */
 async function backtickedFlags(): Promise<BacktickedFlag[]> {
-  const { stdout } = await run(['--usage']);
+  const schema = await specSchema();
   const flags: BacktickedFlag[] = [];
   const blocks: Array<string | null> = []; // one per open { }, null when it is not a command
-  for (const line of stdout.split('\n')) {
+  for (const line of schema.split('\n')) {
     if (/^\s*\}\s*$/.test(line)) {
       blocks.pop();
       continue;
@@ -218,7 +248,7 @@ describe('help shows the flag type, not a word from its description', () => {
   // come from the OpenAPI spec, where backticks are emphasis, so flags rendered
   // as `--version-param environmentAlias` with the quotes gone from the sentence.
   //
-  // The flags come from `vf --usage` rather than a hand-picked list. The list
+  // The flags come from the generated schema rather than a hand-picked list. The list
   // went stale on a regeneration: the spec dropped the backticks from its
   // flags' descriptions, and its checks kept passing on flags that no longer had
   // anything to check.
@@ -232,6 +262,10 @@ describe('help shows the flag type, not a word from its description', () => {
     // Zero would leave the next case passing without checking anything. If the
     // spec really has stopped using backticks, this block can go.
     expect(flags.length).toBeGreaterThan(0);
+    // A flag vf no longer writes its own help for comes off OWN_HELP.
+    for (const own of OWN_HELP) {
+      expect(flags.some((flag) => flag.name === own.name && own.command.test(flag.command.join(' '))), `--${own.name} is in OWN_HELP`).toBe(true);
+    }
   });
 
   it('labels every one of them by its type and keeps its backticks as quotes', async () => {
@@ -258,7 +292,10 @@ describe('help shows the flag type, not a word from its description', () => {
       if (label !== undefined && !TYPE_LABELS.has(label)) {
         problems.push(`${where}: labelled "${label}"`);
       }
-      if (!helpPattern(description).test(squash(entry))) {
+      const own = ownHelp(command, name);
+      if (own !== undefined) {
+        if (!squash(entry).includes(own)) problems.push(`${where}: lacks vf's own help: ${squash(entry).trim()}`);
+      } else if (!helpPattern(description).test(squash(entry))) {
         problems.push(`${where}: description changed: ${squash(entry).trim()}`);
       }
     }

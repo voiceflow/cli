@@ -47,7 +47,7 @@ func runSend(t *testing.T, url string, agent bool, args ...string) (stdout, stde
 	}
 	send := []string{"conversation", "send", "-p", "p1", "-e", "main", "-u", "u1", "-v", "published"}
 	root.SetArgs(append(append(send, args...), mode, "--no-interactive"))
-	_, err = root.ExecuteC()
+	err = renderError(root.ExecuteC()) // as main does: an error the command didn't print is explained
 	return out.String(), errOut.String(), err
 }
 

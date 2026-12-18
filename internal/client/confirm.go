@@ -18,8 +18,10 @@ import (
 
 // BeforeChange, when set, runs before a command's first request that is not
 // a read. An error stops that request: nothing is sent, and the command gets
-// the error back.
-var BeforeChange func(cmd *cobra.Command, req *http.Request) error
+// the error back. read sends a request of the hook's own, with the
+// command's client but without asking again: a question that names what it
+// deletes may have to read its name first.
+var BeforeChange func(cmd *cobra.Command, req *http.Request, read HTTPClient) error
 
 // WrapClientForConfirm runs BeforeChange before the first request that
 // changes something. Reads go straight through: a picker's list comes before
@@ -40,7 +42,7 @@ type confirmClient struct {
 func (c *confirmClient) Do(req *http.Request) (*http.Response, error) {
 	if !c.asked && changes(req.Method) {
 		c.asked = true
-		if err := BeforeChange(c.cmd, req); err != nil {
+		if err := BeforeChange(c.cmd, req, c.inner); err != nil {
 			return nil, err
 		}
 	}

@@ -38,6 +38,7 @@ func initSendCmd(parent *cobra.Command) error {
 	addNoCompileFlag(cmd) // autocompile.go: --no-compile
 	addShowDebugFlag(cmd) // reply.go: --show-debug
 	addTextFlag(cmd)      // text.go: --text, the message as typed
+	addCustomFlag(cmd)    // actiontype.go: --custom-action sends an unknown type as given
 	if err := flagutil.ValidateMeta[operations.StableConversationControllerSendRequest](sendCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for send: %w", err)
 	}
@@ -62,7 +63,10 @@ func runSendCmd(cmd *cobra.Command, args []string) error {
 	}
 	req, err := flagutil.BuildRequest[operations.StableConversationControllerSendRequest](cmd, sendCmdMeta, "Body", "body")
 	if err != nil {
-		return noMessage(cmd, err) // text.go: --text or --action
+		return actionNotBuilt(cmd, err) // actiontype.go: a misspelt type names the types there are
+	}
+	if err := refuseUnknownAction(cmd, req); err != nil { // actiontype.go: a misspelt type isn't sent
+		return err
 	}
 	giveEndAReason(req) // endaction.go: an end action without a reason gets one
 	s, err := client.NewClient(cmd)

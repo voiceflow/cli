@@ -29,3 +29,47 @@ func TestAnUnacceptedFileTypeIsExplained(t *testing.T) {
 		t.Errorf("the generic hints don't help here:\n%s", got)
 	}
 }
+
+// A create of a document whose name is taken says --overwrite true replaces
+// it, unless it was given, or the command has no --overwrite.
+func TestADuplicateDocumentSaysOverwriteReplacesIt(t *testing.T) {
+	withCredential(t, Credential{Kind: CredentialSession})
+	command := func(name string, overwrite bool) *cobra.Command {
+		parent := &cobra.Command{Use: "document"}
+		cmd := &cobra.Command{Use: name, Run: func(*cobra.Command, []string) {}}
+		if overwrite {
+			cmd.Flags().String("overwrite", "", "")
+		}
+		parent.AddCommand(cmd, &cobra.Command{Use: "list", Run: func(*cobra.Command, []string) {}})
+		return cmd
+	}
+	body := `{"message":"file already exists","code":409}`
+	explain := func(cmd *cobra.Command) string {
+		return joined(explainWith(cmd, apiError(409, body, nil), 409, body, noLookup))
+	}
+
+	for name, what := range map[string]string{"create-text": "this name", "create-table": "this name", "create-url": "this URL"} {
+		got := explain(command(name, true))
+		for _, want := range []string{"already has a document with " + what, "Add `--overwrite true` to replace it", "`document list` shows what's there"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: missing %q in:\n%s", name, want, got)
+			}
+		}
+		if strings.Contains(got, "Use a different name") {
+			t.Errorf("%s: --overwrite is the way, not a new name:\n%s", name, got)
+		}
+	}
+
+	given := command("create-text", true)
+	_ = given.Flags().Set("overwrite", "true")
+	if got := explain(given); strings.Contains(got, "--overwrite") {
+		t.Errorf("--overwrite true was given, so it can't be the fix:\n%s", got)
+	}
+	if got := explain(command("create", false)); strings.Contains(got, "--overwrite") {
+		t.Errorf("a command without --overwrite can't be told to use it:\n%s", got)
+	}
+	other := `{"message":"document is being processed","code":409}`
+	if got := joined(explainWith(command("create-text", true), apiError(409, other, nil), 409, other, noLookup)); strings.Contains(got, "--overwrite") {
+		t.Errorf("a conflict that isn't about the name isn't fixed by --overwrite:\n%s", got)
+	}
+}
