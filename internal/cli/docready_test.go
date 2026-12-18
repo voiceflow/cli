@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/voiceflow/cli/internal/output"
 )
@@ -159,6 +160,33 @@ func TestADocumentWaitThatRunsOutExits5(t *testing.T) {
 	}
 	if !strings.Contains(stderr, "still processing after 1s") || !strings.Contains(stderr, "vf document get --document-id d1 --wait -p p1 -e main") {
 		t.Errorf("the error should say how to keep waiting:\n%s", stderr)
+	}
+}
+
+// --max-wait bounds a poll the server never finishes answering: the wait
+// ends at --max-wait and exits 5, rather than hanging with no --timeout.
+func TestADocumentWaitEndsAtMaxWaitDuringAPoll(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+			io.WriteString(w, `{"document":{"id":"d1","data":{"type":"md","name":"billing.md"},"status":{"type":"PENDING"}}}`)
+			return
+		}
+		select { // a get that never answers
+		case <-r.Context().Done():
+		case <-time.After(30 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	start := time.Now()
+	stdout, stderr, err := runDocument(t, srv.URL, false, append(createText, "--wait", "--max-wait", "1s")...)
+	if took := time.Since(start); took > 10*time.Second {
+		t.Fatalf("the wait took %s, past --max-wait 1s", took)
+	}
+	if code := output.ExitCode(err); code != output.ExitTimeout {
+		t.Errorf("exit %d, want %d\n%s%s", code, output.ExitTimeout, stdout, stderr)
 	}
 }
 
