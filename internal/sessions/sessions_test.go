@@ -162,3 +162,23 @@ func TestAStaleLockIsTakenOver(t *testing.T) {
 		t.Errorf("session not saved: %+v", s)
 	}
 }
+
+// A compile's build holds the edits saved before it went out. An edit saved
+// while it ran, by another vf command, isn't in it, so it still counts when
+// the compile's answer comes back; and a slower, earlier compile's answer
+// doesn't move the mark back.
+func TestAnEditSavedDuringACompileStillCounts(t *testing.T) {
+	tempHome(t)
+	sent := now()
+	_ = MarkEdited("p1", "main") // saved while the compile runs
+	_ = MarkCompiledAt("p1", "main", sent)
+	if !Edited("p1", "main") {
+		t.Error("an edit saved during the compile counted as built")
+	}
+	later := now()
+	_ = MarkCompiledAt("p1", "main", later)
+	_ = MarkCompiledAt("p1", "main", sent) // an earlier compile, answered last
+	if Edited("p1", "main") {
+		t.Error("an earlier compile's late answer moved the mark back")
+	}
+}

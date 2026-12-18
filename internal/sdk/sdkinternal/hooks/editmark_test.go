@@ -8,6 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	"github.com/voiceflow/cli/internal/sessions"
 )
 
 func TestWhichWritesAreEdits(t *testing.T) {
@@ -58,5 +61,24 @@ func TestTheProjectAndEnvironmentComeFromTheQueryOrThePath(t *testing.T) {
 		if p, e := projectAndEnvironment(req); p != c.project || e != c.env {
 			t.Errorf("%s: %q %q, want %q %q", c.url, p, e, c.project, c.env)
 		}
+	}
+}
+
+// A compile is marked at the time it went out, which BeforeRequest notes in
+// its context: an edit saved before its answer came back still counts.
+func TestACompileIsMarkedWhenItWentOut(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	h := &editMarkHook{}
+	compile := HookContext{OperationID: "StableEnvironmentController_compile"}
+	req := httptest.NewRequest(http.MethodPut, "https://api.example.com/v1/stable/environment/main/compile?projectID=p1", nil)
+	req, _ = h.BeforeRequest(BeforeRequestContext{HookContext: compile}, req)
+	time.Sleep(10 * time.Millisecond)
+	_ = sessions.MarkEdited("p1", "main") // another command's edit, while the compile runs
+	time.Sleep(10 * time.Millisecond)
+	if _, err := h.AfterSuccess(AfterSuccessContext{HookContext: compile}, &http.Response{Request: req, Header: http.Header{}}); err != nil {
+		t.Fatal(err)
+	}
+	if !sessions.Edited("p1", "main") {
+		t.Error("the edit saved during the compile counted as built")
 	}
 }
