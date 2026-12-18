@@ -10,7 +10,8 @@
 //
 // Now a value that starts with [ is read as a JSON array of strings, `[]`
 // included, and a list of IDs or names also splits on commas. Lists of free
-// text, such as URL patterns or words, keep their commas.
+// text, such as URL patterns or words, keep their commas, and keep a value
+// that starts with [ but isn't a JSON array as it is.
 
 package flagutil
 
@@ -43,7 +44,8 @@ func describeList(m FlagMeta) string {
 
 // ListValues turns what was passed to the list flag name into its values. A
 // value that starts with [ is a JSON array of strings, so `["a","b"]` is two
-// values and `[]` none. Lists of IDs and names also split on commas. explicit
+// values and `[]` none, though in a list of free text one that isn't JSON is
+// kept as it is. Lists of IDs and names also split on commas. explicit
 // is true when a JSON array was given, so an empty list was asked for.
 func ListValues(name string, given []string) (values []string, explicit bool, err error) {
 	values = []string{}
@@ -52,6 +54,11 @@ func ListValues(name string, given []string) (values []string, explicit bool, er
 		if strings.HasPrefix(t, "[") {
 			var list []string
 			if err := json.Unmarshal([]byte(t), &list); err != nil {
+				// Free text such as a URL pattern or a word can start with [.
+				if !splitsOnCommas(name) {
+					values = append(values, v)
+					continue
+				}
 				return nil, false, fmt.Errorf("--%s got %s, which isn't a JSON array of strings. Pass a list as --%s a --%s b, or as --%s '[\"a\",\"b\"]'", name, v, name, name, name)
 			}
 			values = append(values, list...)

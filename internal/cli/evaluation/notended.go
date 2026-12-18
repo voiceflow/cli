@@ -31,11 +31,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/voiceflow/cli/internal/client"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
+	"github.com/voiceflow/cli/internal/ui"
 )
 
 const transcriptNotEnded = "transcript_not_ended"
@@ -103,7 +103,7 @@ func lookUp(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, transcriptID str
 	if err != nil {
 		return components.StableTranscriptSummary{}, false
 	}
-	ctx, cancel := context.WithTimeout(client.WithoutSpinner(cmd.Context()), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ui.WithSpinning(cmd.Context()), 10*time.Second)
 	defer cancel()
 	res, err := s.Transcript.Get(ctx, operations.StableTranscriptControllerGetV2Request{
 		TranscriptID: transcriptID, ProjectID: projectID,

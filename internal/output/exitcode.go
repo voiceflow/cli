@@ -21,7 +21,9 @@
 package output
 
 import (
+	"context"
 	"errors"
+	"net"
 	"strings"
 )
 
@@ -123,7 +125,16 @@ func exitCodeOf(x Explanation, err error) int {
 	if errors.As(err, &coded) {
 		return coded.ExitCode()
 	}
+	if timedOut(err) { // its error_type stays connection_error, which agents retry
+		return ExitTimeout
+	}
 	return ExitCodeFor(x.Type, x.Status)
+}
+
+// timedOut reports whether err is a request that ran out of time.
+func timedOut(err error) bool {
+	var netErr net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
 }
 
 // reported marks err as printed, and as exiting with the code x gives it.

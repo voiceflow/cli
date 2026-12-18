@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Turn - Manage the turns of a test conversation
 type Turn struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

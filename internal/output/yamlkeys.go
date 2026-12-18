@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"reflect"
 
 	"gopkg.in/yaml.v3"
 )
@@ -30,7 +31,8 @@ import (
 // that -o json prints for it.
 func marshalYAML(res, content interface{}) ([]byte, error) {
 	data := responseBody(res)
-	if data == nil {
+	fromBody := data != nil
+	if !fromBody {
 		var err error
 		if data, err = marshalJSON(content); err != nil {
 			return nil, err
@@ -41,6 +43,13 @@ func marshalYAML(res, content interface{}) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("failed to marshal response as YAML: %w", err)
+	}
+	if fromBody {
+		// The body is as the API sent it; the message vf rewrote in content
+		// (messagenames.go) is what this prints instead.
+		if message, ok := topMessage(content); ok {
+			setTopString(&doc, "message", message)
+		}
 	}
 	blockStyle(&doc)
 	var out bytes.Buffer
@@ -70,6 +79,36 @@ func responseBody(res interface{}) []byte {
 		return nil
 	}
 	return raw
+}
+
+// topMessage is content's top-level Message, when it has one.
+func topMessage(content interface{}) (string, bool) {
+	v, ok := derefToStruct(reflect.ValueOf(content))
+	if !ok {
+		return "", false
+	}
+	message := v.FieldByName("Message")
+	if !message.IsValid() || message.Kind() != reflect.String {
+		return "", false
+	}
+	return message.String(), true
+}
+
+// setTopString sets key, a string at the top of doc, to value; a doc
+// without it is left as it is.
+func setTopString(doc *yaml.Node, key, value string) {
+	top := doc
+	if top.Kind == yaml.DocumentNode && len(top.Content) > 0 {
+		top = top.Content[0]
+	}
+	if top.Kind != yaml.MappingNode {
+		return
+	}
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		if k, v := top.Content[i], top.Content[i+1]; k.Value == key && v.Kind == yaml.ScalarNode && v.Tag == "!!str" {
+			v.Value = value
+		}
+	}
 }
 
 // blockStyle drops the JSON styling the parser recorded, the braces,

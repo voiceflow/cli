@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// APIToolVariable - Manage an API tool's variables
 type APIToolVariable struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

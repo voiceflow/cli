@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Property - Manage the properties that tag transcripts
 type Property struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

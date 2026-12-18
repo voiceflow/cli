@@ -32,7 +32,8 @@
 // "Compiling the draft…", then "Waiting for the agent…", and nothing of it
 // stays after a turn; a compile over 2 s leaves a muted line saying how long
 // it took. A draft that won't compile stops before anything is sent, with
-// error_type compile_failed.
+// error_type compile_failed. A key that may run conversations but not
+// compile (401 or 403) runs the last build, with a warning, as before.
 //
 // needsRecompile can still come back true, when an edit lands while the turn
 // runs. Then vf compiles again after it and says so, so the next turn, from
@@ -128,14 +129,24 @@ func startTurn(cmd *cobra.Command, s *sdk.VoiceflowSDK, draft bool, projectID, a
 	if compiles {
 		message, hint = compilingMessage, compilingHint
 	}
-	quiet := client.WithoutSpinner(cmd.Context())
+	quiet := ui.WithSpinning(cmd.Context()) // the turn's line is the one spinner
 	w := &turnWait{cmd: cmd, line: spinLine(cmd, message, hint)}
 	w.ctx, w.sent = tracingSent(quiet) // canceled.go: a Ctrl-C says whether the turn went out
 	if !compiles {
 		return w, nil
 	}
 	start := time.Now()
-	if err := compile(quiet, s, projectID, alias); err != nil {
+	if err := compile(quiet, cmd, s, projectID, alias); err != nil {
+		// A key or role can be allowed to run conversations but not to
+		// compile. That shouldn't stop a turn that ran before vf compiled
+		// first, so it runs the last build, as --no-compile would.
+		if status := output.StatusCode(err); status == 401 || status == 403 {
+			w.stop()
+			warn(cmd, "Couldn't compile the draft: "+output.ShortReason(cmd, err)+". This runs its last build, which may not have your latest edits. Add `--no-compile` to skip compiling.")
+			w.line = spinLine(cmd, waitingMessage, waitingHint)
+			w.stopOnce = sync.Once{}
+			return w, nil
+		}
 		w.stop()
 		return nil, compileFailed(cmd, err)
 	}
@@ -180,7 +191,7 @@ func compileAfterStaleSend(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operati
 	return func() error {
 		const stale = "This turn ran the build from before an edit made during it."
 		ctx := client.WithSpinnerMessage(cmd.Context(), compilingMessage)
-		if err := compile(ctx, s, req.ProjectID, req.EnvironmentAlias); err != nil {
+		if err := compile(ctx, cmd, s, req.ProjectID, req.EnvironmentAlias); err != nil {
 			// The turn ran and printed: failing now would read as a send
 			// that didn't happen, and invite sending it again.
 			warn(cmd, stale+" vf couldn't compile the draft after it ("+compileError(cmd, err)+"), so your next turn compiles it first.")
@@ -191,16 +202,21 @@ func compileAfterStaleSend(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operati
 	}
 }
 
-func compile(ctx context.Context, s *sdk.VoiceflowSDK, projectID, alias string) error {
-	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, operations.WithSkipDeserialization())
+// compile compiles the draft of alias in projectID with the options cmd's
+// own request goes with, --header among them, so a gateway that needs a
+// header lets it through too. cmd has checked them (output.PrepareCallOpts).
+func compile(ctx context.Context, cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
+	opts, _ := output.PrepareCallOpts(cmd)
+	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, append(opts, operations.WithSkipDeserialization())...)
 	return err
 }
 
 // compileFailed explains a compile that failed: nothing was sent, and
 // --no-compile runs the last build instead. An answer from the API that
 // isn't about the credential or the IDs is the draft not compiling:
-// error_type compile_failed, exit 1. A 401 or 404 keeps its own type and
-// exit code (3, 4), since the fix is the same as for any other command.
+// error_type compile_failed, exit 1. A 404 keeps its own type and exit
+// code (4), since the fix is the same as for any other command; a 401 or
+// 403 doesn't stop the turn (startTurn).
 func compileFailed(cmd *cobra.Command, err error) error {
 	if canceled(err) {
 		return nothingSent(cmd, err) // canceled.go: a Ctrl-C during the compile sent nothing

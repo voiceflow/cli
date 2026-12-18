@@ -32,7 +32,6 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
-	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/ui"
 )
 
@@ -48,7 +47,11 @@ func wrapHelp(root *cobra.Command) {
 	help := root.HelpFunc()
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		out := cmd.OutOrStdout()
-		writeWrapped(out, helpWidth(out), func(w io.Writer) {
+		width := 0
+		if !agentModeAsked(cmd.Flag("agent-mode")) { // globalflags.go: --help comes before --agent-mode is applied
+			width = helpWidth(out)
+		}
+		writeWrapped(out, width, func(w io.Writer) {
 			cmd.SetOut(w)
 			defer cmd.SetOut(out)
 			help(cmd, args)
@@ -57,10 +60,11 @@ func wrapHelp(root *cobra.Command) {
 }
 
 // helpWidth is the width to wrap help written to w at: the terminal's, or
-// 0 for a pipe and in agent mode. Tests stand in a terminal's width here.
+// 0 for a pipe. Help for an agent isn't wrapped either (wrapHelp). Tests
+// stand in a terminal's width here.
 var helpWidth = func(w io.Writer) int {
 	f, ok := w.(interface{ Fd() uintptr })
-	if !ok || !term.IsTerminal(int(f.Fd())) || output.IsAgentMode() {
+	if !ok || !term.IsTerminal(int(f.Fd())) {
 		return 0
 	}
 	return ui.TerminalWidth(w)

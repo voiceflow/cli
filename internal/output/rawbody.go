@@ -10,7 +10,9 @@
 package output
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -33,6 +35,34 @@ func readRawBody(res interface{}) ([]byte, error) {
 		return nil, nil
 	}
 	return raw, nil
+}
+
+// peekRawBody parses the response's unread body as JSON, and puts the body
+// back as it read it, error and all, for readRawBody. It is nil when there
+// is no unread body, or it isn't JSON.
+func peekRawBody(res interface{}) interface{} {
+	httpRes := extractHTTPResponse(res)
+	if httpRes == nil || httpRes.Body == nil {
+		return nil
+	}
+	raw, err := io.ReadAll(httpRes.Body)
+	httpRes.Body.Close()
+	httpRes.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), failingReader{err}))
+	var v interface{}
+	if err != nil || json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	return v
+}
+
+// failingReader ends a read with err, or io.EOF when err is nil.
+type failingReader struct{ err error }
+
+func (r failingReader) Read([]byte) (int, error) {
+	if r.err == nil {
+		return 0, io.EOF
+	}
+	return 0, r.err
 }
 
 // cutOff is whether err ended a read early: a deadline, a cancel or a

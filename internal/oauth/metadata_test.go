@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -32,6 +33,36 @@ func TestMetadataURL(t *testing.T) {
 
 	if _, err := metadataURL("not-a-url"); err == nil {
 		t.Error("expected an error for an issuer that is not an absolute URL")
+	}
+	if _, err := metadataURL("http://auth-api.voiceflow.com"); err == nil {
+		t.Error("expected an error for an http issuer")
+	}
+}
+
+func TestRequireSecure(t *testing.T) {
+	allowed := []string{
+		"https://auth-api.voiceflow.com",
+		"http://127.0.0.1:8080",
+		"http://localhost:3000/token",
+		"http://[::1]:8080",
+	}
+	for _, raw := range allowed {
+		if err := requireSecure("issuer", raw); err != nil {
+			t.Errorf("requireSecure(%q): %v, want it allowed", raw, err)
+		}
+	}
+
+	rejected := []string{
+		"http://auth-api.voiceflow.com",
+		"http://localhost.example.com",
+		"http://10.0.0.1",
+		"ftp://auth-api.voiceflow.com",
+		"/relative/token",
+	}
+	for _, raw := range rejected {
+		if err := requireSecure("issuer", raw); err == nil {
+			t.Errorf("requireSecure(%q) succeeded, want an error", raw)
+		}
 	}
 }
 
@@ -101,6 +132,57 @@ func TestDiscoverRejectsAMismatchedIssuer(t *testing.T) {
 	if _, err := fetchMetadata(context.Background(), server.Client(), server.URL); err == nil ||
 		!strings.Contains(err.Error(), "is for issuer") {
 		t.Errorf("fetchMetadata error = %v, want the issuer mismatch rejected", err)
+	}
+}
+
+func TestDiscoverRejectsACleartextEndpoint(t *testing.T) {
+	// The issuer is on loopback, but a non-loopback http endpoint would still
+	// carry codes or tokens in cleartext.
+	for _, field := range []string{"authorization_endpoint", "token_endpoint", "registration_endpoint"} {
+		t.Run(field, func(t *testing.T) {
+			var issuer string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				doc := map[string]string{
+					"issuer":                 issuer,
+					"authorization_endpoint": issuer + "/authorize",
+					"token_endpoint":         issuer + "/token",
+					"registration_endpoint":  issuer + "/register",
+				}
+				doc[field] = "http://auth.example.com/" + field
+				w.Header().Set("Content-Type", "application/json")
+				json.NewEncoder(w).Encode(doc)
+			}))
+			defer server.Close()
+			issuer = server.URL
+
+			if _, err := fetchMetadata(context.Background(), server.Client(), issuer); err == nil ||
+				!strings.Contains(err.Error(), "must use https") {
+				t.Errorf("fetchMetadata error = %v, want the http %s rejected", err, field)
+			}
+		})
+	}
+}
+
+func TestDiscoverRefusesARedirectToCleartext(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://auth.example.com"+r.URL.Path, http.StatusFound)
+	}))
+	defer server.Close()
+
+	client := &http.Client{CheckRedirect: secureRedirects}
+	if _, err := fetchMetadata(context.Background(), client, server.URL); err == nil ||
+		!strings.Contains(err.Error(), "must use https") {
+		t.Errorf("fetchMetadata error = %v, want the redirect to http refused", err)
+	}
+}
+
+func TestSecureRedirectsKeepsARedirectLimit(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "https://auth.test/next", nil)
+	if err := secureRedirects(req, make([]*http.Request, 10)); err == nil {
+		t.Error("expected the 11th redirect to be refused")
+	}
+	if err := secureRedirects(req, make([]*http.Request, 9)); err != nil {
+		t.Errorf("secureRedirects: %v, want an https hop under the limit allowed", err)
 	}
 }
 

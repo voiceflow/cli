@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/voiceflow/cli/internal/output"
 )
 
@@ -85,6 +87,24 @@ func TestTheDocumentTableNamesEachFolder(t *testing.T) {
 			t.Errorf("didn't keep the IDs:\n%s", out)
 		}
 	})
+}
+
+// At a terminal the table is `document list`'s default view, and it names
+// the folders as -o table does.
+func TestTheDefaultDocumentTableNamesEachFolder(t *testing.T) {
+	saved := output.TableAtATerminal
+	output.TableAtATerminal = func(cmd *cobra.Command) bool {
+		return cmd.CommandPath() == "vf document list" && output.ForAPerson(cmd)
+	}
+	t.Cleanup(func() { output.TableAtATerminal = saved })
+	url, seen := bodyServer(t, map[string]string{"/v1/stable/document": folderedDocs, "/v1/stable/document-folder": folders})
+	out, err := runMode(t, url, false, "document", "list", "-p", "p1", "-e", "main")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "FAQ/Billing") || strings.Contains(out, "FOLDER ID") || len(seen()) != 2 {
+		t.Errorf("%d requests, and printed:\n%s", len(seen()), out)
+	}
 }
 
 // After `document folder create`, Next says how to move a document into the

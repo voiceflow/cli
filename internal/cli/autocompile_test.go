@@ -301,8 +301,10 @@ func TestACompileAfterTheTurnThatFailsOnlyWarns(t *testing.T) {
 }
 
 // A draft that won't compile stops the turn before it spends credits: the
-// compile's error, nothing sent, error_type compile_failed and exit 1. A 401
-// or 404 is the credential or the IDs, and keeps its own type and code.
+// compile's error, nothing sent, error_type compile_failed and exit 1. A 404
+// is the IDs, and keeps its own type and code. (A 401 or 403 is a key that
+// may not compile, which runs the last build instead:
+// TestAKeyThatCantCompileRunsTheLastBuild.)
 func TestADraftThatWontCompileSendsNothing(t *testing.T) {
 	for _, c := range []struct {
 		status   int
@@ -312,7 +314,6 @@ func TestADraftThatWontCompileSendsNothing(t *testing.T) {
 		{400, "compile_failed", output.ExitFailure},
 		{422, "compile_failed", output.ExitFailure},
 		{500, "compile_failed", output.ExitFailure},
-		{401, "authentication_error", output.ExitAuth},
 		{404, "not_found", output.ExitNotFound},
 	} {
 		for _, args := range [][]string{
@@ -427,4 +428,56 @@ func runMode2(t *testing.T, url string, agent bool, args ...string) (stdout, std
 	root.SetArgs(append(args, mode, "--no-interactive"))
 	err = renderError(root.ExecuteC()) // as main does
 	return out.String(), errOut.String(), err
+}
+
+// A key that may run conversations but not compile still runs them, on the
+// last build, and is told how to stop vf trying: a send and a script alike.
+func TestAKeyThatCantCompileRunsTheLastBuild(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		for _, args := range [][]string{
+			{"run-script", "-m", `["hi"]`, "-p", "p1", "-e", "main"},
+			{"send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi"},
+		} {
+			url, requests := conversationServer(t, status, script)
+			out, err := runConversation(t, url, args...)
+			if err != nil {
+				t.Fatalf("%d %s: %v\n%s", status, args[0], err, out)
+			}
+			if !strings.Contains(out, "Couldn't compile the draft") || !strings.Contains(out, "last build") || !strings.Contains(out, "--no-compile") {
+				t.Errorf("%d %s: no warning that it ran the last build, or how to skip compiling:\n%s", status, args[0], out)
+			}
+			if got := strings.Join(requests(), " "); got != "compile conversation" {
+				t.Errorf("%d %s: requests = %q, want %q", status, args[0], got, "compile conversation")
+			}
+		}
+	}
+}
+
+// vf's compile carries --header as the turn does: a gateway that needs a
+// header would refuse it otherwise.
+func TestTheCompileCarriesHeader(t *testing.T) {
+	var mu sync.Mutex
+	without := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		mu.Lock()
+		if r.Header.Get("X-Gate") != "open" {
+			without = append(without, r.Method+" "+r.URL.Path)
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/compile") {
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+			return
+		}
+		io.WriteString(w, freshTurn)
+	}))
+	t.Cleanup(srv.Close)
+	out, err := runConversation(t, srv.URL, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi", "-H", "X-Gate: open")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(without) > 0 {
+		t.Errorf("sent without --header: %v", without)
+	}
 }

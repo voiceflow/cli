@@ -40,6 +40,9 @@ func fixedLine(root *cobra.Command, wrong, fix string) string {
 		return ""
 	}
 	flags := copyFlags(cmd)
+	if strings.HasPrefix(fix, "-") && hasUnknownFlag(flags, rest) {
+		return ""
+	}
 	if flags.Parse(rest) != nil {
 		return ""
 	}
@@ -56,9 +59,10 @@ func fixedLine(root *cobra.Command, wrong, fix string) string {
 			fits = false // `tool get -t <id>` meant --tool-id, not --type
 		}
 		// The global flags typed are left out, as a missing-flag hint
-		// leaves them out, but for the one fixed: `--jqq .` is `--jq .`.
-		if local.Lookup(f.Name) != nil || fixed {
-			line = append(line, givenFlag(f)...)
+		// leaves them out, but for the one fixed (`--jqq .` is `--jq .`)
+		// and keptGlobals, which decide whether it writes and where.
+		if local.Lookup(f.Name) != nil || fixed || slices.Contains(keptGlobals, f.Name) {
+			line = append(line, givenFlagOf(cmd, f)...)
 		}
 	})
 	if !fits {
@@ -68,6 +72,32 @@ func fixedLine(root *cobra.Command, wrong, fix string) string {
 		line = append(line, shellWord(arg))
 	}
 	return strings.Join(line, " ")
+}
+
+// hasUnknownFlag reports whether rest has a flag flags doesn't know. When a
+// misspelt flag is fixed, the command is the one typed, so another flag it
+// doesn't know is a second typo, which the parse would skip with its value:
+// `vf secret create -p X --nmae KEY --vlaue v` would suggest a line without
+// the name. Then there is no whole line to offer. (When the command is the
+// fix, the flags the command it names doesn't take are left out by design.)
+func hasUnknownFlag(flags *pflag.FlagSet, rest []string) bool {
+	for _, w := range rest {
+		if w == "--" {
+			return false
+		}
+		if !strings.HasPrefix(w, "-") || w == "-" {
+			continue
+		}
+		name, _, _ := strings.Cut(strings.TrimLeft(w, "-"), "=")
+		if strings.HasPrefix(w, "--") || len(name) > 1 {
+			if flags.Lookup(name) == nil {
+				return true
+			}
+		} else if flags.ShorthandLookup(name) == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // copyFlags is a flag set with a flag for each of cmd's, its own and those

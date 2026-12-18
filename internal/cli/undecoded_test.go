@@ -82,3 +82,26 @@ func TestAWriteVfCantDecodeStillFails(t *testing.T) {
 		t.Errorf("exit %d\n%s", output.ExitCode(err), stderr)
 	}
 }
+
+// A read whose exit code judges its answer still fails when vf can't decode
+// it: printed as sent, `document get --wait` on a failed document, or a test
+// wait on failed runs, would exit 0.
+func TestAWaitVfCantDecodeStillFails(t *testing.T) {
+	for _, c := range []struct {
+		body string
+		args []string
+	}{
+		{`{"document":{"id":5,"status":{"type":"ERROR","data":"unsupported"}}}`,
+			[]string{"document", "get", "--document-id", "d1", "-p", "p1", "-e", "main", "--wait", "--max-wait", "1s"}},
+		{`{"done":"yes","runs":[{"runID":"r1","status":"failed"}]}`,
+			[]string{"test", "run", "wait", "-p", "p1", "-e", "main", "-r", "r1"}},
+		{`{"bulkID":5,"done":true,"counts":{"failed":1}}`,
+			[]string{"test", "run", "wait-suite", "-p", "p1", "-e", "main", "-b", "b1"}},
+	} {
+		url := servingAnswer(t, http.StatusOK, c.body)
+		_, stderr, err := runArgs(t, url, false, c.args...)
+		if err == nil {
+			t.Errorf("%v: exit 0 on an answer vf can't read\n%s", c.args, stderr)
+		}
+	}
+}

@@ -33,19 +33,19 @@ func (e *StableAnalyticsQueryObjectiveMetricsRequestVersionScope) UnmarshalJSON(
 	}
 }
 
-type Interface string
+type StableAnalyticsQueryObjectiveMetricsRequestInterface string
 
 const (
-	InterfacePhone   Interface = "phone"
-	InterfaceWebchat Interface = "webchat"
-	InterfaceAPI     Interface = "api"
-	InterfaceSms     Interface = "sms"
+	StableAnalyticsQueryObjectiveMetricsRequestInterfacePhone   StableAnalyticsQueryObjectiveMetricsRequestInterface = "phone"
+	StableAnalyticsQueryObjectiveMetricsRequestInterfaceWebchat StableAnalyticsQueryObjectiveMetricsRequestInterface = "webchat"
+	StableAnalyticsQueryObjectiveMetricsRequestInterfaceAPI     StableAnalyticsQueryObjectiveMetricsRequestInterface = "api"
+	StableAnalyticsQueryObjectiveMetricsRequestInterfaceSms     StableAnalyticsQueryObjectiveMetricsRequestInterface = "sms"
 )
 
-func (e Interface) ToPointer() *Interface {
+func (e StableAnalyticsQueryObjectiveMetricsRequestInterface) ToPointer() *StableAnalyticsQueryObjectiveMetricsRequestInterface {
 	return &e
 }
-func (e *Interface) UnmarshalJSON(data []byte) error {
+func (e *StableAnalyticsQueryObjectiveMetricsRequestInterface) UnmarshalJSON(data []byte) error {
 	var v string
 	if err := json.Unmarshal(data, &v); err != nil {
 		return err
@@ -58,10 +58,10 @@ func (e *Interface) UnmarshalJSON(data []byte) error {
 	case "api":
 		fallthrough
 	case "sms":
-		*e = Interface(v)
+		*e = StableAnalyticsQueryObjectiveMetricsRequestInterface(v)
 		return nil
 	default:
-		return fmt.Errorf("invalid value for Interface: %v", v)
+		return fmt.Errorf("invalid value for StableAnalyticsQueryObjectiveMetricsRequestInterface: %v", v)
 	}
 }
 
@@ -72,7 +72,7 @@ type StableAnalyticsQueryObjectiveMetricsRequest struct {
 	// Restrict the results to published versions: the live version and release history of `projectEnvironmentID`, or of every environment when it is omitted. The server resolves the versions, so the request size does not grow with each publish. Takes precedence over `versionIDs` and `environmentID` when the agent has published versions.
 	VersionScope *StableAnalyticsQueryObjectiveMetricsRequestVersionScope `json:"versionScope,omitzero"`
 	// The channels to filter results by. Defaults to all channels.
-	Interfaces []Interface `json:"interfaces,omitzero"`
+	Interfaces []StableAnalyticsQueryObjectiveMetricsRequestInterface `json:"interfaces,omitzero"`
 	// The ID or alias of the environment to filter results by. Defaults to all environments.
 	EnvironmentAlias *string `json:"environmentAlias,omitzero"`
 }
@@ -116,7 +116,7 @@ func (s *StableAnalyticsQueryObjectiveMetricsRequest) GetVersionScope() *StableA
 	return s.VersionScope
 }
 
-func (s *StableAnalyticsQueryObjectiveMetricsRequest) GetInterfaces() []Interface {
+func (s *StableAnalyticsQueryObjectiveMetricsRequest) GetInterfaces() []StableAnalyticsQueryObjectiveMetricsRequestInterface {
 	if s == nil {
 		return nil
 	}

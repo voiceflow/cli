@@ -20,9 +20,10 @@ import (
 
 func atATerminal(t *testing.T) {
 	t.Helper()
-	was := announces
+	was, wasOut := announces, printsToATerminal
 	announces = func(*cobra.Command) bool { return true }
-	t.Cleanup(func() { announces = was })
+	printsToATerminal = func(*cobra.Command) bool { return true }
+	t.Cleanup(func() { announces, printsToATerminal = was, wasOut })
 }
 
 // A create without --wait ends by saying what it added, its status, and how
@@ -178,6 +179,12 @@ func TestAnUpdateWaitShowsTheOutcomeNotTheStaleMessage(t *testing.T) {
 	if shown, ok := finalStatus(cmd, res, ready).(*updatedDocumentResponse); !ok || shown.Result != nil {
 		t.Errorf("at a terminal nothing but the outcome line should print, got %#v", shown)
 	}
+
+	// `> result.txt` at a terminal: the file gets the answer.
+	printsToATerminal = func(*cobra.Command) bool { return false }
+	if shown, ok := finalStatus(cmd, res, ready).(*updatedDocumentResponse); !ok || shown.Result == nil || shown.Result.Status.Type != components.KnowledgeBaseDocumentStatusSuccess {
+		t.Errorf("with stdout redirected the answer should print with its final status, got %#v", shown)
+	}
 }
 
 // A field added to a raw answer goes last; every other byte stays.
@@ -207,6 +214,24 @@ func TestReplaceStatusKeepsEveryOtherByte(t *testing.T) {
 	}
 	if _, ok := replaceStatus([]byte(`{"message":"x"}`), []byte(`{}`)); ok {
 		t.Error("an answer with no document has no status to replace")
+	}
+}
+
+// A decoded answer's body gets the status too: -o yaml prints the body, so it
+// said PENDING for a document --wait saw finish.
+func TestSetStatusChangesTheBodyOfADecodedAnswer(t *testing.T) {
+	raw := `{"document":{"id":"d1","status":{"type":"PENDING"}}}`
+	res := &operations.StableDocumentControllerCreateTextResponse{
+		HTTPMeta:               components.HTTPMetadata{Response: &http.Response{Body: io.NopCloser(strings.NewReader(raw))}},
+		StableDocumentResponse: &components.StableDocumentResponse{Document: components.StableDocument{ID: "d1"}},
+	}
+	setStatus(res, components.KBDocumentStatus{Type: "SUCCESS"})
+	body, _ := io.ReadAll(res.HTTPMeta.Response.Body)
+	if !strings.Contains(string(body), `"status":{"type":"SUCCESS"}`) {
+		t.Errorf("the body still says %s", body)
+	}
+	if res.StableDocumentResponse.Document.Status.Type != "SUCCESS" {
+		t.Errorf("the decoded answer says %v", res.StableDocumentResponse.Document.Status.Type)
 	}
 }
 

@@ -29,11 +29,12 @@ import (
 // the create, doesn't take is one withScope can't add, so it is here too:
 // `phone-number get` needs the --workspace-id that `phone-number create`
 // gave in its body.
-func alsoNeeded(made, next *cobra.Command, idFlag string, obj map[string]interface{}) string {
+func alsoNeeded(made, next *cobra.Command, idFlag string, obj map[string]interface{}, line string) string {
 	var add strings.Builder
+	given := strings.Fields(line)
 	next.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		required := f.Annotations["speakeasy:required"]
-		if f.Hidden || len(required) == 0 || required[0] != "true" || f.Name == idFlag {
+		if f.Hidden || len(required) == 0 || required[0] != "true" || f.Name == idFlag || slices.Contains(given, "--"+f.Name) {
 			return
 		}
 		if slices.Contains(scopeFlags, f.Name) && (made.Flags().Lookup(f.Name) != nil || session.Active()) {

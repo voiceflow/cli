@@ -75,3 +75,19 @@ func TestMarkdownLeavesCodeAndLoneStarsAlone(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// Closing #s after a space are markdown's; a # on the last word is the
+// heading's own.
+func TestMarkdownHeadingKeepsAHashOnItsLastWord(t *testing.T) {
+	for src, want := range map[string]string{
+		"# Use C#":      "Use C#",
+		"## Choose F#":  "Choose F#",
+		"# Role ##":     "Role",
+		"### Steps ###": "Steps",
+		"# Role":        "Role",
+	} {
+		if got := plainLines(mdColored().Markdown(src, 80)); got != want {
+			t.Errorf("%q: got %q, want %q", src, got, want)
+		}
+	}
+}
