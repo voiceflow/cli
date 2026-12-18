@@ -11,8 +11,8 @@ import (
 func InitTurnRoot(parent *cobra.Command) error {
 	var TurnCmd = &cobra.Command{
 		Use:   "turn",
-		Short: "Operations for turn",
-		Long:  "Operations for turn",
+		Short: "Manage the turns of a test conversation",
+		Long:  "Manage the turns of a test conversation",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

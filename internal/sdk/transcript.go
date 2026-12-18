@@ -17,7 +17,9 @@ import (
 	"net/url"
 )
 
+// Transcript - Search, read and delete conversation transcripts
 type Transcript struct {
+	// Manage the properties that tag transcripts
 	Property *Property
 
 	rootSDK          *VoiceflowSDK

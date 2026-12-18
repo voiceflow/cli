@@ -11,8 +11,8 @@ import (
 func InitWorkflowRoot(parent *cobra.Command) error {
 	var WorkflowCmd = &cobra.Command{
 		Use:   "workflow",
-		Short: "Operations for workflow",
-		Long:  "Operations for workflow",
+		Short: "Build workflows: blocks, steps, branches and links",
+		Long:  "Build workflows: blocks, steps, branches and links",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

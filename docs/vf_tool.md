@@ -1,10 +1,10 @@
 ## vf tool
 
-Operations for tool
+Manage the tools an agent and its playbooks use
 
 ### Synopsis
 
-Operations for tool
+Manage the tools an agent and its playbooks use
 
 ```
 vf tool [flags]
@@ -36,7 +36,7 @@ vf tool [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf tool create](vf_tool_create.md)	 - Create tool
 * [vf tool delete](vf_tool_delete.md)	 - Delete tool
 * [vf tool get](vf_tool_get.md)	 - Get tool

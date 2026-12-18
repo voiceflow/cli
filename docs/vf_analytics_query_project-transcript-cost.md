@@ -51,4 +51,4 @@ vf analytics query project-transcript-cost [flags]
 
 ### SEE ALSO
 
-* [vf analytics query](vf_analytics_query.md)	 - Operations for query
+* [vf analytics query](vf_analytics_query.md)	 - Query calls, token use, tool and document use, and topics

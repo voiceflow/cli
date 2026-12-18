@@ -48,4 +48,4 @@ vf analytics query workspace-token-usage [flags]
 
 ### SEE ALSO
 
-* [vf analytics query](vf_analytics_query.md)	 - Operations for query
+* [vf analytics query](vf_analytics_query.md)	 - Query calls, token use, tool and document use, and topics

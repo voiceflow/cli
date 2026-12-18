@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Subscription - Get, estimate and change an organization's subscription
 type Subscription struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

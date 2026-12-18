@@ -11,8 +11,8 @@ import (
 func InitEventRoot(parent *cobra.Command) error {
 	var EventCmd = &cobra.Command{
 		Use:   "event",
-		Short: "Operations for event",
-		Long:  "Operations for event",
+		Short: "Manage the events clients can send to the agent",
+		Long:  "Manage the events clients can send to the agent",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

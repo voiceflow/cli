@@ -45,4 +45,4 @@ vf mcp-tool get [flags]
 
 ### SEE ALSO
 
-* [vf mcp-tool](vf_mcp-tool.md)	 - Operations for mcp-tool
+* [vf mcp-tool](vf_mcp-tool.md)	 - List, inspect and run MCP server tools

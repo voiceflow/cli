@@ -11,8 +11,8 @@ import (
 func InitDocumentFolderRoot(parent *cobra.Command) error {
 	var DocumentFolderCmd = &cobra.Command{
 		Use:   "folder",
-		Short: "Operations for document-folder",
-		Long:  "Operations for document-folder",
+		Short: "Organize knowledge base documents into folders",
+		Long:  "Organize knowledge base documents into folders",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

@@ -29,6 +29,7 @@ workflow:
                 - location: ./openapi.stable.json
             overlays:
                 - location: ./.speakeasy/overlays/optional-literal-flags.yaml
+                - location: ./.speakeasy/overlays/help-text.yaml
             transformations:
                 - filterOperations:
                     operations: StableEnvironmentController_export

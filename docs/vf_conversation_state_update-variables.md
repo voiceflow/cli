@@ -48,4 +48,4 @@ vf conversation state update-variables [flags]
 
 ### SEE ALSO
 
-* [vf conversation state](vf_conversation_state.md)	 - Operations for state
+* [vf conversation state](vf_conversation_state.md)	 - Read and change a user's conversation state

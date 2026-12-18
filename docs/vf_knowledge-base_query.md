@@ -52,4 +52,4 @@ vf knowledge-base query [flags]
 
 ### SEE ALSO
 
-* [vf knowledge-base](vf_knowledge-base.md)	 - Operations for knowledge-base
+* [vf knowledge-base](vf_knowledge-base.md)	 - Query the knowledge base

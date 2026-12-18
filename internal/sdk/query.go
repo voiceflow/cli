@@ -16,6 +16,7 @@ import (
 	"net/http"
 )
 
+// Query calls, token use, tool and document use, and topics
 type Query struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

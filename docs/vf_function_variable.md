@@ -1,10 +1,10 @@
 ## vf function variable
 
-Operations for function-variable
+Manage a function's variables
 
 ### Synopsis
 
-Operations for function-variable
+Manage a function's variables
 
 ```
 vf function variable [flags]
@@ -36,7 +36,7 @@ vf function variable [flags]
 
 ### SEE ALSO
 
-* [vf function](vf_function.md)	 - Operations for function
+* [vf function](vf_function.md)	 - Write, run and manage functions
 * [vf function variable create](vf_function_variable_create.md)	 - Create variable
 * [vf function variable delete](vf_function_variable_delete.md)	 - Delete variable
 * [vf function variable get](vf_function_variable_get.md)	 - Get variable

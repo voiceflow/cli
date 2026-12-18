@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// PhoneNumber - Manage phone numbers and assign them to projects
 type PhoneNumber struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

@@ -11,8 +11,8 @@ import (
 func InitPromptRoot(parent *cobra.Command) error {
 	var PromptCmd = &cobra.Command{
 		Use:   "prompt",
-		Short: "Operations for prompt",
-		Long:  "Operations for prompt",
+		Short: "Manage reusable prompts and their settings",
+		Long:  "Manage reusable prompts and their settings",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

@@ -1,10 +1,10 @@
 ## vf environment
 
-Operations for environment
+Publish, clone, merge and compare environments
 
 ### Synopsis
 
-Operations for environment
+Publish, clone, merge and compare environments
 
 ```
 vf environment [flags]
@@ -36,7 +36,7 @@ vf environment [flags]
 
 ### SEE ALSO
 
-* [vf](vf.md)	 - Realtime: Realtime gateway API service
+* [vf](vf.md)	 - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
 * [vf environment clone](vf_environment_clone.md)	 - Clone environment
 * [vf environment compile](vf_environment_compile.md)	 - Compile environment
 * [vf environment delete](vf_environment_delete.md)	 - Delete environment

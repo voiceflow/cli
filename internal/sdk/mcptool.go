@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// McpTool - List, inspect and run MCP server tools
 type McpTool struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

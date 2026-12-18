@@ -11,8 +11,8 @@ import (
 func InitLimitsRoot(parent *cobra.Command) error {
 	var LimitsCmd = &cobra.Command{
 		Use:   "limits",
-		Short: "Operations for limits",
-		Long:  "Operations for limits",
+		Short: "Check plan limits against current usage",
+		Long:  "Check plan limits against current usage",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

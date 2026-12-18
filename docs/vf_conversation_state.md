@@ -1,10 +1,10 @@
 ## vf conversation state
 
-Operations for state
+Read and change a user's conversation state
 
 ### Synopsis
 
-Operations for state
+Read and change a user's conversation state
 
 ```
 vf conversation state [flags]
@@ -36,7 +36,7 @@ vf conversation state [flags]
 
 ### SEE ALSO
 
-* [vf conversation](vf_conversation.md)	 - Operations for conversation
+* [vf conversation](vf_conversation.md)	 - Talk to an agent: send messages, run scripts
 * [vf conversation state delete](vf_conversation_state_delete.md)	 - Delete state
 * [vf conversation state get](vf_conversation_state_get.md)	 - Get state
 * [vf conversation state update](vf_conversation_state_update.md)	 - Update state

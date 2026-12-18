@@ -44,4 +44,4 @@ vf document list [flags]
 
 ### SEE ALSO
 
-* [vf document](vf_document.md)	 - Operations for document
+* [vf document](vf_document.md)	 - Manage knowledge base documents and sitemaps

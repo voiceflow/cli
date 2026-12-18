@@ -11,8 +11,8 @@ import (
 func InitMessageRoot(parent *cobra.Command) error {
 	var MessageCmd = &cobra.Command{
 		Use:   "message",
-		Short: "Operations for message",
-		Long:  "Operations for message",
+		Short: "Manage reusable messages and their variants",
+		Long:  "Manage reusable messages and their variants",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())

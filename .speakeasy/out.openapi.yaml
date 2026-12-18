@@ -16247,11 +16247,10 @@ paths:
       security:
         - token: []
 info:
-  title: Realtime
-  description: Realtime gateway API service
+  title: vf
+  description: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
   version: 1.0.0
   contact: {}
-tags: []
 servers:
   - url: https://realtime-api.voiceflow.com
 components:
@@ -52566,3 +52565,92 @@ components:
         name:
           type: string
       additionalProperties: false
+tags:
+  - name: agent
+    description: 'Configure the agent''s instructions, prompt and voice'
+  - name: analytics
+    description: 'See how agents are used: calls, tokens, tools'
+  - name: analytics.query
+    description: 'Query calls, token use, tool and document use, and topics'
+  - name: api-tool
+    description: 'Manage API tools: HTTP requests the agent can make'
+  - name: api-tool.variable
+    description: 'Manage an API tool''s variables'
+  - name: billing
+    description: 'Check an organization''s plan, limits and credits'
+  - name: billing.credits
+    description: 'Check and top up an organization''s credits'
+  - name: billing.limits
+    description: 'Check plan limits against current usage'
+  - name: billing.subscription
+    description: 'Get, estimate and change an organization''s subscription'
+  - name: conversation
+    description: 'Talk to an agent: send messages, run scripts'
+  - name: conversation.state
+    description: 'Read and change a user''s conversation state'
+  - name: credits
+    description: 'Check whether a project has credits left to run'
+  - name: document
+    description: 'Manage knowledge base documents and sitemaps'
+  - name: document.folder
+    description: 'Organize knowledge base documents into folders'
+  - name: environment
+    description: 'Publish, clone, merge and compare environments'
+  - name: evaluation
+    description: 'Create and run evaluations that score transcripts'
+  - name: event
+    description: 'Manage the events clients can send to the agent'
+  - name: function
+    description: 'Write, run and manage functions'
+  - name: function.path
+    description: 'Manage a function''s paths'
+  - name: function.variable
+    description: 'Manage a function''s variables'
+  - name: integration
+    description: 'Connect integrations and use their tools'
+  - name: knowledge-base
+    description: 'Query the knowledge base'
+  - name: mcp-server
+    description: 'Manage the MCP servers an agent connects to'
+  - name: mcp-tool
+    description: 'List, inspect and run MCP server tools'
+  - name: message
+    description: 'Manage reusable messages and their variants'
+  - name: persona
+    description: 'Manage personas, sets of preset variable values'
+  - name: phone-number
+    description: 'Manage phone numbers and assign them to projects'
+  - name: playbook
+    description: 'Build playbooks: instructions, tools and exit paths'
+  - name: playbook.path
+    description: 'Manage a playbook''s exit paths'
+  - name: project
+    description: 'Create, list and manage projects'
+  - name: prompt
+    description: 'Manage reusable prompts and their settings'
+  - name: secret
+    description: 'Manage secrets and their values'
+  - name: test
+    description: 'Build and run agent tests'
+  - name: test.check
+    description: 'Manage the checks a test makes'
+  - name: test.folder
+    description: 'List the folders tests are kept in'
+  - name: test.run
+    description: 'Run tests, wait for results and read their logs'
+  - name: test.turn
+    description: 'Manage the turns of a test conversation'
+  - name: tool
+    description: 'Manage the tools an agent and its playbooks use'
+  - name: transcript
+    description: 'Search, read and delete conversation transcripts'
+  - name: transcript.property
+    description: 'Manage the properties that tag transcripts'
+  - name: variable
+    description: 'Manage the variables an agent reads and sets'
+  - name: widget
+    description: 'Configure the web chat widget and get its snippet'
+  - name: workflow
+    description: 'Build workflows: blocks, steps, branches and links'
+  - name: workspace
+    description: 'Create, list and manage workspaces'

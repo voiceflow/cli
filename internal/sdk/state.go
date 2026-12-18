@@ -16,6 +16,7 @@ import (
 	"net/http"
 )
 
+// State - Read and change a user's conversation state
 type State struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration
