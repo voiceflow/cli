@@ -142,12 +142,12 @@ func runSessionGet(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	answer, err := readState(cmd.Context(), s, opts, scope, rec.ID, rec.Version)
+	answer, res, err := readStateAnswer(cmd.Context(), s, opts, scope, rec.ID, rec.Version)
 	if err != nil {
 		return output.Error(cmd, err)
 	}
 	if client.IsDryRun(cmd) {
-		return nil
+		return output.Result(cmd, res) // the request it would send, for -o json and --jq too
 	}
 	if answer == nil {
 		return output.Error(cmd, errors.New("the API has no state for session "+rec.ID))

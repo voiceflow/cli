@@ -235,6 +235,13 @@ func setVariables(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Op
 // {"state":{"stack":…,"variables":…}}, or nil when the API has none: a 404,
 // or a dry run.
 func readState(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, id, version string) (map[string]any, error) {
+	answer, _, err := readStateAnswer(ctx, s, opts, scope, id, version)
+	return answer, err
+}
+
+// readStateAnswer is readState with the response itself, which a dry run's
+// Result prints: the request it would send.
+func readStateAnswer(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Option, scope sessionScope, id, version string) (map[string]any, *operations.StableConversationStateControllerGetResponse, error) {
 	req := operations.StableConversationStateControllerGetRequest{
 		UserID: id, ProjectID: scope.ProjectID, EnvironmentAlias: scope.EnvironmentAlias,
 		Version: operations.StableConversationStateControllerGetVersion(version),
@@ -242,15 +249,15 @@ func readState(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.Optio
 	res, err := s.Conversation.State.Get(ctx, req, rawAnswer(opts)...)
 	if err != nil {
 		if output.StatusCode(err) == 404 {
-			return nil, nil
+			return nil, nil, nil
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	var answer map[string]any
 	if !output.PeekJSON(res.HTTPMeta.Response, &answer) {
-		return nil, nil
+		return nil, res, nil
 	}
-	return answer, nil
+	return answer, res, nil
 }
 
 // stateOf is the state in a state answer.

@@ -743,3 +743,20 @@ func TestASearchThatFailsAfterTheEndSaysTheSessionEnded(t *testing.T) {
 		t.Errorf("stdout %s\nstderr %s", out, errOut)
 	}
 }
+
+// A dry run of session get prints the request it would send, with -o json
+// as everywhere: stdout was empty.
+func TestSessionGetDryRunPrintsTheRequest(t *testing.T) {
+	api := newSessionAPI(t)
+	out, errOut, err := api.session(t.TempDir(), false, "get", "-s", "s-1", "--dry-run", "-o", "json")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	var plan struct {
+		DryRun bool   `json:"dry_run"`
+		Method string `json:"method"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || !plan.DryRun || plan.Method != "GET" {
+		t.Errorf("stdout:\n%s", out)
+	}
+}
