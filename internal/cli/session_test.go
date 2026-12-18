@@ -465,7 +465,7 @@ func TestEndFindsTheSessionsTranscript(t *testing.T) {
 		`{"transcripts":[` + old + `],"returned":1,"hasMore":false}`,
 		`{"transcripts":[` + fresh + `,` + old + `],"returned":2,"hasMore":false}`,
 	}
-	out, errOut, err := api.session(home, true, "end", "-o", "json")
+	out, errOut, err := api.session(home, true, "end", "-s", "s-reused", "-o", "json") // an agent names its session
 	if err != nil {
 		t.Fatalf("%v\n%s", err, errOut)
 	}
@@ -652,5 +652,42 @@ func TestStartWithAnIDOnPublishedAsksFirst(t *testing.T) {
 	api.state = noneState
 	if _, errOut, err := api.session(t.TempDir(), false, start...); err != nil {
 		t.Errorf("nothing going: %v\n%s", err, errOut)
+	}
+}
+
+// The current session is kept per project and environment, not per caller.
+// A person's send without -s goes to the one started last, and -s still
+// reaches an earlier one. An agent, which may run beside others, names its
+// session on every command: without -s it is refused, and nothing is sent.
+func TestTwoSessionsOnOneEnvironment(t *testing.T) {
+	api := newSessionAPI(t)
+	home := t.TempDir()
+	for _, id := range []string{"s-first", "s-second"} {
+		if _, errOut, err := api.session(home, false, "start", "-s", id); err != nil {
+			t.Fatalf("%v\n%s", err, errOut)
+		}
+	}
+	api.requests()
+	if _, errOut, err := api.session(home, false, "send", "hi"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if _, users := api.requests(); users[len(users)-1] != "s-second" {
+		t.Errorf("send without -s went to %v, want the newest", users)
+	}
+	if _, errOut, err := api.session(home, false, "send", "-s", "s-first", "hi"); err != nil {
+		t.Fatalf("%v\n%s", err, errOut)
+	}
+	if _, users := api.requests(); users[len(users)-1] != "s-first" {
+		t.Errorf("send -s s-first went to %v", users)
+	}
+
+	for _, args := range [][]string{{"send", "hi"}, {"get"}, {"update", "--var", "tier=gold"}, {"end"}} {
+		_, errOut, err := api.session(home, true, args...)
+		if code := output.ExitCode(err); code != output.ExitUsage || !strings.Contains(errOut, "needs -s in agent mode") {
+			t.Errorf("agent %v: exit %d, want %d\n%s", args, code, output.ExitUsage, errOut)
+		}
+		if seen, _ := api.requests(); len(seen) != 0 {
+			t.Errorf("agent %v: sent %q", args, seen)
+		}
 	}
 }

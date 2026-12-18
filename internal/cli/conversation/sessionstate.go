@@ -51,6 +51,9 @@ func runSessionUpdate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := mustNameSession(cmd, scope); err != nil { // session.go: agents in parallel share the current one
+		return err
+	}
 	vars, err := variablesOf(cmd)
 	if err != nil {
 		return err
@@ -123,6 +126,9 @@ func runSessionGet(cmd *cobra.Command, args []string) error {
 	}
 	scope, err := scopeOf(cmd, versionMeta)
 	if err != nil {
+		return err
+	}
+	if err := mustNameSession(cmd, scope); err != nil { // session.go: agents in parallel share the current one
 		return err
 	}
 	rec, ok := sessionOf(cmd, scope)

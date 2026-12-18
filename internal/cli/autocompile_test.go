@@ -342,6 +342,9 @@ func TestADraftThatWontCompileSendsNothing(t *testing.T) {
 			{"session", "send", "-p", "p1", "-e", "main", "hi"}, // with no session going, it starts one
 		} {
 			for _, agent := range []bool{false, true} {
+				if agent && args[1] == "send" && args[0] == "session" {
+					continue // an agent names its session with -s, so its send never starts one
+				}
 				name := strings.Join([]string{http.StatusText(c.status), args[0] + " " + args[1], map[bool]string{false: "human", true: "agent"}[agent]}, ", ")
 				t.Run(name, func(t *testing.T) {
 					url, requests := conversationServer(t, c.status, freshTurn)

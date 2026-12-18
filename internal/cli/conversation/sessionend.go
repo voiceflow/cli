@@ -59,6 +59,9 @@ func runSessionEnd(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := mustNameSession(cmd, scope); err != nil { // session.go: agents in parallel share the current one
+		return err
+	}
 	rec, ok := sessionOf(cmd, scope)
 	if !ok {
 		return noSession(cmd, scope)

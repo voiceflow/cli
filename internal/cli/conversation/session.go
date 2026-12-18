@@ -53,7 +53,7 @@ const (
 
 const sessionLong = `Talk to the agent one conversation at a time, as a person would.
 
-'vf session start' begins a fresh conversation, 'vf session send' says the next thing, and 'vf session end' ends it and finds its transcript, for 'vf evaluation run'. vf remembers the session each start began as the current one for its project and environment, so a turn takes only the message. A send with none going starts one.
+'vf session start' begins a fresh conversation, 'vf session send' says the next thing, and 'vf session end' ends it and finds its transcript, for 'vf evaluation run'. vf remembers the session each start began as the current one for its project and environment, so a turn takes only the message. A send with none going starts one. In agent mode, name the session with -s on every command: the current one is shared by everything that runs vf on the environment, so agents working at once would talk in each other's sessions.
 
 The session ID is the conversation's user ID: -s names a session, and -u still works.`
 
@@ -180,6 +180,30 @@ func sessionOf(cmd *cobra.Command, scope sessionScope) (sessions.Session, bool) 
 		s.Version = "draft"
 	}
 	return s, ok
+}
+
+// mustNameSession refuses, in agent mode, a command that would act on the
+// current session because -s names none. The current session is kept per
+// project and environment, not per caller: coding agents that run
+// subagents in parallel each start one, the last becomes current for all,
+// and one's send talked in another's session, and its end ended another's
+// conversation. An agent names its session, from start's answer, every
+// time. A person at one terminal keeps the current one.
+func mustNameSession(cmd *cobra.Command, scope sessionScope) error {
+	if !output.IsAgentMode() || givenSession(cmd) != "" {
+		return nil
+	}
+	x := output.Explanation{
+		Type:  "usage_error",
+		Title: "vf " + cmd.Parent().Name() + " " + cmd.Name() + " needs -s in agent mode",
+		Why: []string{"The current session is shared by everything that runs vf on " + scope.EnvironmentAlias +
+			", so agents working at once would talk in each other's sessions. Nothing was sent."},
+		Next: []string{
+			"Pass the session 'vf session start' answered with: -s <session>",
+			"`vf session start" + session.Scope(scope.ProjectID, scope.EnvironmentAlias) + "` starts one, and says its session",
+		},
+	}
+	return output.Report(cmd, x, output.WithExitCode(errors.New(x.Title), output.ExitUsage))
 }
 
 // noSession explains a command that needs a session when none is going.

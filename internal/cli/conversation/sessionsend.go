@@ -74,6 +74,9 @@ func runSessionSend(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := mustNameSession(cmd, scope); err != nil { // session.go: agents in parallel share the current one
+		return err
+	}
 	message := strings.Join(args, " ")
 	if message == "" && !flagutil.FlagChanged(cmd, actionFlag) && !flagutil.FlagChanged(cmd, buttonFlag) && Chats(cmd) {
 		return chatFromSend(cmd, scope) // sessionchat.go: at a terminal, a chat
