@@ -383,6 +383,40 @@ func TestUpdateAndDeleteUseTheCurrentProject(t *testing.T) {
 	}
 }
 
+// A current environment belongs to the current project. Given another
+// project, a command lists that project's environments instead of sending
+// the current alias to it.
+func TestACurrentEnvironmentIsntUsedForAnotherProject(t *testing.T) {
+	isolatePicks(t)
+	session.Start()
+	t.Cleanup(session.Stop)
+	(&fakePicker{choices: []Choice{{Value: "p1", Name: "Northwind"}, {Value: "p2", Name: "Bot B"}}}).register("project-id", "project")
+	envs := (&fakePicker{choices: []Choice{{Value: "main", Name: "Main"}, {Value: "dev", Name: "Dev"}}}).register("environment-alias", "environment", "project-id")
+	session.Set("project-id", "p1", "Northwind")
+	session.Set("environment-alias", "staging", "Staging")
+
+	s := newSession("agent update", "project-id", "environment-alias")
+	if err := s.cmd.Flags().Set("project-id", "p2"); err != nil {
+		t.Fatal(err)
+	}
+	s.picks["Environment"] = "dev"
+	if _, err := s.fill(fields("environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if flag(s, "environment-alias") != "dev" || len(envs.calls) != 1 || envs.calls[0]["project-id"] != "p2" {
+		t.Errorf("used %q for project p2, listed %v", flag(s, "environment-alias"), envs.calls)
+	}
+
+	// The current project's own command still takes the current environment.
+	same := newSession("agent update", "project-id", "environment-alias")
+	if _, err := same.fill(fields("project-id", "environment-alias")); err != nil {
+		t.Fatal(err)
+	}
+	if flag(same, "environment-alias") != "staging" || len(envs.calls) != 1 {
+		t.Errorf("the current project's environment: got %q", flag(same, "environment-alias"))
+	}
+}
+
 // `use project` picks a project to make current, even when one is.
 func TestPickCurrentPicksAgain(t *testing.T) {
 	isolatePicks(t)
