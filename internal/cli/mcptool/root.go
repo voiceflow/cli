@@ -11,8 +11,8 @@ import (
 func InitMcpToolRoot(parent *cobra.Command) error {
 	var McpToolCmd = &cobra.Command{
 		Use:   "mcp-tool",
-		Short: "List, inspect and run MCP server tools",
-		Long:  "List, inspect and run MCP server tools",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -35,6 +35,10 @@ func InitMcpToolRoot(parent *cobra.Command) error {
 	}
 
 	if err := initExecuteCmd(McpToolCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(McpToolCmd); err != nil {
 		return err
 	}
 
