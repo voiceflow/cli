@@ -65,7 +65,13 @@ func globalFlagsLine(inherited *pflag.FlagSet) string {
 // answers --help before PersistentPreRunE applies --agent-mode, so the flag
 // is read here; without it, the mode the environment gave.
 func agentHelp(inherited *pflag.FlagSet) bool {
-	if f := inherited.Lookup("agent-mode"); f != nil && f.Changed {
+	return agentModeAsked(inherited.Lookup("agent-mode"))
+}
+
+// agentModeAsked is --agent-mode, f, when it was given, and otherwise the
+// mode the environment gave.
+func agentModeAsked(f *pflag.Flag) bool {
+	if f != nil && f.Changed {
 		return f.Value.String() == "true"
 	}
 	return output.IsAgentMode()
