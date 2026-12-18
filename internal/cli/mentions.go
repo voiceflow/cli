@@ -139,7 +139,7 @@ func plainMentions(cmd *cobra.Command, flags []string) error {
 // backticks. A create or a patch run again would write its text twice
 // (output/strictagain.go), so for one it says so.
 func plainMentionsNext(cmd *cobra.Command) string {
-	if strings.HasPrefix(cmd.Name(), "update") {
+	if output.RewritesInPlace(cmd) { // an update, a replace or a set writes over what it wrote
 		return "Put each name in backticks in place of its / or @, then save the text again"
 	}
 	return "Put each name in backticks in place of its / or @ with a patch or an update. Don't run this command again: it would write the text a second time"

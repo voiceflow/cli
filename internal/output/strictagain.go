@@ -51,6 +51,14 @@ import (
 // writes again in full.
 const maxRetyped = 300
 
+// RewritesInPlace is whether running cmd again writes its text over what
+// it wrote, rather than a second time: an update, a replace or a set. Run
+// again after the text is fixed, it binds its tokens.
+func RewritesInPlace(cmd *cobra.Command) bool {
+	name := cmd.Name()
+	return strings.HasPrefix(name, "update") || strings.HasPrefix(name, "replace") || strings.HasPrefix(name, "set")
+}
+
 // writeAgain is the rest of --strict's Next lines after the commands that
 // create what a's references name, when running cmd again would write its
 // text twice; nil for an update, which writes it over itself. fix is
@@ -58,7 +66,7 @@ const maxRetyped = 300
 // create or a tool to attach.
 func writeAgain(cmd *cobra.Command, res interface{}, a unboundAnswer, fix bool) []string {
 	name := cmd.Name()
-	if cmd.Parent() == nil || strings.HasPrefix(name, "update") {
+	if cmd.Parent() == nil || RewritesInPlace(cmd) {
 		return nil
 	}
 	if field, ok := strings.CutPrefix(name, "patch-"); ok {
