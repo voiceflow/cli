@@ -34,7 +34,7 @@ func IsInteractive(cmd *cobra.Command) bool {
 	if output.IsAgentMode() {
 		return false
 	}
-	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
+	return atTerminal() // optionalfields.go: a var, so a test can run the form as at a terminal
 }
 
 // ShouldPrompt returns true when the command should auto-prompt for missing
@@ -163,7 +163,7 @@ func fieldsToAsk(cmd *cobra.Command, meta []flagutil.FlagMeta) (required, option
 		if isValueResolved(cmd, m) || (!m.Required && !offers) {
 			continue
 		}
-		field, binding := buildFormField(m)
+		field, binding := buildFormField(formMeta(cmd, m)) // optionalfields.go: help's words, and what the field takes
 		info := fieldInfo{field: field, binding: binding, name: flagDisplayName(m)}
 		if m.Required {
 			required = append(required, info)
@@ -294,53 +294,8 @@ func PromptAndSetFlags(cmd *cobra.Command, meta []flagutil.FlagMeta) error {
 		}
 	}
 
-	// Offer to fill in optional fields
-	if len(optional) > 0 {
-		fillOptional := false
-
-		// Build a description listing what optional fields are available
-		var optNames []string
-		for _, f := range optional {
-			optNames = append(optNames, f.name)
-		}
-		optList := strings.Join(optNames, ", ")
-
-		confirmForm := huh.NewForm(huh.NewGroup(
-			huh.NewConfirm().
-				Title(fmt.Sprintf("Fill in %d optional field(s)?", len(optional))).
-				Description(optList).
-				Value(&fillOptional),
-		)).
-			WithWidth(width).
-			WithTheme(theme).
-			WithShowHelp(false)
-		confirmForm = escCancels(confirmForm) // esccancel.go: Esc cancels it, as Ctrl-C does
-
-		if err := confirmForm.Run(); err != nil {
-			return fmt.Errorf("interactive prompt: %w", err)
-		}
-
-		if fillOptional {
-			for _, f := range optional {
-				optForm := huh.NewForm(huh.NewGroup(f.field)).
-					WithWidth(width).
-					WithTheme(theme).
-					WithShowHelp(false)
-				optForm = escCancels(optForm) // esccancel.go: Esc cancels it, as Ctrl-C does
-
-				if err := optForm.Run(); err != nil {
-					return fmt.Errorf("interactive prompt: %w", err)
-				}
-			}
-
-			bindings := make([]flagBinding, len(optional))
-			for i, f := range optional {
-				bindings[i] = f.binding
-			}
-			if err := applyBindings(cmd, bindings); err != nil {
-				return err
-			}
-		}
+	if err := fillOptional(cmd, meta, optional, theme, width); err != nil { // optionalfields.go: an update given nothing starts on its fields, text first
+		return err
 	}
 
 	return nil
@@ -377,7 +332,7 @@ func applyBindings(cmd *cobra.Command, bindings []flagBinding) error {
 // buildFormField creates a huh form field and its value binding for a FlagMeta entry.
 func buildFormField(m flagutil.FlagMeta) (huh.Field, flagBinding) {
 	title := flagDisplayName(m)
-	desc := fitDescription(flagDescription(m)) // formwrap.go: breaks between words, not at a flag's hyphen
+	desc := fitDescription(formDescription(m)) // formwrap.go: breaks between words, not at a flag's hyphen; optionalfields.go: "enter skips"
 
 	switch m.Kind {
 	case flagutil.FlagKindBool:
@@ -433,7 +388,7 @@ func buildFormField(m flagutil.FlagMeta) (huh.Field, flagBinding) {
 		placeholder := m.DefaultStr
 		field := huh.NewText().
 			Title(title).
-			Description(desc + " (JSON)").
+			Description(desc). // optionalfields.go: formMeta says what it takes
 			Placeholder(placeholder).
 			Value(&val)
 		if m.Required {
@@ -505,7 +460,7 @@ func buildFormField(m flagutil.FlagMeta) (huh.Field, flagBinding) {
 		val := ""
 		field := huh.NewInput().
 			Title(title).
-			Description(desc + " (comma-separated)").
+			Description(desc). // optionalfields.go: formMeta says how to give several
 			Value(&val)
 		if m.Required {
 			field = field.Validate(func(s string) error {
@@ -543,7 +498,7 @@ func buildFormField(m flagutil.FlagMeta) (huh.Field, flagBinding) {
 		val := ""
 		field := huh.NewText().
 			Title(title).
-			Description(desc + " (JSON)").
+			Description(desc). // optionalfields.go: formMeta says what it takes
 			Value(&val)
 		return field, flagBinding{flagName: m.FlagName, kind: m.Kind, strVal: &val, optional: m.Optional}
 

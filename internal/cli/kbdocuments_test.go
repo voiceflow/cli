@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/voiceflow/cli/internal/cmdcheck"
 	"github.com/voiceflow/cli/internal/prompt"
 )
 
@@ -22,6 +23,25 @@ func TestKnowledgeBaseHelpSaysHowToAddDocuments(t *testing.T) {
 				t.Errorf("%s --help: missing %q in:\n%s", name, want, help)
 			}
 		}
+	}
+
+	// Each line runs as written: `vf document create-text --file faq.md`
+	// stopped at "needs --project-id and --environment-alias" (round-6
+	// sweep, fix-verifier:N3).
+	root := testRoot(t)
+	kb := find(t, root, "knowledge-base")
+	lines := 0
+	for _, line := range strings.Split(kb.Long, "\n") {
+		if line = strings.TrimSpace(line); strings.HasPrefix(line, "vf ") {
+			lines++
+			// --csv gives create-table its --schema too.
+			if problems := cmdcheck.Check(root, line, cmdcheck.Options{Complete: true, Derived: []string{"schema"}}); len(problems) > 0 {
+				t.Errorf("%s: %v", line, problems)
+			}
+		}
+	}
+	if lines != 4 {
+		t.Errorf("checked %d lines, want the 4 that add and list documents", lines)
 	}
 }
 

@@ -36,6 +36,7 @@ func initCreateCmd(parent *cobra.Command) error {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
+	sayHowToAddATurn(cmd) // firstturn.go: Next adds the test's first turn
 	parent.AddCommand(cmd)
 	return nil
 }

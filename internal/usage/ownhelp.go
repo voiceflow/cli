@@ -12,8 +12,8 @@
 // appeared nowhere.
 //
 // So when --usage is asked for, each command's line takes the command's
-// summary, and each flag's line its help and shorthand, from the command
-// tree as it stands: the flags --help shows. A flag vf hides or no longer
+// summary, and each flag's line its help, shorthand and default, from the
+// command tree as it stands: the flags --help shows. A flag vf hides or no longer
 // has is left out, and one vf added that the schema lacks is added.
 
 package usage
@@ -55,14 +55,17 @@ var (
 )
 
 // withOwnHelp gives schema, cmd's --usage, the summaries and flags of the
-// commands as they stand (see the top of this file).
+// commands as they stand (see the top of this file), and the subcommands
+// (livetree.go).
 func withOwnHelp(cmd *cobra.Command, schema string) string {
 	type block struct {
 		cmd    *cobra.Command
 		indent string
-		has    map[string]bool
+		has    map[string]bool // its flags the schema has
+		kids   map[string]bool // its subcommands the schema has
 	}
 	var stack []block
+	rootKids := map[string]bool{}
 	// resolve is the command a cmd line names: the first line of a
 	// command's own schema is the command; the root's lines are its
 	// children.
@@ -75,13 +78,34 @@ func withOwnHelp(cmd *cobra.Command, schema string) string {
 		}
 		return subcommand(cmd, name)
 	}
+	// noteKid notes that the schema has the subcommand name of the
+	// command whose lines these are, and reports whether the line is a
+	// subcommand's, not the first line of a command's own schema.
+	noteKid := func(name string) bool {
+		switch {
+		case len(stack) > 0:
+			stack[len(stack)-1].kids[name] = true
+		case !cmd.HasParent():
+			rootKids[name] = true
+		default:
+			return false
+		}
+		return true
+	}
 	// The root's schema opens with vf's own flags, the global ones; those
 	// it lacks go after them, before the first command.
 	globals := map[string]bool{}
 	addGlobals := !cmd.HasParent()
+	skip, skipping := "", false // a block left out, by its indent, while in it
 	lines := strings.Split(schema, "\n")
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
+		if skipping {
+			if m := usageCloseLine.FindStringSubmatch(line); m != nil && m[1] == skip {
+				skipping = false
+			}
+			continue
+		}
 		if addGlobals && len(stack) == 0 && (usageCmdLine.MatchString(line) || usageLeafLine.MatchString(line)) {
 			cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
 				if !f.Hidden && f.Name != "help" && !globals["--"+f.Name] {
@@ -92,13 +116,22 @@ func withOwnHelp(cmd *cobra.Command, schema string) string {
 		}
 		if m := usageCmdLine.FindStringSubmatch(line); m != nil {
 			c := resolve(m[2])
+			if noteKid(m[2]) && c != nil && !Listed(c) { // livetree.go: one the tree hides is left out
+				skip, skipping = m[1], true
+				continue
+			}
 			if c != nil {
 				line = replaceHelp(line, SummaryOf(c))
 			}
-			stack = append(stack, block{cmd: c, indent: m[1], has: map[string]bool{}})
+			stack = append(stack, block{cmd: c, indent: m[1], has: map[string]bool{}, kids: map[string]bool{}})
 		} else if m := usageLeafLine.FindStringSubmatch(line); m != nil {
-			if c := resolve(m[2]); c != nil {
-				line = replaceHelp(line, SummaryOf(c))
+			c := resolve(m[2])
+			if noteKid(m[2]) && c != nil && !Listed(c) {
+				continue
+			}
+			if c != nil { // livetree.go: with any flags and subcommands it has now
+				out = append(out, liveCmd(c, m[1])...)
+				continue
 			}
 		} else if m := usageFlagLine.FindStringSubmatch(line); m != nil {
 			var owner *cobra.Command // nil: a block vf doesn't know, kept as written
@@ -125,42 +158,92 @@ func withOwnHelp(cmd *cobra.Command, schema string) string {
 						out = append(out, newFlagLine(m[1]+"  ", f))
 					}
 				})
+				out = append(out, missingCmds(top.cmd, top.kids, m[1]+"  ")...) // livetree.go
 			}
 			stack = stack[:len(stack)-1]
 		}
 		out = append(out, line)
 	}
+	if !cmd.HasParent() { // livetree.go: vf's own commands the spec doesn't have
+		end := len(out)
+		for end > 0 && out[end-1] == "" {
+			end--
+		}
+		out = append(out[:end], append(missingCmds(cmd, rootKids, ""), out[end:]...)...)
+	}
 	return strings.Join(out, "\n")
 }
 
-// liveFlagLine is a schema's flag line with f's shorthand and help.
+// liveFlagLine is a schema's flag line with f's shorthand, help and
+// default. The spec's default went stale where vf gave a flag one: `vf
+// conversation send --version-param` defaults to draft, and --usage gave it
+// none, so a flag help no longer calls required looked as if it had to be
+// given.
 func liveFlagLine(line string, f *pflag.Flag) string {
 	line = usageFlagSpec.ReplaceAllStringFunc(line, func(spec string) string {
 		m := usageFlagSpec.FindStringSubmatch(spec)
 		return m[1] + strconv.Quote(flagName(f)+m[2])
 	})
-	return replaceHelp(line, f.Usage)
+	line = replaceHelp(line, f.Usage)
+	head, attrs := line, ""
+	if i := strings.Index(line, ` help="`); i >= 0 { // the attributes after the help
+		if quoted, err := strconv.QuotedPrefix(line[i+len(` help=`):]); err == nil {
+			end := i + len(` help=`) + len(quoted)
+			head, attrs = line[:end], line[end:]
+		}
+	}
+	def, ok := defaultOf(f)
+	switch {
+	case ok && usageDefault.MatchString(attrs):
+		attrs = usageDefault.ReplaceAllLiteralString(attrs, " default="+def)
+	case ok:
+		attrs += " default=" + def
+	case f.Value.Type() == "string": // a text flag with no default has none
+		attrs = usageDefault.ReplaceAllLiteralString(attrs, "")
+	}
+	return head + attrs
+}
+
+// usageDefault is a flag line's default: default="draft", =10 or =#false.
+var usageDefault = regexp.MustCompile(` default=(?:"(?:[^"\\]|\\.)*"|\S+)`)
+
+// defaultOf is f's default as a schema writes it, if it has one: "draft",
+// 10, "5m0s", #false. A number's 0 may only be the type's zero, so it's
+// unknown, and the schema's word stands.
+func defaultOf(f *pflag.Flag) (string, bool) {
+	switch kind := f.Value.Type(); {
+	case kind == "bool":
+		return "#" + strconv.FormatBool(f.DefValue == "true"), true
+	case strings.HasSuffix(kind, "Slice") || strings.HasSuffix(kind, "Array"):
+		return "", false
+	case kind == "string":
+		return strconv.Quote(f.DefValue), f.DefValue != ""
+	case f.DefValue == "" || f.DefValue == "0" || f.DefValue == "0s":
+		return "", false
+	}
+	if _, err := strconv.ParseFloat(f.DefValue, 64); err == nil {
+		return f.DefValue, true
+	}
+	return strconv.Quote(f.DefValue), true
 }
 
 // newFlagLine is the schema line for a flag vf added that the schema lacks.
 func newFlagLine(indent string, f *pflag.Flag) string {
 	spec := flagName(f)
 	kind := f.Value.Type()
+	list := strings.HasSuffix(kind, "Slice") || strings.HasSuffix(kind, "Array")
 	if kind != "bool" {
 		placeholder := strings.NewReplacer("-", "_", ".", "_").Replace(f.Name)
-		if strings.HasSuffix(kind, "Slice") || strings.HasSuffix(kind, "Array") {
+		if list {
 			placeholder += "..."
 		}
 		spec += " <" + placeholder + ">"
 	}
 	line := fmt.Sprintf("%sflag %q help=%q", indent, spec, f.Usage)
-	switch {
-	case kind == "bool":
-		line += " default=#" + strconv.FormatBool(f.DefValue == "true")
-	case strings.HasSuffix(kind, "Slice") || strings.HasSuffix(kind, "Array"):
+	if list {
 		line += " var=#true"
-	case f.DefValue != "" && f.DefValue != "0":
-		line += fmt.Sprintf(" default=%q", f.DefValue)
+	} else if def, ok := defaultOf(f); ok {
+		line += " default=" + def
 	}
 	return line
 }

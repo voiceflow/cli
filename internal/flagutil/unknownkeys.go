@@ -42,6 +42,7 @@ type unknownKey struct {
 // the value data was decoded into, has no field for. source names where
 // data came from: --body, stdin or a JSON flag.
 func warnUnknownKeys(cmd *cobra.Command, source string, data []byte, into reflect.Value) {
+	noteBodyType(cmd, data)
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var node any
@@ -323,3 +324,25 @@ func sortedKeys[V any](m map[string]V) []string {
 	sort.Strings(keys)
 	return keys
 }
+
+// BodyTypeNote is the annotation that holds the "type" of the body a
+// command was given whole, by --body, its file or stdin (BodyType).
+const BodyTypeNote = "vf:body-type"
+
+// noteBodyType notes data's top-level "type", for BodyType.
+func noteBodyType(cmd *cobra.Command, data []byte) {
+	var body struct{ Type string }
+	if json.Unmarshal(data, &body) != nil || body.Type == "" {
+		return
+	}
+	if cmd.Annotations == nil {
+		cmd.Annotations = map[string]string{}
+	}
+	cmd.Annotations[BodyTypeNote] = body.Type
+}
+
+// BodyType is the "type" of the body cmd was given whole, as it was read:
+// from --body's JSON, its file (--body @tool.json) or stdin. A Next line
+// that needs the type of what was written reads it here, since the flag
+// holds only "@tool.json" or "-", and stdin can't be read twice.
+func BodyType(cmd *cobra.Command) string { return cmd.Annotations[BodyTypeNote] }

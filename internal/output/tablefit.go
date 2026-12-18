@@ -15,6 +15,30 @@
 // is what the next command takes, and a cut ID can't be pasted. The name is
 // cut only when the ID and the name alone don't fit. The note under the
 // table names what was left out, and -o json still shows everything.
+//
+// That still cut long values and dropped short columns. At 72 columns a
+// secret with a 52-character name lost VISIBILITY and HAS VALUE, though the
+// name was cut anyway; `evaluation list` cut its prompt to "Determines
+// whethe…" and dropped ENABLED; `transcript search` cut its Creator URL,
+// which then opened nothing, and dropped CREATED AT while it kept DURATION
+// SECONDS. Short columns are cheap to keep, so now:
+//
+//   - true/false columns go after long text, which says little once cut;
+//   - a URL is whole or left out, never cut;
+//   - a column left out goes back in when a later one, left out too, made
+//     room for it, the most useful first;
+//   - when the name has to be cut anyway, it is cut further, to 16 columns
+//     at the least, to keep short columns (16 wide or less);
+//   - a row with no name and no status, such as a transcript, is known by
+//     when it was made: its createdAt stays, as a name does.
+//
+// A name that fit whole still pushed short columns out: at 100 columns
+// `document list` showed a 74-character URL in NAME, whole, and left out
+// TYPE and STATUS, at a terminal as with -o table (listtable.go). A name
+// over 40 wide is long text, so it gives way to short columns at any
+// width, as a name cut anyway does; one of 40 or less stays whole. A
+// column is short when it is no wider than a column is cut to, 16, as a
+// folder's name often is.
 
 package output
 
@@ -32,6 +56,11 @@ var timestamp = regexp.MustCompile(`^\d{4}-\d\d-\d\d[T ]\d\d:\d\d`)
 // longText is how wide a column's widest cell is for it to be long text.
 const longText = 40
 
+// shortColumn is how wide a column is at most, header and all, for it to
+// be short, cheap enough to keep by cutting the name: no wider than a
+// column is cut to.
+const shortColumn = minCell
+
 // fitTable fits table, a header and its rows, to width: it chooses the
 // columns to keep and how wide each is (see the top of this file). It
 // returns the table of the kept columns, their widths, and the headers of
@@ -42,12 +71,15 @@ func fitTable(cols []column, table [][]string, width int) (kept [][]string, widt
 		return table, natural, nil
 	}
 	own, name := keyColumns(cols)
+	if name < 0 {
+		name = whenMade(cols)
+	}
 	order, tiers := dropOrder(cols, table[1:], own, name)
 	floors := make([]int, len(cols))
 	for i, c := range cols {
 		floors[i] = natural[i]
-		if !isIDColumn(c) && i != name && tiers[i] != timeTier {
-			floors[i] = min(natural[i], max(ansi.StringWidth(c.header), minCell)) // an ID, the name and a time are never cut
+		if !isIDColumn(c) && i != name && tiers[i] != timeTier && !isURLColumn(table[1:], i) {
+			floors[i] = min(natural[i], max(ansi.StringWidth(c.header), minCell)) // an ID, the name, a time and a URL are never cut
 		}
 	}
 	sort.Slice(order, func(a, b int) bool { // by tier, then the widest first
@@ -74,11 +106,28 @@ func fitTable(cols []column, table [][]string, width int) (kept [][]string, widt
 		}
 		return sum
 	}
+	var dropped []int
 	for _, i := range order {
 		if total() <= width {
 			break
 		}
 		keep[i] = false
+		dropped = append(dropped, i)
+	}
+	// Put back what there is room for, the most useful first: room a later
+	// column left. A short column may take the name's room too, down to
+	// minCell, when the name is cut anyway or is long text.
+	spare, cuttable := width-total(), 0
+	if name >= 0 && (spare < 0 || natural[name] > longText) {
+		cuttable = floors[name] - max(min(natural[name], minCell), ansi.StringWidth(cols[name].header))
+	}
+	for k := len(dropped) - 1; k >= 0; k-- {
+		i := dropped[k]
+		short := natural[i] <= shortColumn && tiers[i] != emptyTier
+		if need := floors[i] + columnGap; need <= spare || (short && need <= spare+cuttable) {
+			keep[i] = true
+			spare -= need
+		}
 	}
 	if over := total() - width; over > 0 && name >= 0 {
 		floors[name] = max(min(natural[name], minCell), floors[name]-over) // only now is the name cut
@@ -142,19 +191,50 @@ func keyColumns(cols []column) (own, name int) {
 	return own, name
 }
 
+// whenMade is the index of the createdAt column of rows that have no name
+// and no status, which is what tells them apart, or -1.
+func whenMade(cols []column) int {
+	at := -1
+	for i, c := range cols {
+		switch leaf := c.path[len(c.path)-1]; {
+		case c.header == "STATUS":
+			return -1
+		case at < 0 && len(c.path) == 1 && leaf == "createdAt":
+			at = i
+		}
+	}
+	return at
+}
+
+// isURLColumn reports whether every value in column i of rows is a URL,
+// which is whole or nothing: a cut one opens nothing.
+func isURLColumn(rows [][]string, i int) bool {
+	urls := 0
+	for _, row := range rows {
+		switch cell := row[i]; {
+		case cell == "":
+		case strings.HasPrefix(cell, "https://") || strings.HasPrefix(cell, "http://"):
+			urls++
+		default:
+			return false
+		}
+	}
+	return urls > 0
+}
+
 // The tiers columns are left out in, the one that says least first.
 const (
 	timeTier = iota
 	emptyTier
-	flagTier
 	otherIDTier
 	longTextTier
+	flagTier
 	restTier
 )
 
 // dropOrder is the columns that may be left out, all but the row's own ID
-// and its name, and each one's tier: a time, mostly empty, true/false, the
-// ID of something else, long text, or the rest.
+// and its name, and each one's tier: a time, mostly empty, the ID of
+// something else, long text, true/false, or the rest.
 func dropOrder(cols []column, rows [][]string, own, name int) (order []int, tiers map[int]int) {
 	tier := func(i int) int {
 		empty, flags, times, widest := 0, 0, 0, 0

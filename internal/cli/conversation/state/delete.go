@@ -31,6 +31,7 @@ func initDeleteCmd(parent *cobra.Command) error {
 		Example: "  vf state delete --user-id <id> --project-id <id> --environment-alias <value> --version-param draft",
 		RunE:    runDeleteCmd,
 	}
+	draftUnlessPublished(deleteCmdMeta) // version.go: --version-param defaults to draft, as send's does
 	flagutil.RegisterFlags(cmd, deleteCmdMeta)
 	if err := flagutil.ValidateMeta[operations.StableConversationStateControllerDeleteRequest](deleteCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for delete: %w", err)

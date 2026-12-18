@@ -85,7 +85,7 @@ func runQueryCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
-	if err := showAnswer(cmd, res); err != nil { // answer.go: the answer first, then its sources; their text and the tokens with --show-debug
+	if err := showAnswer(cmd, req, res); err != nil { // answer.go: the answer first, then its sources; their text and the tokens with --show-debug
 		return err
 	}
 	return nil

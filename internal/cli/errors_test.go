@@ -58,6 +58,37 @@ func TestAWordAGroupDoesNotKnowIsAnError(t *testing.T) {
 	}
 }
 
+// `vf knowledge-base add` said only that knowledge-base --help lists its
+// commands, and that lists query: documents are added under vf document
+// (round-6 sweep, human-newcomer:F5, human-kb:F8). It now says where.
+func TestKnowledgeBaseAddPointsAtTheDocumentCommands(t *testing.T) {
+	root := testRoot(t)
+	cmd, err := unknownSubcommand(root, []string{"knowledge-base", "add"})
+	if err == nil {
+		t.Fatal("knowledge-base add should be an unknown command")
+	}
+	x := explainCLIError(cmd, err)
+	want := "Adding to it is under vf document: `vf document --help` lists create-text, create-url and create-table"
+	if !strings.Contains(explained(x), want) {
+		t.Errorf("got:\n%s\nwant a line %q", explained(x), want)
+	}
+	if x := explainCLIError(root, errors.New(`unknown command "workspce" for "vf"`)); strings.Contains(explained(x), "Adding to it") {
+		t.Errorf("only a group that names such commands points at them:\n%s", explained(x))
+	}
+}
+
+// `function create --code @missing.js` explained "there is no file
+// lookup_order.js to read for --code; …", a sentence starting lowercase
+// (R6 #64, fix-verifier:N13).
+func TestABadValuesExplanationIsASentence(t *testing.T) {
+	root := testRoot(t)
+	create := find(t, root, "function", "create")
+	x := explainCLIError(create, errors.New(`invalid argument "@lookup_order.js" for "--code" flag: there is no file lookup_order.js to read for --code`))
+	if len(x.Why) != 1 || x.Why[0] != "There is no file lookup_order.js to read for --code." {
+		t.Errorf("why = %q", x.Why)
+	}
+}
+
 func TestUnknownCommandsAndFlagsSuggestTheNearest(t *testing.T) {
 	root := testRoot(t)
 	x := explainCLIError(root, errors.New(`unknown command "workspce" for "vf"`))
@@ -82,7 +113,7 @@ func TestUnknownCommandsAndFlagsSuggestTheNearest(t *testing.T) {
 		t.Errorf("no value: %q", x.Title)
 	}
 	x = explainCLIError(create, errors.New(`invalid argument "maybe" for "-d, --debug" flag: strconv.ParseBool: parsing "maybe": invalid syntax`))
-	if x.Title != `invalid value for --debug: "maybe"` || x.Why[0] != "invalid syntax." {
+	if x.Title != `invalid value for --debug: "maybe"` || x.Why[0] != "Invalid syntax." {
 		t.Errorf("bad bool: %+v", x)
 	}
 }

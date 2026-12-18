@@ -141,3 +141,14 @@ func TestPromptHelpInAgentModeIsCobras(t *testing.T) {
 		}
 	}
 }
+
+// In the home prompt, --usage on a group that doesn't run (auth, docs)
+// prints its schema, as it does in a shell, not the prompt's help.
+func TestPromptUsageOnAGroupPrintsTheSchema(t *testing.T) {
+	for _, group := range []string{"auth", "docs"} {
+		got := promptHelp(t, group, "--usage")
+		if !strings.Contains(got, `cmd "`) || strings.Contains(got, "--help shows a command's flags") {
+			t.Errorf("%s --usage in the prompt printed help, not the schema:\n%s", group, got)
+		}
+	}
+}
