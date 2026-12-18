@@ -20,7 +20,9 @@
 package conversation
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -29,6 +31,7 @@ import (
 	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk"
+	"github.com/voiceflow/cli/internal/sdk/models/components"
 	"github.com/voiceflow/cli/internal/sdk/models/operations"
 	"github.com/voiceflow/cli/internal/sessions"
 	"github.com/voiceflow/cli/internal/ui"
@@ -159,7 +162,7 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 	if !end {
 		if !output.ForAPerson(cmd) {
 			answer["session"] = id // as start, send, get and end name it; userID stays, for scripts that read it
-			return output.Result(cmd, answer)
+			return output.Result(cmd, withHeaders(res, answer))
 		}
 		if err := output.Result(cmd, res); err != nil {
 			return err
@@ -183,7 +186,7 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 	if !output.ForAPerson(cmd) {
 		answer["session"] = id
 		ended(answer, transcript)
-		return output.Result(cmd, answer)
+		return output.Result(cmd, withHeaders(res, answer))
 	}
 	if typed := res.StableConversationScriptResponse; typed != nil && transcript != "" {
 		typed.TranscriptID = &transcript
@@ -221,13 +224,36 @@ func scriptOver(cmd *cobra.Command, s *sdk.VoiceflowSDK, scope sessionScope, rec
 	if !output.ForAPerson(cmd) {
 		answer["session"] = rec.ID
 		ended(answer, transcript)
-		return output.Result(cmd, answer)
+		return output.Result(cmd, withHeaders(res, answer))
 	}
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
 	sayEnded(cmd, scope, rec.ID, transcript, lookUpEvaluations(cmd, s, opts, scope.ProjectID))
 	return nil
+}
+
+// scriptAnswered is a script's answer, with the fields vf adds, as Result
+// prints it: with the response's metadata, so --include-headers keeps the
+// headers, and a body that is the answer as added to, so -o json and --jq,
+// which print the body as sent, keep "session" too.
+type scriptAnswered struct {
+	HTTPMeta components.HTTPMetadata `json:"-"`
+	Result   map[string]any
+}
+
+// withHeaders is answer, as res's answer with fields added, for Result.
+func withHeaders(res *operations.StableConversationControllerRunScriptResponse, answer map[string]any) any {
+	meta := res.HTTPMeta
+	if meta.Response != nil {
+		if body, err := json.Marshal(answer); err == nil {
+			sent := *meta.Response
+			sent.Body = io.NopCloser(bytes.NewReader(body))
+			sent.ContentLength = int64(len(body))
+			meta.Response = &sent
+		}
+	}
+	return &scriptAnswered{HTTPMeta: meta, Result: answer}
 }
 
 // scriptAnswer is a script's answer as JSON values.

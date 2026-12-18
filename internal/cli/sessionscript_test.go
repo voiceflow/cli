@@ -199,3 +199,18 @@ func TestAScriptWithAnIDOnPublishedAsksFirst(t *testing.T) {
 		t.Errorf("--yes: sent %q", seen)
 	}
 }
+
+// A script's answer keeps its response's headers with --include-headers,
+// and the session vf adds to it, in JSON as in YAML.
+func TestAScriptsAnswerKeepsItsHeaders(t *testing.T) {
+	api := newSessionAPI(t)
+	for _, format := range []string{"json", "yaml"} {
+		out, errOut, err := api.session(t.TempDir(), false, "run-script", "-m", `["hi"]`, "-o", format, "--include-headers")
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", format, err, errOut)
+		}
+		if !strings.Contains(out, "_response_headers") || !strings.Contains(out, "Content-Type") || !strings.Contains(out, "session") {
+			t.Errorf("-o %s --include-headers:\n%s", format, out)
+		}
+	}
+}
