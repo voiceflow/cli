@@ -1,0 +1,10 @@
+version: vfa/v1
+kind: AgentRouting
+metadata:
+  key: agent
+spec:
+  playbooks:
+    - playbook: triage
+      description: When the caller needs routing
+      requiredVariables: []
+  workflows: []

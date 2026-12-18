@@ -1,0 +1,21 @@
+version: vfa/v1
+kind: Function
+metadata:
+  key: edge_fn
+spec:
+  description: 3.0
+  code: {file: code.js}
+  x-extra: whatever
+  inputs:
+    b: {description: lower b}
+    B: {description: upper B}
+    a: {}
+    _z: {x-y: 1}
+    "10": {description: ten}
+    "2": ~
+    Äpfel: {description: umlaut}
+  outputs: ~
+  paths:
+    - name: ok
+      label: 7
+    - {name: fail, x-k: 1}

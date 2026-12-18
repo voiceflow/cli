@@ -1,0 +1,125 @@
+version: vfa/v1
+kind: VariableList
+metadata:
+  key: variables
+spec:
+  "2":
+    color: "#000000"
+    defaultValue: "true"
+  "10":
+    color: "#000000"
+    defaultValue: "10"
+  patient_email:
+    color: "#4F46E5"
+    description: This variable stores the email address the patient gave during
+      intake, used for follow-up messages and appointment reminders.
+    defaultValue: ""
+  Zeta:
+    color: red
+    description: "key: value pairs # not a comment"
+    defaultValue: "null"
+  alpha:
+    color: blue
+    defaultValue: yes
+  _under:
+    color: green
+    defaultValue: "- dash"
+  octal:
+    color: c
+    defaultValue: "0o17"
+  floaty:
+    color: c
+    defaultValue: "1.5e3"
+  dotted:
+    color: c
+    defaultValue: ".inf"
+  quotes:
+    color: c
+    description: it's "quoted"
+    defaultValue: say "hi"
+  single:
+    color: c
+    defaultValue: it's
+  spaces:
+    color: c
+    description: " leading space"
+    defaultValue: "trailing space "
+  multi:
+    color: c
+    description: |
+      line one
+      line two
+    defaultValue: |-
+      no trailing
+      newline
+  keepend:
+    color: c
+    description: |+
+      ends with blank lines
+
+
+  indented:
+    color: c
+    description: |2-
+        indented first line
+      second
+  control:
+    color: c
+    description: "bell\a and tab\tinside"
+    defaultValue: "crlf\r\nline"
+  unicode:
+    color: c
+    description: héllo wörld 🎉 emoji in a long line that keeps going past the
+      eighty column limit for sure
+  marker:
+    color: c
+    description: --- looks like a document marker
+  markerline:
+    color: c
+    description: |-
+      first
+      --- second
+      ... third
+  colon:
+    color: c
+    defaultValue: "ends with colon:"
+  hash:
+    color: c
+    defaultValue: "#hash"
+  star:
+    color: c
+    defaultValue: "*alias"
+  empty:
+    color: ""
+  longquoted:
+    color: c
+    description: '"This variable stores the email address the patient gave during
+      intake, used for follow-up messages and appointment reminders. This
+      variable stores the email address the patient gave during intake, used for
+      follow-up messages and appointment reminders."'
+  longnolines:
+    color: c
+    description: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  longdq:
+    color: c
+    description: tab	here and a long line that will need folding inside double
+      quotes This variable stores the email address the patient gave during
+      intake, used for follow-up messages and appointment reminders.
+  dqnewlines:
+    color: c
+    description: "control\x01 with
+
+      newlines and a long enough line to fold This variable stores the email
+      address the patient gave during intake, used for follow-up messages and
+      appointment reminders.
+
+
+      \  indented after blank
+
+      end"
+  spacenl:
+    color: c
+    description: |-
+      space before 
+      newline and after
+       next line

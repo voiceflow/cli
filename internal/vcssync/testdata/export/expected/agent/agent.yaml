@@ -1,0 +1,12 @@
+version: vfa/v1
+kind: Agent
+metadata:
+  key: agent
+spec:
+  prompt:
+    file: prompt.md
+  includeGuidelines: true
+  instructions:
+    file: instructions.md
+  skipTurnTool:
+    enabled: true

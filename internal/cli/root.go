@@ -177,6 +177,7 @@ func NewRootCommand() (*cobra.Command, error) {
 	}
 	initExploreCmd(rootCmd)
 	initDocsCmd(rootCmd)
+	initSyncCmd(rootCmd)
 
 	// Global output format flag
 	rootCmd.PersistentFlags().StringP("output-format", "o", "pretty", "Specify the output format. Options: pretty, json, yaml, table, toon.")

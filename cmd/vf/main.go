@@ -30,6 +30,6 @@ func main() {
 		if msg := err.Error(); msg != "" {
 			fmt.Fprintln(os.Stderr, msg)
 		}
-		os.Exit(1)
+		os.Exit(cli.ExitCode(err))
 	}
 }

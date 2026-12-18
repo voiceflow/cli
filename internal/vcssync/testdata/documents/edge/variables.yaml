@@ -1,0 +1,17 @@
+version: vfa/v1
+kind: VariableList
+metadata: {key: variables}
+spec:
+  num: {color: 42, defaultValue: 1.50}
+  hex: {color: c, defaultValue: 0x1F}
+  exp: {color: c, defaultValue: 1e3}
+  bool: {color: c, defaultValue: true, description: yes}
+  tilde: {color: c, defaultValue: ~, x-note: ignored}
+  octal: {color: c, defaultValue: 012}
+---
+version: v0
+kind: VariableList
+spec:
+  ignored: {color: c}
+---
+- just a list

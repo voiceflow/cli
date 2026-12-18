@@ -1,0 +1,12 @@
+version: vfa/v1
+kind: Prompt
+metadata:
+  key: greeting
+spec:
+  name: Greeting
+  system:
+    file: prompt.md
+  settings:
+    model: gpt-4o
+    temperature: 0.2
+    maxTokens: 512

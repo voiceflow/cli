@@ -1,0 +1,29 @@
+base: &base
+  temperature: 0.5
+  x-hidden: 1
+version: vfa/v1
+kind: Test
+metadata: {key: edge_test}
+spec:
+  name: 99
+  x-top: ignored
+  settings:
+    <<: *base
+    Zed: 1
+    apple: 2
+    Äpfel: 3
+    _x: 4
+    "10": 5
+    "2": 6
+    a-b: 7
+    a_b: 8
+    aB: 9
+    ab: 10
+    Ab: 11
+    nested: {z: 1, y: [ {b: 1, a: 2, x-c: 3} ], x-d: 4}
+  turns:
+    - type: user
+      payload: {message: hello, x-m: 1}
+    - type: agent
+      checks: []
+      payload: {}

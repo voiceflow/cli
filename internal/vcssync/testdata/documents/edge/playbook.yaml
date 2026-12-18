@@ -1,0 +1,8 @@
+version: vfa/v1
+kind: Playbook
+metadata: {key: edge_playbook}
+spec:
+  name: Edge
+  instructions: {file: shared/system.md}
+  endTool: {enabled: true, x-z: 1}
+  cardTool: null

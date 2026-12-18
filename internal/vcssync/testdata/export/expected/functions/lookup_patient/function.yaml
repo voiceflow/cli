@@ -1,0 +1,18 @@
+version: vfa/v1
+kind: Function
+metadata:
+  key: lookup_patient
+spec:
+  description: Looks up a patient by email.
+  code:
+    file: code.js
+  inputs:
+    "0": {}
+    email:
+      description: The patient email
+  outputs:
+    found: {}
+  paths:
+    - name: success
+      label: Found
+    - name: fail
