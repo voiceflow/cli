@@ -172,13 +172,15 @@ func waitForWorkspaces(ctx context.Context, cmd *cobra.Command, accessToken stri
 	}
 }
 
-// signupNextSteps are the commands suggested once the account exists.
-var signupNextSteps = []string{
-	"vf workspace list    List your workspaces",
-	"vf auth whoami       Show the stored session",
-	"vf docs --help       Search the Voiceflow documentation from the terminal",
-	"vf explore           Browse and run every command interactively",
-}
+// signupNextSteps are the commands suggested once the account exists, in the
+// plain output: signupTips (present.go) in two columns.
+var signupNextSteps = func() []string {
+	steps := make([]string, len(signupTips))
+	for i, tip := range signupTips {
+		steps[i] = fmt.Sprintf("%-20s %s", tip.Command, tip.Does)
+	}
+	return steps
+}()
 
 // writeSignupResult prints the account, its workspaces, and next steps after
 // a signup in human mode.

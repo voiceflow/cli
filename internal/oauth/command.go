@@ -91,6 +91,12 @@ func runBrowserLogin(cmd *cobra.Command, signup bool) error {
 
 	out := cmd.OutOrStderr()
 
+	// A person at a terminal gets status lines and a spinner; see present.go.
+	// Everywhere else the plain text below is unchanged.
+	if u := output.UI(cmd, out); u.Decorated() {
+		return runStyledLogin(cmd, signup, u, out)
+	}
+
 	opts := loginOptionsFromFlags(cmd, signup)
 	opts.Out = out
 	// Login drops prompt=create when the server does not support it, so the
