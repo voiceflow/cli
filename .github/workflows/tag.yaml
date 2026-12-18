@@ -13,7 +13,9 @@
 # creator-app's update_cli job also tags the commits it pushes, with a token
 # that does start release.yaml. Whichever of the two creates the tag first
 # releases it: the tag is created through the refs API, which refuses a tag
-# that already exists, and this only releases a tag it created.
+# that already exists, and this only releases a tag it created. If the
+# computed tag turns up on another commit, the run fails so a rerun can tag
+# this one with the next version.
 
 name: Tag
 
@@ -48,7 +50,12 @@ jobs:
 
       - name: Compute the next tag
         id: next
-        run: echo "tag=$(scripts/next-tag.sh "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+        # Assigned first, so a failing script fails the step instead of
+        # passing as an empty tag.
+        run: |
+          set -euo pipefail
+          tag=$(scripts/next-tag.sh "$GITHUB_SHA")
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Create the tag
         id: create
@@ -65,13 +72,17 @@ jobs:
             exit 0
           fi
 
-          # The create failed. If the tag exists now, update_cli made it
-          # first and its push already started release.yaml. Anything else
+          # The create failed. If the tag now exists on this commit,
+          # update_cli made it first and its push already started
+          # release.yaml. On another commit, this commit is still unreleased
+          # and a rerun computes the next tag from fresh tags. Anything else
           # is a real failure.
-          if gh api "repos/${REPO}/git/ref/tags/${TAG}" --silent; then
-            echo "::notice::${TAG} was created elsewhere, which releases it. Nothing to do."
+          tagged=$(gh api "repos/${REPO}/commits/refs/tags/${TAG}" --jq .sha || true)
+          if [ "$tagged" = "$GITHUB_SHA" ]; then
+            echo "::notice::${TAG} was created elsewhere on this commit, which releases it. Nothing to do."
             exit 0
           fi
+          echo "::error::Could not create ${TAG} on ${GITHUB_SHA:0:7} (it points at '${tagged:-nothing}'). Rerun to tag with the next version."
           exit 1
 
   release:
