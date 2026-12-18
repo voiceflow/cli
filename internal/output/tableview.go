@@ -53,6 +53,7 @@ import (
 	"io"
 	"math"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -102,33 +103,51 @@ func printTableValue(out io.Writer, value any, t reflect.Type, width int) error 
 		return tableError(printRows(out, v, width))
 	case *jsonObject:
 		types := fieldTypes(v, t)
-		var lists, records []string
+		var lists, filled, records []string
 		for _, key := range v.keys {
 			switch field := v.values[key].(type) {
 			case *jsonObject:
-				records = append(records, key)
+				if len(field.keys) > 0 {
+					records = append(records, key)
+				}
 			case []any, nil:
 				if items, _ := field.([]any); isRowList(items, types[key]) {
 					lists = append(lists, key)
+					if len(items) > 0 {
+						filled = append(filled, key)
+					}
 				}
 			}
 		}
 		switch {
-		case len(lists) > 1:
-			return fmt.Errorf("-o table shows one list, and this response holds %d: %s. Use -o json or -o yaml to see them all", len(lists), strings.Join(lists, ", "))
-		case len(lists) == 1:
-			rows, _ := v.values[lists[0]].([]any)
+		case len(filled) > 1:
+			return fmt.Errorf("-o table shows one list, and this response holds %d: %s. Use -o json or -o yaml to see them all", len(filled), strings.Join(filled, ", "))
+		case len(filled) == 0 && len(records) == 1 && !hasPlainFields(v, types):
+			// A wrapper around one record, or one beside lists that are all
+			// empty, such as `tool create`'s unresolvedReferences: the record
+			// is what was asked for.
+			return printTableValue(out, v.values[records[0]], types[records[0]], width)
+		case len(lists) > 0:
+			// The one list with rows, or with none, the first: the others
+			// are empty, so nothing is left out.
+			list := lists[0]
+			if len(filled) == 1 {
+				list = filled[0]
+			}
+			rows, _ := v.values[list].([]any)
 			if err := tableError(printRows(out, rows, width)); err != nil {
 				return err
 			}
-			footer := recordFields(v, types, lists)
-			if len(footer) == 0 {
-				return nil
+			// Under the rows, only the response's own plain fields: an
+			// object's name would read as the rows'.
+			if footer := recordFields(v, types, append(append(slices.Clone(lists), records...), nullFields(v)...)); len(footer) > 0 {
+				fmt.Fprintln(out)
+				if err := printRecord(out, footer, width); err != nil {
+					return err
+				}
 			}
-			fmt.Fprintln(out)
-			return printRecord(out, footer, width)
-		case len(records) == 1 && !hasPlainFields(v, types):
-			return printTableValue(out, v.values[records[0]], types[records[0]], width)
+			notShown(out, records)
+			return nil
 		}
 		return tableError(printRecord(out, recordFields(v, types, nil), width))
 	case nil:
@@ -136,6 +155,25 @@ func printTableValue(out io.Writer, value any, t reflect.Type, width int) error 
 	}
 	fmt.Fprintln(out, cellText(value))
 	return nil
+}
+
+// nullFields are obj's fields that hold nothing.
+func nullFields(obj *jsonObject) []string {
+	var keys []string
+	for _, key := range obj.keys {
+		if obj.values[key] == nil {
+			keys = append(keys, key)
+		}
+	}
+	return keys
+}
+
+// notShown names the objects beside a list's rows, which a table leaves out,
+// so they aren't dropped without a word.
+func notShown(out io.Writer, records []string) {
+	if len(records) > 0 {
+		fmt.Fprintf(out, "\nNot shown: %s, which a table can't hold. Use -o json or -o yaml to see them.\n", strings.Join(records, ", "))
+	}
 }
 
 // isRowList reports whether a field holds rows: objects, or nothing yet in

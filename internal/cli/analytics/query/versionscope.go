@@ -15,9 +15,9 @@ import "github.com/spf13/cobra"
 // --environment-alias.
 const versionScopeHelp = "Only published versions: the live version and every past release of the environment --environment-alias names, or of every environment without it. (options: published)"
 
-// versionScopes gives --version-scope, on each query under query that takes
+// VersionScopes gives --version-scope, on each query under query that takes
 // it and --environment-alias, help that names the flags vf has.
-func versionScopes(query *cobra.Command) {
+func VersionScopes(query *cobra.Command) {
 	for _, c := range query.Commands() {
 		if c.Flags().Lookup("version-scope") != nil && c.Flags().Lookup("environment-alias") != nil {
 			ownHelp(c, "version-scope", versionScopeHelp)

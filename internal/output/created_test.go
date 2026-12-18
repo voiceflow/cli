@@ -3,6 +3,8 @@
 package output
 
 import (
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -115,5 +117,124 @@ func TestNextStepsCarryIDsOutsideThePrompt(t *testing.T) {
 	}
 	if strings.Join(got, "; ") != "vf variable get --variable-id v1; vf variable list" {
 		t.Errorf("any other group: get and list, got %q", got)
+	}
+}
+
+// scoped is 'vf <name>' with create, clone, get, list and delete under it,
+// each with the scope flags a variable or an environment command takes.
+func scoped(name string) map[string]*cobra.Command {
+	cmds := group(name)
+	g := cmds["create"].Parent()
+	clone := &cobra.Command{Use: "clone", RunE: func(*cobra.Command, []string) error { return nil }}
+	clone.Flags().String("output-format", "pretty", "")
+	g.AddCommand(clone)
+	cmds["clone"] = clone
+	for _, c := range cmds {
+		for _, flag := range []string{"project-id", "environment-alias"} {
+			if c.Flags().Lookup(flag) == nil {
+				c.Flags().String(flag, "", "")
+			}
+		}
+		c.Flags().Bool("dry-run", false, "")
+	}
+	return cmds
+}
+
+func set(t *testing.T, cmd *cobra.Command, flags ...string) *cobra.Command {
+	t.Helper()
+	for i := 0; i < len(flags); i += 2 {
+		if err := cmd.Flags().Set(flags[i], flags[i+1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return cmd
+}
+
+// A dry run deletes nothing, so what is current stays.
+func TestADeleteDryRunKeepsTheCurrentOne(t *testing.T) {
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	afterResult(set(t, scoped("project")["delete"], "project-id", "p1", "dry-run", "true"), nil)()
+	if _, ok := session.Get("project-id"); !ok {
+		t.Error("a dry run forgot the current project")
+	}
+}
+
+// -o json and --jq leave the body for Result to print as is; what was made
+// still becomes current, and Result still prints the body.
+func TestACreateWithJSONOutputStillBecomesCurrent(t *testing.T) {
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	body := `{"project":{"id":"p3","name":"Raw bot","workspaceID":"w1"}}`
+	res := operations.StableProjectControllerCreateResponse{HTTPMeta: components.HTTPMetadata{
+		Response: &http.Response{StatusCode: 201, Body: io.NopCloser(strings.NewReader(body))},
+	}}
+	cmd := set(t, group("project")["create"], "output-format", "json")
+	afterResult(cmd, res)()
+	if cur, _ := session.Get("project-id"); cur.Value != "p3" || cur.Name != "Raw bot" {
+		t.Errorf("current project = %+v, want p3", cur)
+	}
+	if raw, err := readRawBody(res); err != nil || string(raw) != body {
+		t.Errorf("Result would print %q, %v; want the body as sent", raw, err)
+	}
+}
+
+// An environment cloned into another project makes that project current
+// too, so the next command reads p2/staging, not p1/staging.
+func TestACloneIntoAnotherProjectMovesTheContext(t *testing.T) {
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	session.Set("environment-alias", "main", "main")
+	clone := set(t, scoped("environment")["clone"], "project-id", "p2", "environment-alias", "main")
+	afterResult(clone, map[string]interface{}{"alias": "staging", "name": "Staging"})()
+	if p, _ := session.Get("project-id"); p.Value != "p2" {
+		t.Errorf("current project = %+v, want p2", p)
+	}
+	if e, _ := session.Get("environment-alias"); e.Value != "staging" {
+		t.Errorf("current environment = %+v, want staging", e)
+	}
+}
+
+// An alias names an environment within a project: deleting p2's staging
+// leaves p1's current.
+func TestDeletingAnotherProjectsAliasKeepsTheCurrentOne(t *testing.T) {
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	session.Set("environment-alias", "staging", "staging")
+	afterResult(set(t, scoped("environment")["delete"], "project-id", "p2", "environment-alias", "staging"), nil)()
+	if _, ok := session.Get("environment-alias"); !ok {
+		t.Fatal("deleting p2/staging forgot p1/staging")
+	}
+	afterResult(set(t, scoped("environment")["delete"], "project-id", "p1", "environment-alias", "staging"), nil)()
+	if _, ok := session.Get("environment-alias"); ok {
+		t.Error("deleting p1/staging should forget it")
+	}
+}
+
+// A variable's next steps say which project and environment it is in,
+// leaving out only what the prompt's context fills in.
+func TestNextStepsCarryTheScope(t *testing.T) {
+	session.Stop()
+	create := set(t, scoped("variable")["create"], "project-id", "p1", "environment-alias", "staging")
+	commands := func() string {
+		var got []string
+		for _, tip := range nextSteps(create, "variable", "v1", nil) {
+			got = append(got, tip.Command)
+		}
+		return strings.Join(got, "; ")
+	}
+	if got, want := commands(), "vf variable get --project-id p1 --environment-alias staging --variable-id v1; vf variable list --project-id p1 --environment-alias staging"; got != want {
+		t.Errorf("one-shot:\n got %s\nwant %s", got, want)
+	}
+	session.Start()
+	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	session.Set("environment-alias", "main", "main")
+	if got, want := commands(), "vf variable get --environment-alias staging --variable-id v1; vf variable list --environment-alias staging"; got != want {
+		t.Errorf("in the prompt, with p1/main current:\n got %s\nwant %s", got, want)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// PlaybookPath - Manage a playbook's exit paths
 type PlaybookPath struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

@@ -42,9 +42,7 @@ func runAsMain(t *testing.T, args ...string) (*cobra.Command, output.Explanation
 	if err == nil || err.Error() == "" {
 		return cmd, output.Explanation{}, err
 	}
-	if msg := err.Error(); unknownFlagRE.MatchString(msg) || needsValueRE.MatchString(msg) || badArgumentRE.MatchString(msg) {
-		parseFlagsAfterError(cmd) // as renderError does
-	}
+	flagsAfterError(cmd, args, err) // as execute does
 	return cmd, explainCLIError(cmd, err), err
 }
 

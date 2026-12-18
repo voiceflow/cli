@@ -4,6 +4,8 @@ package output
 
 import (
 	"bytes"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -51,6 +53,34 @@ func TestAResultsMessageNamesVFCommands(t *testing.T) {
 		if !strings.Contains(got, "`vf document get` shows status PENDING") || strings.Contains(got, "voiceflow_") {
 			t.Errorf("-o %s: the message should name `vf document get`:\n%s", format, got)
 		}
+	}
+}
+
+// -o yaml prints the body as the API sent it, with the message named as the
+// other formats name it.
+func TestAYAMLResultsMessageNamesVFCommands(t *testing.T) {
+	session.Stop()
+	cmds := group("document")
+	update := &cobra.Command{Use: "update", RunE: func(*cobra.Command, []string) error { return nil }}
+	update.Flags().String("jq", "", "")
+	update.Flags().String("output-format", "pretty", "")
+	cmds["get"].Parent().AddCommand(update)
+	if err := update.Flags().Set("output-format", "yaml"); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	update.SetOut(&out)
+	body := `{"message":"` + updatedMessage + `","documentID":"d1"}`
+	res := operations.StableDocumentControllerUpdateV2Response{
+		HTTPMeta:             components.HTTPMetadata{Response: &http.Response{Body: io.NopCloser(strings.NewReader(body))}},
+		StableUpdateResponse: &components.StableUpdateResponse{Message: updatedMessage},
+	}
+	if err := Result(update, res); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if !strings.Contains(got, "`vf document get` shows status PENDING") || strings.Contains(got, "voiceflow_") || !strings.Contains(got, "documentID: d1") {
+		t.Errorf("the message should name `vf document get`, and the rest stay as sent:\n%s", got)
 	}
 }
 

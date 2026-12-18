@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Limits - Check plan limits against current usage
 type Limits struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

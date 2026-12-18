@@ -127,7 +127,7 @@ func quoteValues(c *cobra.Command, words []string) []string {
 		switch {
 		case j == i+1:
 			out = append(out, placeholder(f))
-		case j-i > 2 && !strings.ContainsAny(words[i+1][:1], `'"`):
+		case j-i > 2 && !strings.HasPrefix(words[i+1], "'") && !strings.HasPrefix(words[i+1], `"`):
 			out = append(out, shellQuote(strings.Join(words[i+1:j], " ")))
 			i = j - 1
 		}

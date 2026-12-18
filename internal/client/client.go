@@ -6,7 +6,6 @@ package client
 import (
 	"errors"
 	"fmt"
-	"net/http"
 	"strconv"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/voiceflow/cli/internal/oauth"
 	"github.com/voiceflow/cli/internal/sdk"
 	"github.com/voiceflow/cli/internal/sdk/models/components"
-	"github.com/voiceflow/cli/internal/testclient"
 )
 
 // NewClient creates a new SDK client configured from command flags and environment.
@@ -48,11 +46,10 @@ func NewClient(cmd *cobra.Command) (*sdk.VoiceflowSDK, error) {
 	}
 
 	// Diagnostics and test client composition.
-	// Order: test client (innermost) → diagnostics wrapper (outermost).
-	var httpClient HTTPClient = &http.Client{}
-	if testClient := testclient.NewTestHTTPClient(); testClient != nil {
-		httpClient = testClient
-	}
+	// Order: test client (innermost) → timeout → spinner → diagnostics wrapper (outermost).
+	// newHTTPClient keeps stored credentials from following redirects off
+	// Voiceflow, in test mode too. See credscope.go.
+	httpClient := newHTTPClient(cmd)
 	httpClient = WrapClientToKeepAnswers(httpClient)       // keepanswer.go: a read's answer the SDK can't decode still prints
 	httpClient = WrapClientForTimeout(httpClient, timeout) // timeout.go: --timeout covers reading the response too
 	httpClient = WrapClientForSpinner(cmd, httpClient)     // spinner.go: ✻ while a request is in flight
@@ -75,6 +72,13 @@ func resolveStringFlag(cmd *cobra.Command, name string) string {
 func buildGlobalSecurity(cmd *cobra.Command) (components.Security, error) {
 	// Resolve security credentials: flag > env var > keyring > config file
 	token, source := config.ResolveSecurityCredential(cmd, "token")
+
+	// Stored credentials go only to Voiceflow, whatever --server-url or
+	// VF_SERVER_URL says. Checked before the session is used, so a refused
+	// server never triggers a token refresh. See credscope.go.
+	if err := CheckStoredCredentialTarget(cmd, source); err != nil {
+		return components.Security{}, err
+	}
 
 	// An OAuth session from 'vf auth login' outranks a stored static token —
 	// it is refreshed on demand — while an explicit flag or environment

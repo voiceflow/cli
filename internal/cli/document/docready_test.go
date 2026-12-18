@@ -126,6 +126,24 @@ func TestReplaceStatusKeepsEveryOtherByte(t *testing.T) {
 	}
 }
 
+// A decoded answer's body gets the status too: -o yaml prints the body, so it
+// said PENDING for a document --wait saw finish.
+func TestSetStatusChangesTheBodyOfADecodedAnswer(t *testing.T) {
+	raw := `{"document":{"id":"d1","status":{"type":"PENDING"}}}`
+	res := &operations.StableDocumentControllerCreateTextResponse{
+		HTTPMeta:               components.HTTPMetadata{Response: &http.Response{Body: io.NopCloser(strings.NewReader(raw))}},
+		StableDocumentResponse: &components.StableDocumentResponse{Document: components.StableDocument{ID: "d1"}},
+	}
+	setStatus(res, components.KBDocumentStatus{Type: "SUCCESS"})
+	body, _ := io.ReadAll(res.HTTPMeta.Response.Body)
+	if !strings.Contains(string(body), `"status":{"type":"SUCCESS"}`) {
+		t.Errorf("the body still says %s", body)
+	}
+	if res.StableDocumentResponse.Document.Status.Type != "SUCCESS" {
+		t.Errorf("the decoded answer says %v", res.StableDocumentResponse.Document.Status.Type)
+	}
+}
+
 func updateRequest(id string, content *string) *operations.StableDocumentControllerUpdateV2Request {
 	return &operations.StableDocumentControllerUpdateV2Request{
 		DocumentID: id, ProjectID: "p1", EnvironmentAlias: "main",

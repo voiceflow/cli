@@ -40,6 +40,10 @@ var summaryFiller = map[string]bool{"a": true, "an": true, "the": true, "by": tr
 // its name the first sentence of its description as its usage.Summary,
 // when that says more.
 func summarizeCommands(root *cobra.Command) {
+	// A list of commands says what each does by its summary, not its Short.
+	cobra.AddTemplateFunc("summary", usage.SummaryOf)
+	root.SetUsageTemplate(strings.ReplaceAll(root.UsageTemplate(), "{{.Short}}", "{{summary .}}"))
+
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {

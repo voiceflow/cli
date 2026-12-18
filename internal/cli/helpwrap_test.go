@@ -100,6 +100,15 @@ func TestHelpKeepsCommandsAndPipesAsWritten(t *testing.T) {
 	}
 }
 
+// Help for an agent isn't wrapped, even at a terminal: --agent-mode comes
+// with --help, which cobra answers before applying it.
+func TestHelpForAnAgentIsntWrapped(t *testing.T) {
+	got := helpAt(t, 40, "secret", "create", "--agent-mode")
+	if !strings.Contains(got, "--body - reads it from stdin; piped stdin is read on its own only when no body flag is given.") {
+		t.Errorf("help with --agent-mode should not be wrapped:\n%s", got)
+	}
+}
+
 // Every command's help fits a 72-column terminal, word for word.
 func TestEveryCommandsHelpFits(t *testing.T) {
 	root := testRoot(t)

@@ -79,3 +79,51 @@ func TestSetTextDoesntReadAgain(t *testing.T) {
 		t.Errorf("got %q (changed %v)", got, changed)
 	}
 }
+
+// A file or stdin that isn't text, such as a PDF, is refused rather than
+// sent as the text.
+func TestATextFlagRefusesAFileThatIsntText(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "manual.pdf")
+	if err := os.WriteFile(file, []byte("%PDF-1.7\x00\xff\xfe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for value, c := range map[string]struct{ stdin, want string }{
+		"@" + file: {"", "manual.pdf isn't text, and --prompt takes text"},
+		"-":        {"\x00\x01\xff", "what was piped in isn't text, and --prompt takes text"},
+	} {
+		err := textCommand(c.stdin).Flags().Set("prompt", value)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: got %v, want it to say %q", value, err, c.want)
+		}
+	}
+}
+
+// A JSON flag's file is text, sent as a JSON string: a file holding null
+// doesn't clear the field, and one holding "Be brief." keeps its quotes.
+// Typed on the command line, the value is still read as JSON.
+func TestAJSONFlagsFileIsSentAsText(t *testing.T) {
+	dir := t.TempDir()
+	cases := map[string]string{"null": `"null"`, `"Be brief."`: `"\"Be brief.\""`, "Be brief.\n": `"Be brief.\n"`}
+	for text, want := range cases {
+		file := filepath.Join(dir, "instructions.txt")
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := textCommand("")
+		_ = cmd.Flags().SetAnnotation("prompt", TakesJSON, []string{""})
+		if err := cmd.Flags().Set("prompt", "@"+file); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := GetStringFlag(cmd, "prompt"); got != want {
+			t.Errorf("a file holding %q: got %s, want %s", text, got, want)
+		}
+	}
+	cmd := textCommand("")
+	_ = cmd.Flags().SetAnnotation("prompt", TakesJSON, []string{""})
+	if err := cmd.Flags().Set("prompt", "null"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := GetStringFlag(cmd, "prompt"); got != "null" {
+		t.Errorf("--prompt null typed: got %s, want null", got)
+	}
+}

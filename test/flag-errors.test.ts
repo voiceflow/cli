@@ -151,12 +151,20 @@ function helpPattern(description: string): RegExp {
 }
 
 /**
- * Flags whose help vf writes itself, so --help doesn't hold the spec's text:
- * the spec describes --version-scope with the MCP tool's fields
- * (internal/cli/analytics/query/versionscope.go). Go's
- * TestHelpSaysNothingMeantForTheMCPServer checks what they say.
+ * Flags whose help vf writes itself, so --help doesn't hold the spec's text,
+ * each with the help vf writes, which --help must hold instead: the spec
+ * describes --version-scope with the MCP tool's fields
+ * (internal/cli/analytics/query/versionscope.go), and an analytics query's
+ * --end-date takes a day (daterange.go).
  */
-const OWN_HELP = new Set(['version-scope']);
+const OWN_HELP = [
+  { command: /^analytics query /, name: 'version-scope', help: 'Only published versions: the live version and every past release of the environment --environment-alias names' },
+  { command: /^analytics query /, name: 'end-date', help: 'End of the range: a day, 2026-06-30, through 23:59:59.999 UTC' },
+];
+
+/** The help vf writes for a command's flag, if it writes it. */
+const ownHelp = (command: string[], name: string) =>
+  OWN_HELP.find((own) => own.name === name && own.command.test(command.join(' ')))?.help;
 
 /** The escapes a KDL string can hold, beyond \u{...}. */
 const KDL_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', s: ' ', '"': '"', '\\': '\\', '/': '/' };
@@ -255,7 +263,9 @@ describe('help shows the flag type, not a word from its description', () => {
     // spec really has stopped using backticks, this block can go.
     expect(flags.length).toBeGreaterThan(0);
     // A flag vf no longer writes its own help for comes off OWN_HELP.
-    for (const name of OWN_HELP) expect(flags.some((flag) => flag.name === name), `--${name} is in OWN_HELP`).toBe(true);
+    for (const own of OWN_HELP) {
+      expect(flags.some((flag) => flag.name === own.name && own.command.test(flag.command.join(' '))), `--${own.name} is in OWN_HELP`).toBe(true);
+    }
   });
 
   it('labels every one of them by its type and keeps its backticks as quotes', async () => {
@@ -282,7 +292,10 @@ describe('help shows the flag type, not a word from its description', () => {
       if (label !== undefined && !TYPE_LABELS.has(label)) {
         problems.push(`${where}: labelled "${label}"`);
       }
-      if (!OWN_HELP.has(name) && !helpPattern(description).test(squash(entry))) {
+      const own = ownHelp(command, name);
+      if (own !== undefined) {
+        if (!squash(entry).includes(own)) problems.push(`${where}: lacks vf's own help: ${squash(entry).trim()}`);
+      } else if (!helpPattern(description).test(squash(entry))) {
         problems.push(`${where}: description changed: ${squash(entry).trim()}`);
       }
     }

@@ -130,9 +130,6 @@ func renderError(cmd *cobra.Command, err error) error {
 	if cmd == nil {
 		cmd = rootCmd
 	}
-	if msg := err.Error(); unknownFlagRE.MatchString(msg) || needsValueRE.MatchString(msg) || badArgumentRE.MatchString(msg) {
-		parseFlagsAfterError(cmd)
-	}
 	if errors.Is(err, huh.ErrUserAborted) || errors.Is(err, context.Canceled) {
 		fmt.Fprintln(cmd.ErrOrStderr(), output.UI(cmd, cmd.ErrOrStderr()).Status(ui.StatusFailed, "Canceled"))
 		return output.AlreadyReported(err)
@@ -399,25 +396,45 @@ func unknownSubcommand(root *cobra.Command, args []string) (*cobra.Command, erro
 	return cmd, fmt.Errorf("unknown command %q for %q", flags.Arg(0), cmd.CommandPath())
 }
 
-// parseFlagsAfterError reads the flags cobra didn't reach because a flag
-// before them was wrong, so -o json, --jq and --agent-mode decide how that
-// error is reported, as they do for any other: 'vf project get --nosuch
-// -o json' is reported as JSON. Unknown flags are skipped; a flag that is
-// wrong in another way stops it again.
-func parseFlagsAfterError(cmd *cobra.Command) {
-	_, rest, err := cmd.Root().Find(commandLine())
+// execute runs root on args, which it gives cobra to read, and explains what
+// fails.
+func execute(root *cobra.Command, args []string) error {
+	root.SetArgs(args)                                         // commandLine's, with a bare --overwrite written --overwrite=true
+	if cmd, err := unknownSubcommand(root, args); err != nil { // 'vf workspace lsit' fails rather than printing help
+		return renderError(cmd, err)
+	}
+	if cmd, err := repeatedFlag(root, args); err != nil { // repeatedflags.go: --file a --file b fails rather than dropping a
+		return renderError(cmd, err)
+	}
+	cmd, err := root.ExecuteC()
 	if err != nil {
+		flagsAfterError(cmd, args, err)
+	}
+	return renderError(cmd, err)
+}
+
+// flagsAfterError applies the flags in args that decide how err is reported.
+// A flag that doesn't parse stops cobra before it reaches the flags after it,
+// and before PersistentPreRunE, which applies --agent-mode otherwise. So
+// those flags are read again here, unknown ones skipped, and -o json, --jq and
+// --agent-mode decide how the error is reported, as they do for any other:
+// 'vf project get --nosuch -o json' is reported as JSON. A flag that is wrong
+// in another way stops it again.
+func flagsAfterError(cmd *cobra.Command, args []string, err error) {
+	if cmd == nil {
 		return
 	}
-	flags := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
-	flags.SetOutput(discard{})
-	flags.ParseErrorsAllowlist.UnknownFlags = true
-	flags.AddFlagSet(cmd.Flags())
-	flags.AddFlagSet(cmd.InheritedFlags())
-	_ = flags.Parse(rest)
-	if f := flags.Lookup("agent-mode"); f != nil && f.Changed {
-		output.InitAgentMode(cmd)
+	if msg := err.Error(); unknownFlagRE.MatchString(msg) || needsValueRE.MatchString(msg) || badArgumentRE.MatchString(msg) {
+		if _, rest, ferr := cmd.Root().Find(args); ferr == nil {
+			flags := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
+			flags.SetOutput(discard{})
+			flags.ParseErrorsAllowlist.UnknownFlags = true
+			flags.AddFlagSet(cmd.Flags())
+			flags.AddFlagSet(cmd.InheritedFlags())
+			_ = flags.Parse(rest)
+		}
 	}
+	output.InitAgentMode(cmd)
 }
 
 // commandLine is the arguments Execute runs, from os.Args, with a bare

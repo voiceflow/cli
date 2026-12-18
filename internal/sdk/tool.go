@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Tool - Manage the tools an agent and its playbooks use
 type Tool struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

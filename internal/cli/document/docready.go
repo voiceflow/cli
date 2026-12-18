@@ -413,9 +413,13 @@ func pollDocument(cmd *cobra.Command, ref *docRef) waited {
 		w.err = err
 		return w
 	}
-	ctx := client.WithoutSpinner(cmd.Context())
+	parent := ui.WithSpinning(cmd.Context()) // showProgress draws the one spinner, not one per poll
 	start := time.Now()
 	deadline := start.Add(maxWait)
+	// --max-wait bounds the polls themselves too, so one the server never
+	// finishes answering ends the wait rather than hanging it.
+	ctx, cancel := context.WithDeadline(parent, deadline)
+	defer cancel()
 	stop := showProgress(cmd, *ref, maxWait)
 	defer stop()
 	failures := 0
@@ -425,6 +429,9 @@ func pollDocument(cmd *cobra.Command, ref *docRef) waited {
 		}, opts...)
 		w.took = time.Since(start)
 		if err != nil {
+			if ctx.Err() != nil && parent.Err() == nil {
+				return w // --max-wait ran out mid-poll: still processing, as far as vf knows
+			}
 			if ctx.Err() == nil && transient(err) && failures < pollRetries && time.Until(deadline) > 0 {
 				failures++
 				if sleep(ctx, min(pollInterval, time.Until(deadline))) == nil {
@@ -445,6 +452,9 @@ func pollDocument(cmd *cobra.Command, ref *docRef) waited {
 			return w
 		}
 		if err := sleep(ctx, min(pollInterval, time.Until(deadline))); err != nil {
+			if parent.Err() == nil {
+				return w // --max-wait ran out
+			}
 			w.err = err
 			return w
 		}
@@ -557,12 +567,12 @@ func failureReason(status components.KBDocumentStatus) string {
 }
 
 // setStatus puts status in a create's answer before it is printed: the typed
-// answer, or the raw body that -o json and --jq print as it came, with only
-// the status's value replaced.
+// answer, if it was decoded, and the raw body, with only the status's value
+// replaced. -o json and --jq print the body as it came, and so does -o yaml,
+// though its answer is decoded too.
 func setStatus(res createdDocument, status components.KBDocumentStatus) {
 	if typed := res.GetStableDocumentResponse(); typed != nil {
 		typed.Document.Status = status
-		return
 	}
 	httpRes := res.GetHTTPMeta().Response
 	if httpRes == nil || httpRes.Body == nil {

@@ -168,7 +168,7 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	picker := pickers[flag]
 	// The home prompt's current one, unless the command changes or removes
 	// what it picks: then the list asks, with the current one first.
-	if cur, ok := session.Get(flag); ok && !p.changes(flag) {
+	if cur, ok := session.Get(flag); ok && !p.changes(flag) && p.inCurrentScope(picker) {
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+describe(picker.Noun, cur)+", the current one"))
 		return p.set(flag, cur.Value)
 	}
@@ -188,8 +188,32 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	session.Set(flag, v, p.names[flag]) // what you pick becomes current
+	if p.inCurrentScope(picker) {
+		// What you pick becomes current, unless it belongs to a one-off
+		// --project-id: then it would be current beside another project.
+		session.Set(flag, v, p.names[flag])
+	}
 	return p.set(flag, v)
+}
+
+// inCurrentScope reports whether what picker needs is what the home prompt
+// has current, so its current one is still the right one: with environment
+// staging current in project p1, `--project-id p2` needs p2's environments,
+// not p1's staging.
+func (p *picking) inCurrentScope(picker Picker) bool {
+	for _, n := range picker.Needs {
+		v, known := p.picked[n]
+		if f := p.cmd.Flags().Lookup(n); !known && f != nil && f.Changed {
+			v, known = f.Value.String(), true
+		}
+		if !known {
+			continue // resolved from the current one, if at all
+		}
+		if cur, ok := session.Get(n); !ok || cur.Value != v {
+			return false
+		}
+	}
+	return true
 }
 
 // set records v as flag's value, and sets the flag when the command has it.
@@ -245,6 +269,8 @@ func (p *picking) pick(flag string, picker Picker, needs map[string]string) (str
 			}
 		}
 		return "", err
+	case err != nil && ctx.Err() != nil:
+		return "", ctx.Err() // Ctrl-C while the list loads: stop, rather than ask for the ID
 	case err != nil:
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusWarn, "Couldn't list your "+picker.Plural+": "+output.ShortReason(p.cmd, err)))
 		return p.typeID(flag, picker)

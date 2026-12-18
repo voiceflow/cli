@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// Workspace - Create, list and manage workspaces
 type Workspace struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

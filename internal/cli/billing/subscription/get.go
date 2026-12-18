@@ -24,7 +24,7 @@ func initGetCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "get",
 		Short:   "Get subscription",
-		Long:    "Get an organization's subscription: plan, status, billing period, seats, add-ons and limits.",
+		Long:    "Get an organization's subscription: plan, status, billing period, seats, add-ons, limits, payment method, scheduled changes and billing email.",
 		Example: "  vf subscription get --organization-id <id>",
 		RunE:    runGetCmd,
 	}

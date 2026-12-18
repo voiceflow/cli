@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// KnowledgeBase - Query the knowledge base
 type KnowledgeBase struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration

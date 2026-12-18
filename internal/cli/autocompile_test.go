@@ -59,6 +59,57 @@ func conversationServerWithState(t *testing.T, compileStatus int, answer string,
 	}
 }
 
+// vf's own requests, the state read and the compile, carry --header as the
+// send does: a gateway that needs a header would refuse them otherwise, and a
+// refused state read would skip the compile a new conversation needs.
+func TestTheCompileAndStateReadCarryHeader(t *testing.T) {
+	var mu sync.Mutex
+	without := []string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		mu.Lock()
+		if r.Header.Get("X-Gate") != "open" {
+			without = append(without, r.Method+" "+r.URL.Path)
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "/conversation-state/"):
+			io.WriteString(w, noneState)
+		case strings.HasSuffix(r.URL.Path, "/compile"):
+			io.WriteString(w, `{"message":"Environment compiled","durationMs":5}`)
+		default:
+			io.WriteString(w, freshTurn)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	out, err := runConversation(t, srv.URL, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi", "-H", "X-Gate: open")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(without) > 0 {
+		t.Errorf("sent without --header: %v", without)
+	}
+}
+
+// A dry run can't read the user's state, so it shows the compile as
+// conditional, not as part of every send.
+func TestADryRunSendSaysTheCompileIsOnlyForANewConversation(t *testing.T) {
+	url, requests := conversationServer(t, 200, freshTurn)
+	out, err := runConversation(t, url, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi", "--dry-run")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	note := strings.Index(out, "[DRY-RUN] Only if u1 has no conversation going, vf compiles the draft first:")
+	compile := strings.Index(out, "/compile")
+	if note < 0 || compile < note {
+		t.Errorf("the compile isn't shown as only for a new conversation:\n%s", out)
+	}
+	if got := requests(); len(got) > 0 {
+		t.Errorf("a dry run sent %v", got)
+	}
+}
+
 func runConversation(t *testing.T, url string, args ...string) (string, error) {
 	t.Helper()
 	t.Setenv("VF_TOKEN", "vfp_fake")
@@ -216,5 +267,40 @@ func TestADraftThatWontCompileStopsTheScript(t *testing.T) {
 	}
 	if got := strings.Join(requests(), " "); got != "compile" {
 		t.Errorf("requests = %q, want only the compile", got)
+	}
+}
+
+// A stale turn has already run and been printed when the compile after it
+// fails, so send warns and exits 0: a script reading the exit code would
+// otherwise send the turn again.
+func TestAStaleTurnWhoseCompileFailsStillSucceeds(t *testing.T) {
+	url, requests := conversationServer(t, 500, staleTurn)
+	out, err := runConversation(t, url, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "-a", `{"type":"text","payload":"hi"}`)
+	if err != nil {
+		t.Fatalf("the turn ran, but send failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "couldn't compile it") {
+		t.Errorf("send doesn't warn that the compile failed:\n%s", out)
+	}
+	if got := strings.Join(requests(), " "); got != "state conversation compile" {
+		t.Errorf("requests = %q, want %q", got, "state conversation compile")
+	}
+}
+
+// A key that may run conversations but not compile still runs them, on the
+// last build, and is told how to stop vf trying.
+func TestAKeyThatCantCompileRunsTheLastBuild(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		url, requests := conversationServer(t, status, script)
+		out, err := runConversation(t, url, "run-script", "-m", `["hi"]`, "-p", "p1", "-e", "main")
+		if err != nil {
+			t.Fatalf("%d: %v\n%s", status, err, out)
+		}
+		if !strings.Contains(out, "Couldn't compile the draft") || !strings.Contains(out, "last build") || !strings.Contains(out, "--no-compile") {
+			t.Errorf("%d: no warning that it ran the last build, or how to skip compiling:\n%s", status, out)
+		}
+		if got := strings.Join(requests(), " "); got != "compile conversation" {
+			t.Errorf("%d: requests = %q, want %q", status, got, "compile conversation")
+		}
 	}
 }

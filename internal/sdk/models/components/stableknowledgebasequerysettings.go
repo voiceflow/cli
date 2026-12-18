@@ -59,6 +59,7 @@ const (
 	StableKnowledgeBaseQuerySettingsModelVoiceflowCore41           StableKnowledgeBaseQuerySettingsModel = "voiceflow-core-4.1"
 	StableKnowledgeBaseQuerySettingsModelVoiceflowCore42           StableKnowledgeBaseQuerySettingsModel = "voiceflow-core-4.2"
 	StableKnowledgeBaseQuerySettingsModelVoiceflowFlash42          StableKnowledgeBaseQuerySettingsModel = "voiceflow-flash-4.2"
+	StableKnowledgeBaseQuerySettingsModelVoiceflowFlash43          StableKnowledgeBaseQuerySettingsModel = "voiceflow-flash-4.3"
 	StableKnowledgeBaseQuerySettingsModelGemini25Pro               StableKnowledgeBaseQuerySettingsModel = "gemini-2.5-pro"
 	StableKnowledgeBaseQuerySettingsModelGemini25Flash             StableKnowledgeBaseQuerySettingsModel = "gemini-2.5-flash"
 	StableKnowledgeBaseQuerySettingsModelGeminiLive25Flash         StableKnowledgeBaseQuerySettingsModel = "gemini-live-2.5-flash"
@@ -193,6 +194,8 @@ func (e *StableKnowledgeBaseQuerySettingsModel) UnmarshalJSON(data []byte) error
 	case "voiceflow-core-4.2":
 		fallthrough
 	case "voiceflow-flash-4.2":
+		fallthrough
+	case "voiceflow-flash-4.3":
 		fallthrough
 	case "gemini-2.5-pro":
 		fallthrough

@@ -31,14 +31,14 @@ var hourlyProjectTokenUsageCmdMeta = []flagutil.FlagMeta{
 func initHourlyProjectTokenUsageCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "hourly-project-token-usage",
-		Short:   "Query hourly project token usage",
-		Long:    "Query timezone-aware hourly token usage for a project.",
-		Example: "  vf query hourly-project-token-usage --project-id <id> --end-date <value> --start-date <value> --interval hour",
+		Short:   "Query hourly project cost",
+		Long:    "Query the timezone-aware hourly cost for a project.",
+		Example: "  vf query hourly-project-token-usage --project-id <id> --end-date <value> --start-date <value> --interval month",
 		RunE:    runHourlyProjectTokenUsageCmd,
 		Aliases: []string{"hptu"},
 	}
 	flagutil.RegisterFlags(cmd, hourlyProjectTokenUsageCmdMeta)
-	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectRequest](hourlyProjectTokenUsageCmdMeta); err != nil {
+	if err := flagutil.ValidateMeta[operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectV2Request](hourlyProjectTokenUsageCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for hourly-project-token-usage: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
@@ -56,7 +56,7 @@ func runHourlyProjectTokenUsageCmd(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	}
-	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectRequest](cmd, hourlyProjectTokenUsageCmdMeta, "Body", "body")
+	req, err := flagutil.BuildRequest[operations.StableAnalyticsControllerQueryHourlyTokenUsageByProjectV2Request](cmd, hourlyProjectTokenUsageCmdMeta, "Body", "body")
 	if err != nil {
 		return err
 	}

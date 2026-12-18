@@ -17,6 +17,7 @@ import (
 	"net/url"
 )
 
+// DocumentFolder - Organize knowledge base documents into folders
 type DocumentFolder struct {
 	rootSDK          *VoiceflowSDK
 	sdkConfiguration config.SDKConfiguration
