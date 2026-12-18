@@ -76,8 +76,12 @@ func compileAfterStaleSend(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operati
 		return none
 	}
 	return func() error {
-		if err := compile(cmd, s, req.ProjectID, req.EnvironmentAlias); err != nil {
-			return err
+		// The turn ran and was printed, so a failed compile is only a warning:
+		// exiting non-zero would read as a failed turn, and a script would
+		// send it again.
+		if err := compileRequest(cmd, s, req.ProjectID, req.EnvironmentAlias); err != nil {
+			warn(cmd, "This turn ran an older build of the draft, and vf couldn't compile it: "+output.ShortReason(cmd, err)+". The next turn may run an older build too.")
+			return nil
 		}
 		warn(cmd, "This turn ran an older build of the draft. vf has compiled it, so the next turn runs your latest edits.")
 		return nil
@@ -101,12 +105,17 @@ func compileDraft(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias stri
 }
 
 func compile(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
-	ctx := client.WithSpinnerMessage(cmd.Context(), "Compiling the draft…")
-	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, operations.WithSkipDeserialization())
-	if err != nil {
+	if err := compileRequest(cmd, s, projectID, alias); err != nil {
 		return compileFailed(cmd, err)
 	}
 	return nil
+}
+
+// compileRequest compiles the draft and returns the API's error unreported.
+func compileRequest(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string) error {
+	ctx := client.WithSpinnerMessage(cmd.Context(), "Compiling the draft…")
+	_, err := s.Environment.Compile(ctx, operations.StableEnvironmentControllerCompileRequest{ProjectID: projectID, EnvironmentAlias: alias}, operations.WithSkipDeserialization())
+	return err
 }
 
 // compileFailed explains a compile that failed: the conversation didn't

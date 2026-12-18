@@ -124,3 +124,20 @@ func TestADraftThatWontCompileStopsTheScript(t *testing.T) {
 		t.Errorf("requests = %q, want only the compile", got)
 	}
 }
+
+// A stale turn has already run and been printed when the compile after it
+// fails, so send warns and exits 0: a script reading the exit code would
+// otherwise send the turn again.
+func TestAStaleTurnWhoseCompileFailsStillSucceeds(t *testing.T) {
+	url, requests := conversationServer(t, 500, staleTurn)
+	out, err := runConversation(t, url, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "-a", `{"type":"text","payload":"hi"}`)
+	if err != nil {
+		t.Fatalf("the turn ran, but send failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "couldn't compile it") {
+		t.Errorf("send doesn't warn that the compile failed:\n%s", out)
+	}
+	if got := strings.Join(requests(), " "); got != "conversation compile" {
+		t.Errorf("requests = %q, want %q", got, "conversation compile")
+	}
+}
