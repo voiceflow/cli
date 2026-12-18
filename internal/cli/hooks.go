@@ -15,7 +15,10 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/cli/agent"
 	"github.com/voiceflow/cli/internal/cli/analytics/query"
+	"github.com/voiceflow/cli/internal/cli/environment"
+	"github.com/voiceflow/cli/internal/cli/knowledgebase"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -35,21 +38,25 @@ type commandHook struct {
 func init() {
 	commandHooks = []commandHook{
 		{"", homeOnBareVf},
-		{"analytics query", query.DateRanges},    // analytics/query/daterange.go: dates take a day, and a range is checked
-		{"analytics query", query.VersionScopes}, // analytics/query/versionscope.go: --version-scope's help names vf's flags
-		{"", describeBodyFlags},                  // bodyhelp.go: --body says how stdin is read
-		{"", jqFlag},                             // jqflag.go: --jq's help, and a filter checked before anything runs
-		{"", fixExamples},                        // examplehelp.go: every example runs as written
-		{"", rejectStrayArgs},                    // strayargs.go: a command that takes no arguments says so
-		{"", askFirst},                           // confirm.go: deletes and merges ask before they send, at a terminal
-		{"", offerStrict},                        // strict.go: --strict fails a write whose {tokens} didn't bind
-		{"", noteTypedFlags},                     // typedflags.go: a suggested command repeats the flags typed, not those vf set
-		{"", describeBareFlags},                  // barehelp.go: a flag the spec left undescribed says what it is
-		{"", nameVFCommandsInHelp},               // namehelp.go: vf's commands and flags, not MCP tools and API fields
-		{"", summarizeCommands},                  // summaries.go: a summary says more than the command's name
-		{"", foldGlobalFlags},                    // globalflags.go: a command's help names the global flags in one line
-		{"", documentExitCodes},                  // exitcode.go: 'vf --help' lists the exit codes
-		{"", wrapHelp},                           // helpwrap.go: help breaks between words at the terminal's edge
+		// Commands vf adds come first, so the hooks after them see them.
+		{"agent", agent.AddPlaybookRouting},                // agent/playbookroute.go: add-playbook and remove-playbook, which the API has no endpoint for
+		{"environment", environment.AddExportCmd},          // environment/export.go: the API's export, which the spec hides from the SDK
+		{"knowledge-base", knowledgebase.PointToDocuments}, // knowledgebase/documents.go: help says documents are added with vf document
+		{"analytics query", query.DateRanges},              // analytics/query/daterange.go: dates take a day, and a range is checked
+		{"analytics query", query.VersionScopes},           // analytics/query/versionscope.go: --version-scope's help names vf's flags
+		{"", describeBodyFlags},                            // bodyhelp.go: --body says how stdin is read
+		{"", jqFlag},                                       // jqflag.go: --jq's help, and a filter checked before anything runs
+		{"", fixExamples},                                  // examplehelp.go: every example runs as written
+		{"", rejectStrayArgs},                              // strayargs.go: a command that takes no arguments says so
+		{"", askFirst},                                     // confirm.go: deletes and merges ask before they send, at a terminal
+		{"", offerStrict},                                  // strict.go: --strict fails a write whose {tokens} didn't bind
+		{"", noteTypedFlags},                               // typedflags.go: a suggested command repeats the flags typed, not those vf set
+		{"", describeBareFlags},                            // barehelp.go: a flag the spec left undescribed says what it is
+		{"", nameVFCommandsInHelp},                         // namehelp.go: vf's commands and flags, not MCP tools and API fields
+		{"", summarizeCommands},                            // summaries.go: a summary says more than the command's name
+		{"", foldGlobalFlags},                              // globalflags.go: a command's help names the global flags in one line
+		{"", documentExitCodes},                            // exitcode.go: 'vf --help' lists the exit codes
+		{"", wrapHelp},                                     // helpwrap.go: help breaks between words at the terminal's edge
 	}
 }
 

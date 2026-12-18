@@ -72,10 +72,10 @@ var removePlaybookCmdMeta = []flagutil.FlagMeta{
 	{FlagName: "environment-alias", Shorthand: "e", FieldPath: "EnvironmentAlias", Kind: flagutil.FlagKindString, Required: true, Description: "[required]"},
 }
 
-// addPlaybookRouting gives the agent group add-playbook and remove-playbook.
+// AddPlaybookRouting gives the agent group add-playbook and remove-playbook.
 // Their metadata is fixed, so a mistake in it is a bug any test that builds
 // the commands finds.
-func addPlaybookRouting(parent *cobra.Command) {
+func AddPlaybookRouting(parent *cobra.Command) {
 	add := &cobra.Command{
 		Use:   "add-playbook",
 		Short: "Add agent playbook",

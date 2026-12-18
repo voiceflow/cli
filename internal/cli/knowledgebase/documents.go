@@ -25,7 +25,7 @@ To add documents, use vf document:
   vf document list -o table
       what's in it, and each document's status`
 
-// pointToDocuments says in cmd's help where documents are added.
-func pointToDocuments(cmd *cobra.Command) {
+// PointToDocuments says in cmd's help where documents are added.
+func PointToDocuments(cmd *cobra.Command) {
 	cmd.Long = addingDocuments
 }

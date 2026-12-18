@@ -41,9 +41,9 @@ var exportCmdMeta = []flagutil.FlagMeta{
 	{FlagName: "project-id", Shorthand: "p", FieldPath: "ProjectID", Kind: flagutil.FlagKindString, Required: true, Description: "[required]"},
 }
 
-// addExportCmd gives the environment group export. Its metadata is fixed,
+// AddExportCmd gives the environment group export. Its metadata is fixed,
 // so a mistake in it is a bug any test that builds the commands finds.
-func addExportCmd(parent *cobra.Command) {
+func AddExportCmd(parent *cobra.Command) {
 	cmd := &cobra.Command{
 		Use:   "export",
 		Short: "Export environment",
