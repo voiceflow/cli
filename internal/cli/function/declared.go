@@ -194,6 +194,8 @@ var (
 	outputSet = regexp.MustCompile(`\boutputVars\s*\.\s*([A-Za-z_$][\w$]*)\s*=[^=]`)
 	// nextGiven is where the path's object starts: `next: {` or `next = {`.
 	nextGiven = regexp.MustCompile(`\bnext\s*[:=]\s*\{`)
+	// compared is a string literal on either side of an equality test.
+	compared = regexp.MustCompile(`[!=]==?\s*(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`]*`" + `)|(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|` + "`[^`]*`" + `)\s*[!=]==?`)
 	// literal is a string literal, without ${…} in a template.
 	literal    = regexp.MustCompile(`"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|` + "`([^`$\\\\]*)`")
 	identifier = regexp.MustCompile(`^[A-Za-z_$][\w$]*`)
@@ -231,6 +233,9 @@ func usedBy(code string) codeNames {
 				continue
 			}
 			_, value, _ := strings.Cut(e, ":")
+			// A literal compared against is a value the code tests, not a
+			// path it takes: `status === 'ok' ? 'success' : 'error'`.
+			value = compared.ReplaceAllString(value, " ")
 			for _, m := range literal.FindAllStringSubmatch(value, -1) {
 				add(&used.Paths, m[1]+m[2]+m[3])
 			}

@@ -40,6 +40,9 @@ func TestTheNamesAFunctionsCodeUsesAreRead(t *testing.T) {
 		{`const { inputVars: { email, tier = "free" } } = args; return { outputVars: { ...rest, "plan name": tier, ok: x == y } }`,
 			[]string{"email", "tier"}, []string{"plan name", "ok"}, nil},
 		{`return { next: { path }, outputVars: { [key]: 1 } }`, nil, nil, nil},
+		// A literal compared against is a value tested, not a path taken.
+		{`return { next: { path: status === 'ok' ? 'success' : 'error' } }`, nil, nil, []string{"success", "error"}},
+		{`return { next: { path: "done" != kind ? 'retry' : "done" } }`, nil, nil, []string{"retry", "done"}},
 	}
 	for _, c := range cases {
 		got := usedBy(c.code)
