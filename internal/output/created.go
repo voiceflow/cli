@@ -225,18 +225,19 @@ func nextSteps(cmd *cobra.Command, group, id string) []ui.Tip {
 	for _, sibling := range cmd.Parent().Commands() {
 		switch {
 		case sibling.Name() == "get" && sibling.Flags().Lookup(idFlag) != nil:
-			tips = append(tips, ui.Tip{Command: sibling.CommandPath() + scope(cmd, sibling) + " --" + idFlag + " " + id, Does: "see it"})
+			tips = append(tips, ui.Tip{Command: sibling.CommandPath() + scope(cmd, sibling, idFlag) + " --" + idFlag + " " + id, Does: "see it"})
 		case sibling.Name() == "list":
-			tips = append(tips, ui.Tip{Command: sibling.CommandPath() + scope(cmd, sibling), Does: "list them"})
+			tips = append(tips, ui.Tip{Command: sibling.CommandPath() + scope(cmd, sibling, idFlag), Does: "list them"})
 		}
 	}
 	return tips
 }
 
 // scope is the flags next takes that say where cmd made its thing: a
-// variable's project and environment. It leaves out what the home prompt's
-// context fills in.
-func scope(cmd, next *cobra.Command) string {
+// variable's project and environment, and a function variable's function
+// (parentIDs, hintfit.go), but not own, the new thing's ID flag. It leaves out
+// what the home prompt's context fills in.
+func scope(cmd, next *cobra.Command, own string) string {
 	var flags string
 	for _, flag := range session.Levels {
 		v := flagValue(cmd, flag)
@@ -247,6 +248,9 @@ func scope(cmd, next *cobra.Command) string {
 			continue
 		}
 		flags += " --" + flag + " " + v
+	}
+	for _, flag := range parentIDs(cmd, next, own) {
+		flags += " --" + flag + " " + quoteArg(flagValue(cmd, flag))
 	}
 	return flags
 }
