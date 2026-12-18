@@ -376,3 +376,17 @@ func TestTestRunGetShowsTheVerdictThenTheTurns(t *testing.T) {
 		})
 	}
 }
+
+// A published query that finds nothing suggests the same question of the
+// draft. The question and version come from the request as sent, --body
+// included, and the question is quoted so a shell reads it as typed: $20
+// isn't expanded.
+func TestAnUnpublishedQuerySuggestsTheDraftAsAsked(t *testing.T) {
+	url := viewServer(t, map[string]string{"/v1/stable/knowledge-base/query": `{"answer":{"output":null,"chunks":[]}}`})
+	out, _ := runView(t, url, false, "knowledge-base", "query", "-p", "p1", "-e", "main",
+		"--body", `{"question":"Is the $20 plan refundable?","version":"published"}`)
+	want := `vf knowledge-base query --question "Is the \$20 plan refundable?"`
+	if !strings.Contains(out, want) {
+		t.Errorf("want %s in:\n%s", want, out)
+	}
+}

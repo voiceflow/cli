@@ -41,7 +41,7 @@ import (
 const transcriptNotEnded = "transcript_not_ended"
 
 // endAction is the action that ends a conversation, as --action takes it.
-const endAction = `'{"type":"end"}'`
+var endAction = output.ShellArg(`{"type":"end"}`)
 
 const runLong = `Run an evaluation on one transcript, and print its result.
 
@@ -81,9 +81,9 @@ func endTheConversation(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations
 	if !ok || transcript.SessionID == "" || transcript.EnvironmentAlias == nil || *transcript.EnvironmentAlias == "" {
 		return []string{
 			fmt.Sprintf("`vf transcript get --project-id %s --transcript-id %s` shows the conversation's user ID (sessionID) and environment (environmentAlias)",
-				quote(req.ProjectID), quote(req.Body.TranscriptID)),
+				output.ShellArg(req.ProjectID), output.ShellArg(req.Body.TranscriptID)),
 			fmt.Sprintf("End it, then run this again: `vf conversation send --project-id %s --environment-alias <value> --user-id <id> --action %s`",
-				quote(req.ProjectID), endAction),
+				output.ShellArg(req.ProjectID), endAction),
 		}
 	}
 	version := ""
@@ -91,7 +91,7 @@ func endTheConversation(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations
 		version = " --version-param published"
 	}
 	return []string{fmt.Sprintf("End the conversation, then run this again: `vf conversation send --project-id %s --environment-alias %s --user-id %s%s --action %s`",
-		quote(req.ProjectID), quote(*transcript.EnvironmentAlias), quote(transcript.SessionID), version, endAction)}
+		output.ShellArg(req.ProjectID), output.ShellArg(*transcript.EnvironmentAlias), output.ShellArg(transcript.SessionID), version, endAction)}
 }
 
 // lookUp reads the transcript's summary. ok is false when it can't.
@@ -115,12 +115,4 @@ func lookUp(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, transcriptID str
 		return summary.Transcript, true
 	}
 	return components.StableTranscriptSummary{}, false
-}
-
-// quote quotes value for a POSIX shell, unless it needs none.
-func quote(value string) string {
-	if value != "" && strings.Trim(value, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.,:/@%+=") == "" {
-		return value
-	}
-	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }

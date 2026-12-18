@@ -34,7 +34,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -405,7 +404,7 @@ func (d docRef) publish(cmd *cobra.Command) string {
 	if name == "" {
 		name = "document " + d.id
 	}
-	return c + " --name " + strconv.Quote(did+" "+name)
+	return c + " --name " + output.ShellArg(did+" "+name)
 }
 
 // nextSteps prints tips under "Next:", as a create's are (output/created.go).

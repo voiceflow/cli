@@ -62,8 +62,8 @@ func TestEvaluationRunOnAnOpenTranscriptSaysHowToEndIt(t *testing.T) {
 	for _, c := range []struct {
 		name, version, want string
 	}{
-		{"draft", "draft", `vf conversation send --project-id p1 --environment-alias main --user-id ci-runA --action '{"type":"end"}'`},
-		{"published", "published", `vf conversation send --project-id p1 --environment-alias main --user-id ci-runA --version-param published --action '{"type":"end"}'`},
+		{"draft", "draft", `vf conversation send --project-id p1 --environment-alias main --user-id ci-runA --action "{\"type\":\"end\"}"`},
+		{"published", "published", `vf conversation send --project-id p1 --environment-alias main --user-id ci-runA --version-param published --action "{\"type\":\"end\"}"`},
 	} {
 		url := evalServer(t, http.StatusBadRequest, notEndedAnswer, openTranscript(c.version))
 
@@ -87,7 +87,9 @@ func TestEvaluationRunOnAnOpenTranscriptSaysHowToEndIt(t *testing.T) {
 		if !strings.Contains(env.Message, "has not ended yet") {
 			t.Errorf("%s: message lost the API's words: %q", c.name, env.Message)
 		}
-		if hints := strings.Join(env.Hints, "\n"); !strings.Contains(hints, c.want) || strings.Contains(hints, "--dry-run") {
+		// Off a terminal a command is in single quotes, so it holds none:
+		// 'vf … --action '{…}'' would close the quote early.
+		if hints := strings.Join(env.Hints, "\n"); !strings.Contains(hints, c.want) || strings.Contains(hints, "--dry-run") || strings.Contains(hints, "'{") {
 			t.Errorf("%s: hints should end the conversation with\n  %s\nnot suggest --dry-run:\n%s", c.name, c.want, hints)
 		}
 
@@ -115,7 +117,7 @@ func TestEvaluationRunOnAnOpenTranscriptItCantLookUp(t *testing.T) {
 	}
 	for _, want := range []string{
 		`vf transcript get --project-id p1 --transcript-id tr1`,
-		`--action '{"type":"end"}'`,
+		`--action "{\"type\":\"end\"}"`,
 	} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("want %q in:\n%s", want, stderr)

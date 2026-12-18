@@ -241,3 +241,13 @@ func updateRequest(id string, content *string) *operations.StableDocumentControl
 		Body: components.StableDocumentUpdateRequestV2{Content: content},
 	}
 }
+
+// The publish line names the release for the document, quoted so a shell
+// reads the name as written: a $ or a backtick in it isn't expanded.
+func TestThePublishLineQuotesTheName(t *testing.T) {
+	ref := docRef{id: "d1", name: "Pricing $USD `v2`.md", projectID: "p1", alias: "main"}
+	got := ref.publish(&cobra.Command{Use: "create-text"})
+	if want := `--name "Add Pricing \$USD \` + "`" + `v2\` + "`" + `.md"`; !strings.HasSuffix(got, want) {
+		t.Errorf("got  %s\nwant it to end %s", got, want)
+	}
+}
