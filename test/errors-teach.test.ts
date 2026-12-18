@@ -130,7 +130,8 @@ describe('required-flag preflight', () => {
       { flag: '--code', message: 'required' },
     ]);
     const lines = (envelope.hints as string[]).filter((h) => h.startsWith('Pass'));
-    expect(lines).toEqual(["Pass them: 'vf function create --name hi --project-id p1 --environment-alias <value> --code <value>'"]);
+    // --server-url, typed, stays: without it the line would go to another API.
+    expect(lines).toEqual(["Pass them: 'vf function create --name hi --project-id p1 --server-url http://127.0.0.1:1 --environment-alias <value> --code <value>'"]);
 
     const human = await $vf([...args, '--agent-mode=false', '--no-interactive']);
     expect(human.exitCode).toBe(2);
