@@ -34,6 +34,7 @@ type commandHook struct {
 func init() {
 	commandHooks = []commandHook{
 		{"", homeOnBareVf},
+		{"", describeBodyFlags}, // bodyhelp.go: --body says how stdin is read
 	}
 }
 

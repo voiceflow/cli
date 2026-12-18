@@ -188,7 +188,8 @@ func runLine(u *ui.UI, args []string) {
 	case ctx.Err() != nil:
 		fmt.Fprintln(os.Stderr, u.Status(ui.StatusFailed, "Canceled"))
 	default:
-		_ = renderError(cmd, err) // errors.go, as in main
+		agentModeFromArgs(cmd, args) // errors.go: a flag that doesn't parse skips PersistentPreRunE
+		_ = renderError(cmd, err)    // errors.go, as in main
 	}
 }
 

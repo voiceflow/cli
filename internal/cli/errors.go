@@ -382,6 +382,38 @@ func unknownSubcommand(root *cobra.Command, args []string) (*cobra.Command, erro
 	return cmd, fmt.Errorf("unknown command %q for %q", flags.Arg(0), cmd.CommandPath())
 }
 
+// execute runs root on args, which must be what cobra reads (os.Args[1:], or
+// what root.SetArgs set), and explains what fails.
+func execute(root *cobra.Command, args []string) error {
+	if cmd, err := unknownSubcommand(root, args); err != nil { // 'vf workspace lsit' fails rather than printing help
+		return renderError(cmd, err)
+	}
+	cmd, err := root.ExecuteC()
+	if err != nil {
+		agentModeFromArgs(cmd, args)
+	}
+	return renderError(cmd, err)
+}
+
+// agentModeFromArgs applies --agent-mode from args to cmd. A flag that doesn't
+// parse stops cobra before PersistentPreRunE, which is what applies it
+// otherwise, and the error would be shown in the mode the environment gave.
+func agentModeFromArgs(cmd *cobra.Command, args []string) {
+	if cmd == nil {
+		return
+	}
+	f := cmd.Flag("agent-mode")
+	if f == nil {
+		return
+	}
+	flags := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
+	flags.SetOutput(discard{})
+	flags.ParseErrorsAllowlist.UnknownFlags = true
+	flags.AddFlag(f)
+	_ = flags.Parse(args)
+	output.InitAgentMode(cmd)
+}
+
 // commandLine is the arguments Execute runs, which cobra reads from os.Args.
 func commandLine() []string { return os.Args[1:] }
 

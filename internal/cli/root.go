@@ -239,7 +239,6 @@ func NewRootCommand() (*cobra.Command, error) {
 		_ = rootCmd.PersistentFlags().SetAnnotation(ga.flag, "speakeasy:group", []string{ga.group})
 	}
 
-	describeBodyFlags(rootCmd) // bodyhelp.go: --body says how stdin is read
 	rootCmd.SetUsageTemplate(groupedUsageTemplate())
 
 	if err := applyCommandHooks(rootCmd); err != nil { // hooks.go: vf's hand-written behaviour, by command path
@@ -262,10 +261,7 @@ func Execute() error {
 	// Bare `vf` no longer opens the explorer: the root command prints the home
 	// banner and opens the home prompt instead (home.go), and the explorer is
 	// `vf explore`.
-	if cmd, err := unknownSubcommand(rootCmd, commandLine()); err != nil { // errors.go: 'vf workspace lsit' fails rather than printing help
-		return renderError(cmd, err)
-	}
-	return renderError(rootCmd.ExecuteC()) // errors.go: what went wrong, why, and what to do next
+	return execute(rootCmd, commandLine()) // errors.go: what went wrong, why, and what to do next
 }
 
 // initExploreCmd registers the "explore" subcommand.
