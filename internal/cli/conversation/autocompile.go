@@ -75,8 +75,15 @@ func compileBeforeSend(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations.
 	if string(req.Body.Version) != "draft" || skipCompile(cmd) {
 		return nil
 	}
-	if actionType(req.Body.Action) != "launch" && !startsConversation(cmd, s, req) {
-		return nil
+	if actionType(req.Body.Action) != "launch" {
+		if client.IsDryRun(cmd) {
+			// The dry run's state read has no answer to go by, so the
+			// compile is shown as what it is: only for a new conversation.
+			startsConversation(cmd, s, req)
+			fmt.Fprintf(cmd.ErrOrStderr(), "[DRY-RUN] Only if %s has no conversation going, vf compiles the draft first:\n", req.UserID)
+		} else if !startsConversation(cmd, s, req) {
+			return nil
+		}
 	}
 	return compileDraft(cmd, s, req.ProjectID, req.EnvironmentAlias)
 }

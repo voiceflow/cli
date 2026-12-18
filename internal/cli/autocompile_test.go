@@ -92,6 +92,24 @@ func TestTheCompileAndStateReadCarryHeader(t *testing.T) {
 	}
 }
 
+// A dry run can't read the user's state, so it shows the compile as
+// conditional, not as part of every send.
+func TestADryRunSendSaysTheCompileIsOnlyForANewConversation(t *testing.T) {
+	url, requests := conversationServer(t, 200, freshTurn)
+	out, err := runConversation(t, url, "send", "-u", "u1", "-v", "draft", "-p", "p1", "-e", "main", "--text", "hi", "--dry-run")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	note := strings.Index(out, "[DRY-RUN] Only if u1 has no conversation going, vf compiles the draft first:")
+	compile := strings.Index(out, "/compile")
+	if note < 0 || compile < note {
+		t.Errorf("the compile isn't shown as only for a new conversation:\n%s", out)
+	}
+	if got := requests(); len(got) > 0 {
+		t.Errorf("a dry run sent %v", got)
+	}
+}
+
 func runConversation(t *testing.T, url string, args ...string) (string, error) {
 	t.Helper()
 	t.Setenv("VF_TOKEN", "vfp_fake")
