@@ -11,8 +11,8 @@ import (
 func InitTurnRoot(parent *cobra.Command) error {
 	var TurnCmd = &cobra.Command{
 		Use:   "turn",
-		Short: "Manage the turns of a test conversation",
-		Long:  "Manage the turns of a test conversation",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitTurnRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(TurnCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(TurnCmd); err != nil {
 		return err
 	}
 
