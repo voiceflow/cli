@@ -286,7 +286,7 @@ func (t turn) write(cmd *cobra.Command, out io.Writer, debug bool) {
 			if strings.HasPrefix(said, "[") {
 				line = u.Accent(line)
 			}
-			fmt.Fprintln(out, strings.TrimRight(lead+line, " "))
+			fmt.Fprintln(out, strings.TrimRight(lead+u.Fit(line, len(label)), " ")) // ui/wrap.go: a long reply breaks between words, under itself
 		}
 	}
 	if t.ended {

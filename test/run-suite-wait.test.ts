@@ -376,7 +376,8 @@ describe('create-suite --wait', () => {
       const createSuite = block.slice(0, block.search(/\n\s*\}\n/));
       expect(createSuite, args.join(' ')).toContain('flag "--wait"');
       expect(createSuite, args.join(' ')).toContain('flag "--max-wait <duration>"');
-      expect(result.stdout.match(/flag "--wait"/g), args.join(' ')).toHaveLength(1);
+      // Once: other commands have a --wait of their own (vf document create-text).
+      expect(result.stdout.match(/flag "--wait" help="Wait until every run in the suite/g), args.join(' ')).toHaveLength(1);
     }
   });
 

@@ -51,7 +51,12 @@ func TestVFNamesInMessage(t *testing.T) {
 		{"agent patch-instructions", "oldString was not found in the current text.", "--old-string was not found in the current text."},
 		{"agent patch-instructions", "Without `environmentAlias` it writes main.", "Without --environment-alias it writes main."},
 		// Names with no command or flag stay.
-		{"test run wait", "vf_user_timezone, create_many_runs and testID stay.", "vf_user_timezone, create_many_runs and testID stay."},
+		{"test run wait", "vf_user_timezone, create_many_widgets and testID stay.", "vf_user_timezone, create_many_widgets and testID stay."},
+		// Many at once is the command that does one, said once where both
+		// are named: R4 #24's 404 and --run-ids help.
+		{"test run wait", "Pass the run IDs vf_test_create_run or vf_test_create_many_runs returned.", "Pass the run IDs `vf test run create` returned."},
+		{"test run wait", "the IDs create_run or create_many_runs returned", "the IDs `vf test run create` returned"},
+		{"test run wait", "Use vf_test_create_many_runs, then voiceflow_test.wait_suite.", "Use `vf test run create`, then `vf test run wait-suite`."},
 		// A key in JSON, a query string or a path is not a flag.
 		{"agent patch-instructions", "Expected { oldString: string }", "Expected { oldString: string }"},
 		{"agent patch-instructions", "GET /x?environmentAlias=main", "GET /x?environmentAlias=main"},
@@ -76,6 +81,12 @@ func TestVFNamesInHelp(t *testing.T) {
 		{"", "What warrants the 'maximumValue' score.", "What warrants the 'maximumValue' score."},
 		// Option values are values, not flags.
 		{"", "The variant (options: versionVariant, other)", "The variant (options: versionVariant, other)"},
+		// What the spec tells MCP clients is left out of help (R4 #24).
+		{"", "Create a new secret. The value is never returned. MCP clients must omit the value and create the secret empty.", "Create a new secret. The value is never returned."},
+		{"", "Create a new phone number. MCP clients cannot call this — it belongs to the UI.", "Create a new phone number."},
+		{"", "Values may reference a secret with a {name} token; MCP clients must send every header value with one.", "Values may reference a secret with a {name} token."},
+		{"", "As on create, MCP clients must send a token.", ""},
+		{"", "Lists MCP servers.\n\nMCP clients must page. Then read it.", "Lists MCP servers.\n\nThen read it."},
 	}
 	for _, tc := range cases {
 		if got := VFNamesInHelp(get, tc.flag, tc.in); got != tc.want {

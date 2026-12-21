@@ -35,6 +35,9 @@ func SetWarningLine(draw func(cmd *cobra.Command, w io.Writer, msg string) strin
 	warningLine = draw
 }
 
+// EmitWarning writes w on cmd's stderr, for a command's own warnings.
+func EmitWarning(cmd *cobra.Command, w Warning) { emitWarning(cmd, w) }
+
 // emitWarning writes w on cmd's stderr.
 func emitWarning(cmd *cobra.Command, w Warning) {
 	out := cmd.ErrOrStderr()

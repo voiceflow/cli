@@ -76,7 +76,7 @@ func TestUsageShowsEachFormsJSON(t *testing.T) {
 		if err := root.Execute(); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(buf.String(), want) || !strings.Contains(buf.String(), `flag "--body-param <body_param>" help="JSON value in one of 3 forms`) {
+		if !strings.Contains(buf.String(), want) || !strings.Contains(buf.String(), `flag "-b --body-param <body_param>" help="JSON value in one of 3 forms`) {
 			t.Errorf("%v lacks the forms' JSON", args)
 		}
 	}

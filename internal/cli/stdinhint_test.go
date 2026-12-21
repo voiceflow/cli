@@ -46,13 +46,13 @@ func runWithStdin(t *testing.T, content string, args ...string) output.Explanati
 	return explainCLIError(cmd, err)
 }
 
-// `echo '{"name":…,"color":…}' | vf variable create -n x` needs --color-param;
-// the error says the piped body wasn't read, and how to read it.
+// `echo '{"name":…,"code":…}' | vf function create -n x` needs --code; the
+// error says the piped body wasn't read, and how to read it.
 func TestAMissingFlagSaysThePipedBodyWasntRead(t *testing.T) {
-	x := runWithStdin(t, `{"name":"from_stdin","color":"#515A63"}`,
-		"variable", "create", "-p", "p1", "-e", "main", "-n", "from_flag")
+	x := runWithStdin(t, `{"name":"from_stdin","code":"export default async function main() {}"}`,
+		"function", "create", "-p", "p1", "-e", "main", "-n", "from_flag")
 	all := explained(x)
-	for _, want := range []string{"needs --color-param", "Body flags were given, so vf didn't read stdin.", "add --body - to read it"} {
+	for _, want := range []string{"needs --code", "Body flags were given, so vf didn't read stdin.", "add --body - to read it"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in:\n%s", want, all)
 		}

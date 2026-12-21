@@ -7,6 +7,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -93,7 +94,8 @@ func TestADeleteAsksOnlyWhenSomeoneCanAnswer(t *testing.T) {
 		asks     bool
 		sends    []string
 	}{
-		{"at a terminal", true, nil, true, nil},
+		// The question reads the project's name first (confirmname.go).
+		{"at a terminal", true, nil, true, []string{"GET /v1/stable/project/p1"}},
 		{"--yes", true, []string{"--yes"}, false, sent},
 		{"-y", true, []string{"-y"}, false, sent},
 		{"--dry-run", true, []string{"--dry-run"}, false, nil},
@@ -132,8 +134,8 @@ func TestYesSendsTheDelete(t *testing.T) {
 	if want := []string{`Delete secret s1? This can't be undone.`}; !slices.Equal(*asked, want) {
 		t.Errorf("asked %q, want %q", *asked, want)
 	}
-	if got := requests(); len(got) != 1 || !strings.HasPrefix(got[0], "DELETE ") {
-		t.Errorf("Yes should send the delete, sent %q", got)
+	if got := requests(); !slices.Equal(got, []string{"GET /v1/stable/secret/s1", "DELETE /v1/stable/secret/s1"}) {
+		t.Errorf("Yes should send the delete, after reading the name for the question: sent %q", got)
 	}
 }
 
@@ -270,7 +272,7 @@ func TestTheQuestionNamesWhatItDeletes(t *testing.T) {
 		if err := c.ParseFlags(rest); err != nil {
 			t.Fatal(err)
 		}
-		return deleteTarget(c)
+		return deleteTarget(c, nil)
 	}
 	for _, tc := range []struct {
 		args []string
@@ -298,5 +300,94 @@ func TestTheQuestionNamesWhatItDeletes(t *testing.T) {
 	}
 	if got := target("project", "delete", "-p", "p2"); got != "project p2" {
 		t.Errorf("another project's name isn't known, got %q", got)
+	}
+}
+
+// A name vf doesn't know is read for the question, with one GET of what the
+// delete goes to, and only when a person is asked: a script, a pipe or an
+// agent sends the delete and nothing else.
+func TestTheQuestionReadsANameItDoesntKnow(t *testing.T) {
+	var mu sync.Mutex
+	var sent []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		sent = append(sent, r.Method+" "+r.URL.Path)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/stable/document/d1":
+			_, _ = io.WriteString(w, `{"document":{"id":"d1","data":{"type":"text","name":"holiday-note.txt"},"status":{"type":"SUCCESS"},"chunks":[]}}`)
+		case r.Method == http.MethodGet:
+			http.NotFound(w, r)
+		default:
+			_, _ = io.WriteString(w, `{"message":"Deleted."}`)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	requests := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		got := slices.Clone(sent)
+		sent = nil
+		return got
+	}
+	del := []string{"document", "delete", "--document-id", "d1", "-p", "p1", "-e", "main"}
+
+	asked := answering(t, true, false)
+	if _, err := runAt(t, srv, del...); !errors.Is(err, context.Canceled) {
+		t.Fatalf("No should cancel: %v", err)
+	}
+	if want := `Delete document "holiday-note.txt" (d1)? This can't be undone.`; !slices.Equal(*asked, []string{want}) {
+		t.Errorf("asked %q, want %q", *asked, want)
+	}
+	if got := requests(); !slices.Equal(got, []string{"GET /v1/stable/document/d1"}) {
+		t.Errorf("one read for the name, and no delete after No: sent %q", got)
+	}
+
+	// A read that finds nothing leaves the ID alone.
+	asked = answering(t, true, false)
+	_, _ = runAt(t, srv, "document", "delete", "--document-id", "d2", "-p", "p1", "-e", "main")
+	if want := "Delete document d2? This can't be undone."; !slices.Equal(*asked, []string{want}) {
+		t.Errorf("asked %q, want %q", *asked, want)
+	}
+	requests()
+
+	for _, tc := range []struct {
+		name     string
+		terminal bool
+		args     []string
+	}{
+		{"not at a terminal", false, nil},
+		{"agent mode", true, []string{"--agent-mode"}},
+		{"--yes", true, []string{"--yes"}},
+	} {
+		asked := answering(t, tc.terminal, false)
+		if out, err := runAt(t, srv, append(slices.Clone(del), tc.args...)...); err != nil {
+			t.Fatalf("%s: %v\n%s", tc.name, err, out)
+		}
+		if got := requests(); len(*asked) != 0 || !slices.Equal(got, []string{"DELETE /v1/stable/document/d1"}) {
+			t.Errorf("%s: asked %q, sent %q; want the delete alone", tc.name, *asked, got)
+		}
+	}
+}
+
+func TestNameInFindsTheThingRead(t *testing.T) {
+	for _, tc := range []struct {
+		body, want string
+	}{
+		{`{"project":{"id":"p1","name":"Help bot"}}`, "Help bot"},
+		{`{"document":{"id":"p1","data":{"name":"faq.md"}}}`, "faq.md"},
+		{`{"document":{"id":"other","data":{"name":"faq.md"}}}`, ""}, // not the one asked for
+		{`{"message":"Deleted."}`, ""},
+		{`{"a":{"name":"x"},"b":{"name":"y"}}`, ""}, // not one thing
+		{`{"state":{"variables":{}}}`, ""},
+	} {
+		var body map[string]any
+		if err := json.Unmarshal([]byte(tc.body), &body); err != nil {
+			t.Fatal(err)
+		}
+		if got := nameIn(body, "p1"); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.body, got, tc.want)
+		}
 	}
 }

@@ -20,6 +20,7 @@ import (
 func (u *UI) Under(lines ...string) string {
 	var b strings.Builder
 	for i, l := range lines {
+		l = u.Fit(l, 4) // wrap.go: a long line continues under itself
 		if i == 0 {
 			b.WriteString("  " + u.Muted(u.Glyph(Result)) + " " + l)
 			continue

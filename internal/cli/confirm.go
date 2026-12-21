@@ -15,7 +15,8 @@
 // terminal, agent mode is off, and --no-interactive isn't set. Scripts, CI,
 // agents and pipes run exactly as before, and --dry-run never asks, since it
 // sends nothing. The question comes after the pickers, so it can name what
-// was picked, and before the request leaves (client/confirm.go).
+// was picked, and before the request leaves (client/confirm.go). A name vf
+// doesn't know yet is read first, with one GET (confirmname.go).
 //
 // Every command named delete or delete-* asks. They are found at startup,
 // so a delete the spec adds later asks too, without editing ~35 generated
@@ -169,12 +170,14 @@ var askYesNo = interactive.AskYesNo
 var errNotConfirmed = fmt.Errorf("not confirmed: %w", context.Canceled)
 
 // confirmChange asks before cmd's first request that changes something,
-// when cmd asks first. Anything but Yes sends nothing.
-func confirmChange(cmd *cobra.Command, req *http.Request) error {
+// when cmd asks first. Anything but Yes sends nothing. read is the client
+// req goes out on, for reading the name of what it deletes.
+func confirmChange(cmd *cobra.Command, req *http.Request, read client.HTTPClient) error {
 	if !asks(cmd) {
 		return nil
 	}
-	title, note := "Delete "+deleteTarget(cmd)+"?", "This can't be undone."
+	lookUp := func(id string) string { return readName(req, read, id) } // confirmname.go
+	title, note := "Delete "+deleteTarget(cmd, lookUp)+"?", "This can't be undone."
 	if isMerge(cmd) {
 		title, note = mergeQuestion(cmd, req)
 	}
@@ -193,11 +196,12 @@ func confirmChange(cmd *cobra.Command, req *http.Request) error {
 var placeFlags = map[string]bool{"organization-id": true, "workspace-id": true, "project-id": true, "environment-alias": true}
 
 // deleteTarget names what cmd deletes: `project "Help bot" (p1)` when vf
-// knows the name without asking the API, `variable v1` when it doesn't.
-func deleteTarget(cmd *cobra.Command) string {
+// knows the name, or lookUp finds it, `variable v1` when neither does.
+// lookUp may be nil.
+func deleteTarget(cmd *cobra.Command, lookUp func(id string) string) string {
 	noun := deleteNoun(cmd)
 	if f := idFlag(cmd, noun); f != nil {
-		return noun + " " + named(f.Name, f.Value.String())
+		return noun + " " + named(f.Name, f.Value.String(), lookUp)
 	}
 	// No flag holds its own ID (a tool message is one slot of a tool), so
 	// say what was given.
@@ -244,14 +248,17 @@ func idFlag(cmd *cobra.Command, noun string) *pflag.Flag {
 }
 
 // named is `"Help bot" (p1)` when vf knows what value is called: it was
-// picked from a list in this run, or is current in the home prompt.
-// Otherwise it is the value alone.
-func named(flag, value string) string {
+// picked from a list in this run, or is current in the home prompt, or
+// lookUp finds it. Otherwise it is the value alone.
+func named(flag, value string, lookUp func(id string) string) string {
 	name := interactive.PickedName(flag, value)
 	if it, ok := session.Get(flag); name == "" && ok && it.Value == value && it.Name != value {
 		name = it.Name
 	}
-	if name == "" {
+	if name == "" && lookUp != nil {
+		name = lookUp(value)
+	}
+	if name == "" || name == value {
 		return value
 	}
 	return `"` + name + `" (` + value + `)`

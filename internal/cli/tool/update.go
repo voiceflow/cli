@@ -41,6 +41,7 @@ func initUpdateCmd(parent *cobra.Command) error {
 		return fmt.Errorf("invalid metadata for update: %w", err)
 	}
 	cmd.Flags().String("body", "", "Request body as JSON (alternative to individual flags). Can also be provided via stdin.")
+	explainInputs(cmd) // wiring.go: help spells out a function tool's inputVariables
 	parent.AddCommand(cmd)
 	return nil
 }
@@ -86,5 +87,6 @@ func runUpdateCmd(cmd *cobra.Command, args []string) error {
 	if err := output.Result(cmd, res); err != nil {
 		return err
 	}
+	checkUpdatedInputs(cmd, s, req) // wiring.go: names the function's inputs the tool doesn't pass
 	return nil
 }

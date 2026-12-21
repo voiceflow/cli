@@ -41,18 +41,22 @@ type Options struct {
 	// Decorate allows glyphs, and later boxes and motion: a person is
 	// watching a terminal, not a script reading a pipe.
 	Decorate bool
+	// Width is the width to wrap text at (wrap.go). Left 0, a UI that
+	// decorates a terminal takes the terminal's, and any other wraps nothing.
+	Width int
 }
 
 // UI renders text for one output stream.
 type UI struct {
 	opts    Options
 	profile termenv.Profile
+	width   int
 }
 
 // New returns a UI for w. The color depth (true color, 256 or 16) is
-// detected from the environment; w only matters for that detection.
+// detected from the environment, and the width to wrap at from w.
 func New(w io.Writer, opts Options) *UI {
-	return &UI{opts: opts, profile: profileFor(w, opts.Color)}
+	return &UI{opts: opts, profile: profileFor(w, opts.Color), width: terminalWidth(w, opts)}
 }
 
 // Plain returns a UI that emits neither color nor glyphs.
@@ -239,6 +243,7 @@ func (u *UI) Status(kind Status, msg string) string {
 		}
 		return msg
 	}
+	msg = u.Fit(msg, 2) // wrap.go: a long message continues under itself, not under the glyph
 	switch kind {
 	case StatusDone:
 		return u.Success(Done.Symbol()) + " " + msg

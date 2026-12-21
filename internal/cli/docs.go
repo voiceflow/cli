@@ -142,11 +142,12 @@ func runDocsSearchCmd(cmd *cobra.Command, args []string) error {
 
 	out, done := output.ResultWriter(cmd) // folds inside the home prompt
 	defer done()
+	u := output.UI(cmd, cmd.OutOrStdout()) // at a terminal, a long title or snippet breaks between words
 	for i, result := range results {
 		if i > 0 {
 			fmt.Fprint(out, "\n---\n\n")
 		}
-		fmt.Fprintf(out, "Title: %s\nLink: %s\nPage: %s\nContent: %s\n", result.Title, result.Link, result.Page, result.Content)
+		fmt.Fprintf(out, "Title: %s\nLink: %s\nPage: %s\nContent: %s\n", u.Fit(result.Title, len("Title: ")), result.Link, result.Page, u.Fit(result.Content, len("Content: ")))
 	}
 	fmt.Fprintln(out, "\nRead a full page with: vf docs get <page>")
 	return nil
