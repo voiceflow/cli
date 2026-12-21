@@ -32,6 +32,7 @@ func initCreateCmd(parent *cobra.Command) error {
 		RunE:    runCreateCmd,
 	}
 	flagutil.RegisterFlags(cmd, createCmdMeta)
+	sayHowToFill(cmd) // fill.go: Next says how to put documents in the folder
 	if err := flagutil.ValidateMeta[operations.StableDocumentFolderControllerCreateRequest](createCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for create: %w", err)
 	}

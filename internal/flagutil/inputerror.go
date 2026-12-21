@@ -69,6 +69,9 @@ func bodyError(flag string, stdin bool, value string, target reflect.Type, cause
 // takes is what the flag takes, from unionTakes or variantTakes; target is
 // the type of the one form a variant's flag takes, or nil.
 func unionError(flag, takes, value string, target reflect.Type, cause error) error {
+	if takes == takesTrueOrFalse { // truefalse.go: not "it isn't valid JSON"
+		return &FlagValueError{Flag: flag, Value: value, Expected: "it takes true or false", Cause: cause}
+	}
 	problem := jsonProblem(cause, target, value)
 	if problem == noFormProblem {
 		problem = "it isn't any of the forms --" + flag + " takes"
@@ -401,6 +404,9 @@ func kindOfValue(v interface{}) (kind, literal string) {
 // unionTakes is what a union flag takes, from its description of its forms:
 // "JSON value (one of: string | number)" is "JSON, one of: string | number".
 func unionTakes(desc string) string {
+	if booleanOrEnum.MatchString(desc) {
+		return takesTrueOrFalse
+	}
 	if f := plainForms(desc); f != "" {
 		return "JSON, one of: " + f
 	}

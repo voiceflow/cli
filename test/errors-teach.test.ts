@@ -114,7 +114,7 @@ describe('required-flag preflight', () => {
     const envelope = parseEnvelope(result.stderr);
     expect(envelope.error_type).toBe('missing_flag');
     expect(envelope.error).toBe('vf project get needs --project-id');
-    expect(JSON.stringify(envelope.hints)).toContain("'vf project list' shows the values it takes");
+    expect(JSON.stringify(envelope.hints)).toContain("'vf project list --workspace-id <value>' shows the values it takes");
     expect(result.stderr).not.toContain('statusCode'); // no server round-trip happened
   });
 
@@ -130,7 +130,8 @@ describe('required-flag preflight', () => {
       { flag: '--code', message: 'required' },
     ]);
     const lines = (envelope.hints as string[]).filter((h) => h.startsWith('Pass'));
-    expect(lines).toEqual(["Pass them: 'vf function create --name hi --project-id p1 --environment-alias <value> --code <value>'"]);
+    // --server-url, typed, stays: without it the line would go to another API.
+    expect(lines).toEqual(["Pass them: 'vf function create --name hi --project-id p1 --server-url http://127.0.0.1:1 --environment-alias <value> --code <value>'"]);
 
     const human = await $vf([...args, '--agent-mode=false', '--no-interactive']);
     expect(human.exitCode).toBe(2);
@@ -243,7 +244,7 @@ describe('human-mode errors print once', () => {
     expect(result.exitCode).toBe(4); // not found
     expect(result.stderr).toContain("Error: Couldn't get project | HTTP 404 Not Found");
     expect(result.stderr.split('Project not found').length - 1, result.stderr).toBe(1);
-    expect(result.stderr).toContain("'vf project list' lists the IDs you can use");
+    expect(result.stderr).toContain("'vf project list --workspace-id <value>' lists the IDs you can use");
     expect(result.stderr).not.toContain('{'); // no raw JSON body for a person
   });
 

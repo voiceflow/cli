@@ -64,3 +64,34 @@ func TestALongDescriptionLeavesTheInputInView(t *testing.T) {
 		t.Errorf("the input line isn't the field's last line:\n%s", view)
 	}
 }
+
+// A description broke at the hyphen of the flag it ends with ("[required] ·
+// --" / "version-param"), and the header above a form broke mid-word ("Word
+// (" / ".docx)"). Both now break between words.
+func TestFormTextBreaksBetweenWords(t *testing.T) {
+	words := strings.Fields("Upload a file to the knowledge base as a document: text (.txt), Markdown (.md), PDF (.pdf) or Word (.docx). The file's name becomes the document's name, and --overwrite true replaces the document of that name, keeping its ID.")
+	for n := 1; n <= len(words); n++ {
+		m := flagutil.FlagMeta{FlagName: "version-param", Kind: flagutil.FlagKindString, Required: true,
+			Description: strings.Join(words[:n], " ") + " [required]"}
+		field, _ := buildFormField(m)
+		view := strings.Join(strings.Fields(strings.ReplaceAll(screen(t, field), "┃", " ")), " ")
+		if !strings.Contains(view, "· --version-param") {
+			t.Fatalf("the flag's name broke:\n%s", screen(t, field))
+		}
+		for _, w := range words[:n] {
+			if !strings.Contains(" "+view+" ", " "+w+" ") {
+				t.Fatalf("%q broke:\n%s", w, screen(t, field))
+			}
+		}
+	}
+	header := strings.Join(words, " ")
+	got := fitHeader(header)
+	for _, line := range strings.Split(got, "\n") {
+		if ansi.StringWidth(line) > formWidth() {
+			t.Errorf("a header line is wider than %d: %q", formWidth(), line)
+		}
+	}
+	if strings.Join(strings.Fields(got), " ") != header {
+		t.Errorf("the header's words changed:\n%s", got)
+	}
+}

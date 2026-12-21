@@ -30,6 +30,11 @@ import (
 	"github.com/voiceflow/cli/internal/flagutil"
 )
 
+// LineWithAForm is the line cmd was run with, with one of its body's forms
+// added, or "". The cli package sets it (missingflags.go): output can't see
+// which flags were typed, nor the forms' fields.
+var LineWithAForm = func(*cobra.Command) string { return "" }
+
 var (
 	marshalTypeRE = regexp.MustCompile(`error calling MarshalJSON for type \*?(?:\w+\.)?(\w+): `)
 	nullUnionRE   = regexp.MustCompile(`could not marshal union type (\w+): all fields are null`)
@@ -72,6 +77,9 @@ func explainBadBody(cmd *cobra.Command, err error) (Explanation, bool) {
 			x.Title = action(cmd) + ": the body is none of its forms"
 			x.Why = []string{"The body takes one of several forms, and none was given, so the request wasn't sent.", said}
 			x.Next = []string{"`" + cmd.CommandPath() + " --help` lists the forms and their flags"}
+			if line := LineWithAForm(cmd); line != "" {
+				x.Next = append([]string{"Give it one, such as: `" + line + "`"}, x.Next...)
+			}
 		}
 	}
 	return x, true

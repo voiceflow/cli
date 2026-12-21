@@ -41,16 +41,22 @@ func checkWrapped(t *testing.T, unwrapped, wrapped string, width int) {
 		if helpHeading.MatchString(line) {
 			section = line
 		}
-		// A word wider than the room it has can only have a line of its own,
-		// and an indented line of the description is code.
+		// A word or a command wider than the room it has can only have a line
+		// of its own, and an indented line of the description is code.
 		code := asWritten[section] || (section == "" && strings.HasPrefix(line, " "))
-		if !code && ansi.StringWidth(line) > width && len(strings.Fields(line)) > 1 {
+		if !code && ansi.StringWidth(line) > width && len(strings.Fields(line)) > 1 && !aCommand(line) {
 			t.Errorf("a line is wider than %d columns: %q", width, line)
 		}
 	}
 	if a, b := strings.Fields(unwrapped), strings.Fields(wrapped); strings.Join(a, " ") != strings.Join(b, " ") {
 		t.Errorf("wrapping changed the words:\n%s", wrapped)
 	}
+}
+
+// aCommand reports whether line holds just a command, perhaps quoted and
+// ending a sentence: "vf document create-text --file <path> --overwrite true."
+func aCommand(line string) bool {
+	return ui.IsCommand(strings.Trim(strings.TrimSpace(line), "'`.,;:"))
 }
 
 // At 72 and 100 columns, help broke mid-word ("--body - reads it f" / "rom

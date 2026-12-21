@@ -75,7 +75,7 @@ func TestOutputTableShowsADocumentsNameTypeAndStatus(t *testing.T) {
 		{"id":"6b0d-doc2","data":{"type":"url","name":"https://example.com/hours","url":"https://example.com/hours"},"status":{"type":"ERROR","data":{"message":"HTTP 429"}},"folderID":"f1"}]}`,
 		"document", "list", "-p", "p1", "-e", "main")
 	wantLines(t, lines,
-		"ID NAME TYPE STATUS FOLDER ID",
+		"ID NAME TYPE STATUS FOLDER", // a folder vf can't name keeps its ID (foldernames.go)
 		"6b0d-doc1 faq.txt text SUCCESS",
 		"6b0d-doc2 https://example.com/hours url ERROR f1")
 }

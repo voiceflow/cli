@@ -192,7 +192,7 @@ func buttons(v any) string {
 func writeRun(u *ui.UI, out io.Writer, run components.StableTestRun, r runLogs, debug bool) {
 	fmt.Fprintln(out, verdict(u, run))
 	if run.FailReason != nil && strings.TrimSpace(*run.FailReason) != "" {
-		writeIndented(out, "  ", u.Muted("Why: ")+*run.FailReason)
+		writeIndented(u, out, "  ", u.Muted("Why: ")+*run.FailReason)
 	}
 	for _, c := range r.checks {
 		mark := u.Success(u.Glyph(ui.Done))
@@ -203,7 +203,7 @@ func writeRun(u *ui.UI, out io.Writer, run components.StableTestRun, r runLogs, 
 		if reason == "" {
 			reason = u.Muted("(no reason given)")
 		}
-		writeIndented(out, "  ", mark+" "+reason)
+		writeIndented(u, out, "  ", mark+" "+reason)
 	}
 	sep := " " + u.Glyph(ui.Separator) + " "
 	about := []string{"Run " + run.ID + " of test " + run.TestID}
@@ -213,7 +213,7 @@ func writeRun(u *ui.UI, out io.Writer, run components.StableTestRun, r runLogs, 
 	if run.StartedAt != nil && run.FinishedAt != nil {
 		about = append(about, "took "+run.FinishedAt.Sub(*run.StartedAt).Round(time.Second).String())
 	}
-	fmt.Fprintln(out, u.Muted(strings.Join(about, sep)))
+	fmt.Fprintln(out, u.Fit(u.Muted(strings.Join(about, sep)), 0))
 
 	if len(r.said) > 0 {
 		fmt.Fprintln(out)
@@ -234,7 +234,7 @@ func writeRun(u *ui.UI, out io.Writer, run components.StableTestRun, r runLogs, 
 			if l.agent && strings.HasPrefix(l.text, "[") {
 				text = u.Accent(text)
 			}
-			fmt.Fprintln(out, strings.TrimRight(lead+text, " "))
+			fmt.Fprintln(out, strings.TrimRight(lead+u.Fit(text, len(label)), " ")) // a long turn breaks between words, under itself
 		}
 	}
 
@@ -306,12 +306,15 @@ func plural(n int, noun string) string {
 }
 
 // writeIndented writes text with each of its lines after indent, and a
-// second line lined up under the first's text.
-func writeIndented(out io.Writer, indent, text string) {
+// second line lined up under the first's text. At a terminal a line too
+// long for it breaks between words and continues there too: a check's
+// reason broke mid-word ("no disc" / "repancy").
+func writeIndented(u *ui.UI, out io.Writer, indent, text string) {
 	for i, l := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
 		if i > 0 {
 			l = "  " + l
 		}
-		fmt.Fprintln(out, strings.TrimRight(indent+l, " "))
+		line := indent + l
+		fmt.Fprintln(out, strings.TrimRight(ui.WrapLine(line, u.Width(), ui.Hang(line)), " "))
 	}
 }

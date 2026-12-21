@@ -77,7 +77,7 @@ func runGetSnippetCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
-	if err := output.Result(cmd, res); err != nil {
+	if err := showSnippet(cmd, s, req, res); err != nil { // snippetcheck.go: the snippet bare for a person; warns when the widget serves an old version
 		return err
 	}
 	return nil

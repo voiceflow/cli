@@ -114,8 +114,10 @@ func Hang(line string) int {
 
 // IsCommand reports whether line is a command to copy and run, after its
 // indent and any list marker: "vf …" or "$ …" with a flag or a <placeholder>
-// in it, or just a few words long. A sentence that starts with vf ("vf
-// document create-text takes no arguments (got …); pass …") is not one.
+// in it, or just a few words long, and nothing after it. A sentence that
+// starts with vf ("vf document create-text takes no arguments (got …); pass
+// …"), or a command and then prose ("vf secret list --project-id <id> shows
+// what's there"), is not one (commandspan.go).
 func IsCommand(line string) bool {
 	text := strings.TrimSpace(ansi.Strip(line))
 	text = text[len(marker.FindString(text)):]
@@ -127,7 +129,7 @@ func IsCommand(line string) bool {
 			return false
 		}
 	}
-	return !strings.HasSuffix(text, ".") &&
+	return !strings.HasSuffix(text, ".") && isWholeCommand(text) &&
 		(strings.Contains(text, " -") || strings.Contains(text, "<") || len(strings.Fields(text)) <= 4)
 }
 
@@ -187,16 +189,21 @@ func cutAt(s string, col int) (head, rest string) {
 	return s, ""
 }
 
-// keepTogether glues the words that must stay on one line, as long as they
-// fit in room: a quoted command or flag ('vf environment list', `--jq .id`),
-// a flag and its value (-o json, --body -), and a run in one color, which
-// is how a terminal shows a command (vf auth login).
+// keepTogether glues the words that must stay on one line: a command, however
+// long (commandspan.go), and, as long as they fit in room, a flag and its
+// value (-o json, --body -) and a run in one color. A command is a run in
+// the accent color (vf auth login), a quoted command or flag ('vf
+// environment list', `--jq .id`), or "vf" and its flags typed in a sentence.
 func keepTogether(s string, room int) string {
 	words := strings.Split(s, " ")
+	plain := make([]string, len(words))
+	for i, w := range words {
+		plain[i] = ansi.Strip(w)
+	}
 	var out []string
 	for i := 0; i < len(words); i++ {
-		end := phraseEnd(words, i)
-		if end > i && ansi.StringWidth(strings.Join(words[i:end+1], " ")) <= room {
+		end, command := phraseEnd(words, plain, i)
+		if end > i && (command || ansi.StringWidth(strings.Join(words[i:end+1], " ")) <= room) {
 			out = append(out, strings.Join(words[i:end+1], glue))
 			i = end
 			continue
@@ -207,37 +214,42 @@ func keepTogether(s string, room int) string {
 }
 
 // phraseEnd is the index of the last word of the phrase that starts at
-// words[i], or i when no phrase starts there.
-func phraseEnd(words []string, i int) int {
-	plain := ansi.Strip(words[i])
+// words[i], or i when no phrase starts there; command says the phrase is a
+// command, which stays whole however long it is. plain is words without
+// their escapes.
+func phraseEnd(words, plain []string, i int) (end int, command bool) {
 	// A run in one color: from the word that opens it to the one that ends it.
 	if loc := sgr.FindAllStringIndex(words[i], -1); len(loc) > 0 && !sgrReset.MatchString(words[i][loc[len(loc)-1][0]:]) {
 		for j := i + 1; j < len(words); j++ {
 			if sgrReset.MatchString(words[j]) {
-				return j
+				return j, commandEnd(plain, i) > i
 			}
 		}
-		return i
+		return i, false
 	}
 	// A quoted command or flag.
 	for _, q := range []string{"'", "`"} {
-		inner, ok := strings.CutPrefix(plain, q)
+		inner, ok := strings.CutPrefix(plain[i], q)
 		if !ok || strings.Contains(inner, q) || !(strings.HasPrefix(inner, "vf") || strings.HasPrefix(inner, "-")) {
 			continue
 		}
-		for j := i + 1; j < len(words) && j < i+8; j++ {
-			if strings.Contains(ansi.Strip(words[j]), q) {
-				return j
+		for j := i + 1; j < len(words) && j < i+40; j++ {
+			if strings.Contains(plain[j], q) {
+				return j, true
 			}
 		}
-		return i
+		return i, false
+	}
+	// A command typed into a sentence: "Pass it: vf conversation send …".
+	if j := commandEnd(plain, i); j > i {
+		return j, true
 	}
 	// A flag and its value.
-	if flagWord.MatchString(plain) && i+1 < len(words) {
-		next := ansi.Strip(words[i+1])
+	if flagWord.MatchString(plain[i]) && i+1 < len(words) {
+		next := plain[i+1]
 		if next == "-" || (next != "" && !strings.HasPrefix(next, "-") && utf8.RuneCountInString(next) <= 20) {
-			return i + 1
+			return i + 1, false
 		}
 	}
-	return i
+	return i, false
 }

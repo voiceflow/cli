@@ -76,7 +76,7 @@ func runListCmd(cmd *cobra.Command, args []string) error {
 		return output.Error(cmd, err)
 	}
 
-	if err := output.Result(cmd, res); err != nil {
+	if err := output.Result(cmd, withFolderNames(cmd, s, req, res)); err != nil { // foldernames.go: -o table names each document's folder
 		return err
 	}
 	return nil

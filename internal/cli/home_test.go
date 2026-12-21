@@ -81,7 +81,7 @@ func TestSignInSurvivesALineThatSkipsSetup(t *testing.T) {
 	t.Cleanup(func() { os.Stdout = stdout; devNull.Close() })
 
 	for _, line := range [][]string{{"workflow", "--help"}, {"--help"}, {"project", "list", "--no-such-flag"}} {
-		runLine(context.Background(), ui.Plain(), line)
+		runLine(context.Background(), ui.Plain(), nil, line)
 		if got := signInState(root); !got.signed {
 			t.Errorf("after %q the prompt says %q", strings.Join(line, " "), got.text)
 		}

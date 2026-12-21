@@ -34,6 +34,7 @@ func initSetValueCmd(parent *cobra.Command) error {
 		Aliases: []string{"sv"},
 	}
 	flagutil.RegisterFlags(cmd, setValueCmdMeta)
+	flagutil.ReadsSecret(cmd, "value") // flagutil/textfile.go: @file and - read the value, off the command line
 	if err := flagutil.ValidateMeta[operations.StableSecretControllerSetValueRequest](setValueCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for set-value: %w", err)
 	}

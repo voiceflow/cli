@@ -36,6 +36,8 @@ func initUpdateCmd(parent *cobra.Command) error {
 		RunE:    runUpdateCmd,
 	}
 	flagutil.RegisterFlags(cmd, updateCmdMeta)
+	flagutil.ReadsText(cmd, "code") // flagutil/textfile.go: @file and - read the text
+	describeCode(cmd)               // codehelp.go: help shows what the code looks like
 	if err := flagutil.ValidateMeta[operations.StableFunctionControllerUpdateRequest](updateCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for update: %w", err)
 	}
