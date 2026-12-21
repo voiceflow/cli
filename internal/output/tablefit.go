@@ -39,6 +39,13 @@
 // width, as a name cut anyway does; one of 40 or less stays whole. A
 // column is short when it is no wider than a column is cut to, 16, as a
 // folder's name often is.
+//
+// That cut a URL document's name: at 100 columns `document list` showed
+// `https://example.com/help/arti…`, which opens nothing and can't be
+// pasted. A name with a URL in it is now never cut, as an ID isn't: the
+// other columns are left out first, and when the ID and the name alone are
+// wider than the terminal, the line is as wide as they are, and the
+// terminal wraps it.
 
 package output
 
@@ -118,7 +125,8 @@ func fitTable(cols []column, table [][]string, width int) (kept [][]string, widt
 	// column left. A short column may take the name's room too, down to
 	// minCell, when the name is cut anyway or is long text.
 	spare, cuttable := width-total(), 0
-	if name >= 0 && (spare < 0 || natural[name] > longText) {
+	urlName := name >= 0 && hasURL(table[1:], name)
+	if name >= 0 && !urlName && (spare < 0 || natural[name] > longText) {
 		cuttable = floors[name] - max(min(natural[name], minCell), ansi.StringWidth(cols[name].header))
 	}
 	for k := len(dropped) - 1; k >= 0; k-- {
@@ -129,7 +137,7 @@ func fitTable(cols []column, table [][]string, width int) (kept [][]string, widt
 			spare -= need
 		}
 	}
-	if over := total() - width; over > 0 && name >= 0 {
+	if over := total() - width; over > 0 && name >= 0 && !urlName {
 		floors[name] = max(min(natural[name], minCell), floors[name]-over) // only now is the name cut
 	}
 
@@ -220,6 +228,17 @@ func isURLColumn(rows [][]string, i int) bool {
 		}
 	}
 	return urls > 0
+}
+
+// hasURL reports whether a value in column i of rows is a URL: a column
+// that holds one is never cut, even beside values that aren't.
+func hasURL(rows [][]string, i int) bool {
+	for _, row := range rows {
+		if strings.HasPrefix(row[i], "https://") || strings.HasPrefix(row[i], "http://") {
+			return true
+		}
+	}
+	return false
 }
 
 // The tiers columns are left out in, the one that says least first.
