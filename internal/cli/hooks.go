@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/voiceflow/cli/internal/cli/analytics/query"
 	"github.com/voiceflow/cli/internal/usage"
 )
 
@@ -34,8 +35,14 @@ type commandHook struct {
 func init() {
 	commandHooks = []commandHook{
 		{"", homeOnBareVf},
-		{"", describeBodyFlags}, // bodyhelp.go: --body says how stdin is read
-		{"", fixExamples},       // examplehelp.go: every example runs as written
+		{"analytics query", query.DateRanges}, // analytics/query/daterange.go: dates take a day, and a range is checked
+		{"", describeBodyFlags},               // bodyhelp.go: --body says how stdin is read
+		{"", jqFlag},                          // jqflag.go: --jq's help, and a filter checked before anything runs
+		{"", fixExamples},                     // examplehelp.go: every example runs as written
+		{"", rejectStrayArgs},                 // strayargs.go: a command that takes no arguments says so
+		{"", askFirst},                        // confirm.go: deletes and merges ask before they send, at a terminal
+		{"", nameVFCommandsInHelp},            // namehelp.go: vf's commands and flags, not MCP tools and API fields
+		{"", documentExitCodes},               // exitcode.go: 'vf --help' lists the exit codes
 	}
 }
 

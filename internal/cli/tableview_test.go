@@ -20,3 +20,90 @@ func TestOutputTableShowsWhatAResponseWraps(t *testing.T) {
 		t.Errorf("transcript search -o table dropped the transcripts: %v\n%s", err, out)
 	}
 }
+
+// tableLines runs args with -o table and returns the lines it printed, each
+// with its runs of spaces closed up to one.
+func tableLines(t *testing.T, body string, args ...string) []string {
+	t.Helper()
+	out, err := runAgainst(t, body, append(args, "-o", "table")...)
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	if strings.Contains(out, "UNKNOWNRAW") {
+		t.Errorf("%s printed the Go union's fields:\n%s", strings.Join(args, " "), out)
+	}
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = strings.Join(strings.Fields(line), " ")
+	}
+	return lines
+}
+
+func wantLines(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		found := false
+		for _, line := range got {
+			if line == w {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no line %q in:\n%s", w, strings.Join(got, "\n"))
+		}
+	}
+}
+
+// agent-builder:F6: a tool list's rows are a union, and printed as
+// `UNKNOWNRAW  TYPE` with no ID.
+func TestOutputTableShowsAUnionListAsTheKindsItHolds(t *testing.T) {
+	lines := tableLines(t, `{"tools":[
+		{"id":"6b0d-tool1","type":"function","functionID":"fn1","description":"Looks up the weather","asyncExecution":false,"createdAt":"2026-11-30T17:24:13Z","updatedAt":"2026-11-30T17:24:13Z","messages":null,"toolSound":null,"captureInputVariables":{},"inputVariables":{},"captureResponse":{}},
+		{"id":"6b0d-tool2","type":"workflow","workflowID":"wf1","description":"Legacy","requiredVariables":[],"createdAt":"2026-11-30T17:24:13Z","updatedAt":"2026-11-30T17:24:13Z"}]}`,
+		"tool", "list", "--project-id", "p1", "-e", "main")
+	wantLines(t, lines,
+		"ID TYPE CREATED AT UPDATED AT DESCRIPTION FUNCTION ID ASYNC EXECUTION WORKFLOW ID",
+		"6b0d-tool1 function 2026-11-30T17:24:13Z 2026-11-30T17:24:13Z Looks up the weather fn1 false",
+		"6b0d-tool2 workflow 2026-11-30T17:24:13Z 2026-11-30T17:24:13Z Legacy wf1")
+}
+
+// human-newcomer:F9: `document list` showed only ID and FOLDERID. A
+// document's name and type are under "data", its status under "status".
+func TestOutputTableShowsADocumentsNameTypeAndStatus(t *testing.T) {
+	lines := tableLines(t, `{"documents":[
+		{"id":"6b0d-doc1","data":{"type":"text","name":"faq.txt","canEdit":true},"status":{"type":"SUCCESS"},"folderID":null},
+		{"id":"6b0d-doc2","data":{"type":"url","name":"https://example.com/hours","url":"https://example.com/hours"},"status":{"type":"ERROR","data":{"message":"HTTP 429"}},"folderID":"f1"}]}`,
+		"document", "list", "-p", "p1", "-e", "main")
+	wantLines(t, lines,
+		"ID NAME TYPE STATUS FOLDER ID",
+		"6b0d-doc1 faq.txt text SUCCESS",
+		"6b0d-doc2 https://example.com/hours url ERROR f1")
+}
+
+// human-newcomer:F2: a conversation's traces printed as `UNKNOWNRAW  TYPE`
+// and hid the reply.
+func TestOutputTableShowsWhatAConversationSaid(t *testing.T) {
+	lines := tableLines(t, `{"traces":[
+		{"type":"block","payload":{"blockID":"start"},"time":1796059460997},
+		{"type":"text","payload":{"message":"We open at 8.","slate":{"id":"s","content":[]},"messageID":"m1"},"time":1796059460999},
+		{"type":"end","time":1796059461000}],"needsRecompile":false}`,
+		"conversation", "send", "-p", "p1", "-e", "main", "-u", "u1", "-v", "draft", "--no-compile", "--action", `{"type":"launch"}`)
+	wantLines(t, lines,
+		"TYPE MESSAGE TIME",
+		"text We open at 8. 1796059460999",
+		"NEEDS RECOMPILE false")
+}
+
+// fix-verifier:N5: a test run's logs printed as `UNKNOWNRAW  TYPE`, then
+// the run.
+func TestOutputTableShowsATestRunsLogs(t *testing.T) {
+	lines := tableLines(t, `{"run":{"id":"R1","testID":"T1","status":"passed","failReason":null,"totalChecks":1,"passedChecks":1,"totalCredits":0.5,"createdAt":"2026-11-30T17:24:13Z",
+		"logs":[{"id":"l1","type":"action","payload":{"type":"launch"},"createdAt":"2026-11-30T17:24:14Z","seq":1},
+		        {"id":"l2","type":"trace","payload":{"type":"text","payload":{"message":"Hi"}},"createdAt":"2026-11-30T17:24:15Z","seq":2}]}}`,
+		"test", "run", "get", "-p", "p1", "-e", "main", "--run-id", "R1")
+	wantLines(t, lines,
+		"ID TYPE PAYLOAD TYPE CREATED AT SEQ",
+		"l1 action launch 2026-11-30T17:24:14Z 1",
+		"l2 trace text 2026-11-30T17:24:15Z 2",
+		"STATUS passed")
+}

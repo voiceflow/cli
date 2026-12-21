@@ -45,6 +45,15 @@ func runAgainst(t *testing.T, body string, args ...string) (string, error) {
 	return buf.String(), err
 }
 
+// failure is what the command said went wrong: the error's message, or, when
+// the error was printed as JSON already, what was printed.
+func failure(out string, err error) string {
+	if err != nil && err.Error() != "" {
+		return err.Error()
+	}
+	return out
+}
+
 func waitBody(statuses ...string) string {
 	type run struct {
 		RunID       string  `json:"runID"`
@@ -78,18 +87,45 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 			}
 
 			out, err = runAgainst(t, waitBody("passed", "failed"), append(waitArgs, format...)...)
-			if err == nil || !strings.Contains(err.Error(), "1 of 2 runs did not pass") {
+			if err == nil || !strings.Contains(failure(out, err), "1 of 2 runs did not pass") {
 				t.Errorf("a run failed, but got error %v; output:\n%s", err, out)
+			}
+			if code := ExitCode(err); code != output.ExitNotPassed {
+				t.Errorf("a run failed, so it exits %d, but got %d", output.ExitNotPassed, code)
 			}
 			if !strings.Contains(out, "failed") {
 				t.Errorf("the result wasn't printed before the error:\n%s", out)
 			}
 
 			out, err = runAgainst(t, waitBody("passed", "running"), append(waitArgs, format...)...)
-			if err == nil || !strings.Contains(err.Error(), "still going") {
+			if err == nil || !strings.Contains(failure(out, err), "still going") {
 				t.Errorf("a run was still going, but got error %v; output:\n%s", err, out)
 			}
+			if code := ExitCode(err); code != output.ExitTimeout {
+				t.Errorf("a run was still going, so it exits %d, but got %d", output.ExitTimeout, code)
+			}
 		})
+	}
+}
+
+// With -o json or --jq outside agent mode, a wait that didn't pass is the
+// JSON envelope, with the error_type and hints agent mode gives it, so a
+// script can tell a failed test from any other failure.
+func TestTestRunWaitFailureIsJSONWithOutputFormatJSON(t *testing.T) {
+	waitArgs := []string{"test", "run", "wait", "-p", "p1", "-e", "main", "-r", "runa"}
+	for _, c := range []struct{ body, errorType string }{
+		{waitBody("failed"), "test_runs_failed"},
+		{waitBody("running"), "test_runs_unfinished"},
+	} {
+		for _, format := range [][]string{{"-o", "json"}, {"--jq", ".runs[].status"}} {
+			out, err := runAgainst(t, c.body, append(waitArgs, format...)...)
+			if err == nil || err.Error() != "" {
+				t.Errorf("%v %s: want the error printed as JSON, got %v", format, c.errorType, err)
+			}
+			if !strings.Contains(out, `"error_type": "`+c.errorType+`"`) || !strings.Contains(out, `"hints": [`) {
+				t.Errorf("%v: want error_type %s with hints, got:\n%s", format, c.errorType, out)
+			}
+		}
 	}
 }
 
@@ -98,6 +134,9 @@ func TestTestRunWaitSaysWhichRunsWerentFound(t *testing.T) {
 	_, err := runAgainst(t, body, "test", "run", "wait", "-p", "p1", "-e", "main", "-r", "nope")
 	if err == nil || !strings.Contains(err.Error(), "weren't found: nope") {
 		t.Errorf("got %v", err)
+	}
+	if code := ExitCode(err); code != output.ExitNotFound {
+		t.Errorf("exits %d, want %d", code, output.ExitNotFound)
 	}
 }
 
@@ -131,8 +170,8 @@ func TestTestRunWaitSuiteExitsNonZeroWhenARunFailed(t *testing.T) {
 		if out, err := runAgainst(t, suite(2, 0), append(args, format...)...); err != nil {
 			t.Errorf("%v: all passed, but got error %v; output:\n%s", format, err, out)
 		}
-		if out, err := runAgainst(t, suite(1, 1), append(args, format...)...); err == nil {
-			t.Errorf("%v: a run failed, but it exited 0; output:\n%s", format, out)
+		if out, err := runAgainst(t, suite(1, 1), append(args, format...)...); ExitCode(err) != output.ExitNotPassed {
+			t.Errorf("%v: a run failed, but it exits %d, not %d; output:\n%s", format, ExitCode(err), output.ExitNotPassed, out)
 		}
 	}
 }
@@ -156,7 +195,7 @@ func TestTestRunWaitFailsWhenItCantReadTheResult(t *testing.T) {
 	}
 	for _, c := range cases {
 		out, err := runAgainst(t, c.body, c.args...)
-		if err == nil || !strings.Contains(err.Error(), "couldn't read the wait result") {
+		if err == nil || !strings.Contains(failure(out, err), "couldn't read the wait result") {
 			t.Errorf("%v with %s: got error %v; output:\n%s", c.args, c.body, err, out)
 		}
 	}

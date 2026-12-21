@@ -19,7 +19,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
-	"strings"
 )
 
 // notJSONError explains why a structured JSON flag rejected its value.
@@ -45,71 +44,29 @@ func jsonValueError(t reflect.Type, val string, m FlagMeta, cause error) error {
 		hints = append(hints, "the value is not valid JSON")
 	}
 
-	if example := jsonShapeExample(t); example != "" {
-		hints = append(hints, fmt.Sprintf("expected shape: --%s '%s'", m.FlagName, example))
+	// The keys and an example come from the field's own type (jsonexample.go).
+	if shape := jsonShape(t); shape != "" {
+		hints = append(hints, "--"+m.FlagName+" takes "+shape)
 	}
-	if detail := unmarshalDetail(cause); detail != "" {
+	if example := jsonExample(t, m.Annotations); example != "" {
+		hints = append(hints, fmt.Sprintf("for example: --%s '%s'", m.FlagName, example))
+	}
+	if detail := unmarshalDetail(cause, t, val); detail != "" {
 		hints = append(hints, detail)
 	}
-	hints = append(hints, "pass null to clear the field: --"+m.FlagName+" null")
+	if !m.Required && sendsNull(t, m.Annotations) {
+		hints = append(hints, "pass null to clear the field: --"+m.FlagName+" null")
+	}
 
 	return &FlagValueError{Flag: m.FlagName, Value: val, Expected: expected, Hints: hints, Cause: cause}
 }
 
-// jsonShapeExample returns a value of the right shape for t, or "" when the
-// shape cannot be stated confidently.
-//
-// The example must be something the CLI would actually accept. The first
-// version of this hint hardcoded an object for every destination, so on the
-// array-valued flags it told the caller to pass a value the same binary
-// rejects — and a caller following the instruction exactly got back the
-// identical error, with nothing new to try. A wrong example is worse than no
-// example, so an unrecognized shape returns "" and the hint is omitted.
-func jsonShapeExample(t reflect.Type) string {
-	for t.Kind() == reflect.Ptr {
-		t = t.Elem()
-	}
-	// OptionalNullable[T] == map[bool]*T — unwrap to the value it carries.
-	if t.Kind() == reflect.Map && t.Key().Kind() == reflect.Bool && t.Elem().Kind() == reflect.Ptr {
-		t = t.Elem().Elem()
-		for t.Kind() == reflect.Ptr {
-			t = t.Elem()
-		}
-	}
-
-	switch t.Kind() {
-	case reflect.Slice, reflect.Array:
-		return `[{"key":"value"}]`
-	case reflect.Map, reflect.Struct:
-		return `{"key":"value"}`
-	case reflect.String:
-		// A nullable string is JSON-typed so that null can be expressed at all,
-		// which is why prose has to arrive JSON-quoted. Nothing said so before;
-		// the error named the first character of the sentence and stopped.
-		return `"your text here"`
-	default:
-		return ""
-	}
-}
-
-// unmarshalDetail surfaces what the JSON decoder objected to, minus a prefix
-// that is wrong in this context.
-//
-// The SDK's unmarshaler labels every failure "error unmarshalling json response
-// body", but a flag value is a request the CLI has not sent yet — there is no
-// response. Left intact it sends the reader looking for a server problem that
-// does not exist. The remainder is worth keeping: it names the Go type that was
-// expected, which is the only place that information appears at all.
-func unmarshalDetail(cause error) string {
+// unmarshalDetail says what the JSON decoder objected to, in plain words
+// (inputerror.go): "it should be an object, not a list", where the decoder
+// said "cannot unmarshal array into Go value of type map[string]jsontext.Value".
+func unmarshalDetail(cause error, t reflect.Type, val string) string {
 	if cause == nil {
 		return ""
 	}
-	detail := cause.Error()
-	for _, prefix := range []string{"error unmarshalling json response body: ", "json: "} {
-		detail = strings.TrimPrefix(detail, prefix)
-	}
-	if detail == "" {
-		return ""
-	}
-	return "decoder reported: " + detail
+	return jsonProblem(cause, t, val)
 }

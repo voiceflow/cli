@@ -60,7 +60,11 @@ func withCredential(t *testing.T, c Credential) {
 }
 
 func joined(x Explanation) string {
-	return strings.Join(append(append(append([]string{x.Title, x.Message}, x.Why...), x.Details...), x.Next...), "\n")
+	lines := append([]string{x.Title, x.Message}, x.Why...)
+	for _, d := range x.Details {
+		lines = append(lines, d.String())
+	}
+	return strings.Join(append(lines, x.Next...), "\n")
 }
 
 func TestEveryStatusSaysWhyAndWhatNext(t *testing.T) {
@@ -147,7 +151,7 @@ func TestServerMessagesThatSayNothingAreDropped(t *testing.T) {
 		}
 	}
 	got := fieldErrors(nil, parseObject(`{"message":["name must be a string","type is required"]}`))
-	if len(got) != 2 || got[0] != "name must be a string" {
+	if len(got) != 2 || got[0].String() != "name must be a string" {
 		t.Errorf("NestJS validation messages should become field errors, got %q", got)
 	}
 }
@@ -378,14 +382,6 @@ func TestReportInAgentModeIsOneJSONObject(t *testing.T) {
 	}
 	if got == nil || got.Error() != "" || !errors.Is(got, cause) {
 		t.Errorf("Report should return the error marked as reported, got %#v", got)
-	}
-}
-
-func TestEnvelopeKeepsWhatTheResponseSays(t *testing.T) {
-	m := map[string]interface{}{"message": "Project not found", "hints": []string{"server hint"}}
-	Envelope(m, Explanation{Title: "t", Why: []string{"why"}, Next: []string{"`vf x`"}, Docs: "d"})
-	if m["message"] != "Project not found" || fmt.Sprint(m["hints"]) != "[server hint]" || m["explanation"] != "why" || m["docs_url"] != "d" {
-		t.Errorf("envelope = %v", m)
 	}
 }
 

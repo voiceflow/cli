@@ -170,14 +170,7 @@ func writeDocsSearchJSON(cmd *cobra.Command, results []docsSearchResult) error {
 	if err != nil {
 		return err
 	}
-	for _, value := range filtered {
-		encoded, err := json.MarshalIndent(value, "", "  ")
-		if err != nil {
-			return err
-		}
-		fmt.Fprintln(out, string(encoded))
-	}
-	return nil
+	return output.WriteJqResults(out, filtered, false)
 }
 
 // docsSearchArguments builds the search tool's arguments. Besides the query,

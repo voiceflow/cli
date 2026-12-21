@@ -105,8 +105,11 @@ describe('structured flags still reject raw text', () => {
     assertMode(r.stderr, 'human');
     expect(r.stderr).toContain('expected a JSON value');
     expect(r.stderr).toContain('you passed: gpt-4');
-    expect(r.stderr).toContain(`--llm '{"key":"value"}'`);
-    expect(r.stderr).toContain('--llm null');
+    // The keys and the example come from the field's type. Null isn't
+    // offered: on --llm it leaves the field out rather than clearing it.
+    expect(r.stderr).toContain('--llm takes { priorityProcessing?: boolean, defaults?: {');
+    expect(r.stderr).toContain(`for example: --llm '{"defaults":{"model":"<model>"}}'`);
+    expect(r.stderr).not.toContain('--llm null');
   });
 
   it('emits a structured envelope in agent mode', async () => {
@@ -121,6 +124,26 @@ describe('structured flags still reject raw text', () => {
 
 /** Collapses whitespace runs, since help indents a description's later lines. */
 const squash = (text: string) => text.replace(/\s+/g, ' ');
+
+/** An API name in a description: an MCP tool or operation, or a field. */
+const API_NAME = /`?\b(?:[a-z]+(?:_[a-z]+)+(?:\.[a-z]+(?:_[a-z]+)*)?|[a-z][a-z0-9]*(?:[A-Z][A-Za-z0-9]*)+)\b`?/g;
+
+/**
+ * Matches a spec description as help shows it: backticks become quotes, and
+ * an API name may have become the vf command or flag for it, as
+ * voiceflow_workflow.list becomes 'vf workflow list' and `environmentAlias`
+ * --environment-alias (internal/flagutil/apinames.go).
+ */
+function helpPattern(description: string): RegExp {
+  const literal = (text: string) => squash(text.replaceAll('`', "'")).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let pattern = '';
+  let last = 0;
+  for (const name of description.matchAll(API_NAME)) {
+    pattern += `${literal(description.slice(last, name.index))}(?:${literal(name[0])}|'vf [a-z -]+'|--[\\w.-]+)`;
+    last = name.index + name[0].length;
+  }
+  return new RegExp(pattern + literal(description.slice(last)));
+}
 
 /** The escapes a KDL string can hold, beyond \u{...}. */
 const KDL_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', s: ' ', '"': '"', '\\': '\\', '/': '/' };
@@ -235,7 +258,7 @@ describe('help shows the flag type, not a word from its description', () => {
       if (label !== undefined && !TYPE_LABELS.has(label)) {
         problems.push(`${where}: labelled "${label}"`);
       }
-      if (!squash(entry).includes(squash(description.replaceAll('`', "'")))) {
+      if (!helpPattern(description).test(squash(entry))) {
         problems.push(`${where}: description changed: ${squash(entry).trim()}`);
       }
     }
@@ -258,7 +281,7 @@ describe('rejection messages are actionable, not circular', () => {
     it(`--${flag}: the suggested example is one the CLI accepts`, async () => {
       const rejected = await run([...BASE, ...extra, `--${flag}`, 'not json at all']);
       const suggestion = (rejected.stderr + rejected.stdout).match(
-        new RegExp(`expected shape: --${flag} '(.+)'`),
+        new RegExp(`for example: --${flag} '(.+)'`),
       )?.[1];
       expect(suggestion, `no shape hint offered for --${flag}`).toBeDefined();
 
@@ -278,9 +301,10 @@ describe('rejection messages are actionable, not circular', () => {
     expect(r.stderr).not.toContain('the value is not valid JSON');
   });
 
-  it('surfaces what the decoder objected to, without the misleading response-body prefix', async () => {
+  it('says what the decoder objected to in plain words, without the misleading response-body prefix', async () => {
     const r = await run([...BASE, '--llm', '[1,2]']);
-    expect(r.stderr).toContain('cannot unmarshal array');
+    expect(r.stderr).toContain('it should be an object, not a list');
+    expect(r.stderr).not.toContain('Go value'); // it said "cannot unmarshal array into Go value of type map[string]jsontext.Value"
     // A flag value is a request that was never sent; there is no response body.
     expect(r.stderr).not.toContain('response body');
   });

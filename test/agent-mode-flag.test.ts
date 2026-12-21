@@ -66,7 +66,7 @@ describe('--agent-mode', () => {
   it('turns agent mode off under an agent', async () => {
     const result = await run([...NO_TOKEN, '--agent-mode=false'], { CLAUDECODE: '1' });
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(3); // not signed in
     expect(isEnvelope(result.stderr), result.stderr).toBe(false);
     expect(result.stderr).toContain("you're not signed in");
   });
@@ -74,7 +74,7 @@ describe('--agent-mode', () => {
   it('turns agent mode on outside an agent', async () => {
     const result = await run([...NO_TOKEN, '--agent-mode']);
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(3); // not signed in
     expect(isEnvelope(result.stderr), result.stderr).toBe(true);
     expect(JSON.parse(result.stderr).error_type).toBe('authentication_error');
   });
@@ -96,7 +96,7 @@ describe('--agent-mode', () => {
       { CLAUDECODE: '1' },
     );
 
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(2); // a usage error
     expect(isEnvelope(result.stderr), result.stderr).toBe(false);
     expect(result.stderr).toContain('invalid value for --llm');
   });

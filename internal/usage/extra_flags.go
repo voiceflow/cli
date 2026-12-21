@@ -7,6 +7,7 @@ package usage
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -49,12 +50,15 @@ func addFlagsToSchema(schema string, path []string, flags []UsageFlag) string {
 	var stack []usageCmd
 	for _, line := range lines {
 		if m := usageCmdLine.FindStringSubmatch(line); m != nil {
-			stack = append(stack, usageCmd{indent: m[1], name: m[2]})
+			stack = append(stack, usageCmd{indent: m[1], name: m[2], start: len(out)})
 		} else if m := usageCloseLine.FindStringSubmatch(line); m != nil && len(stack) > 0 && stack[len(stack)-1].indent == m[1] {
 			if stackMatches(stack, path) {
+				// Only this command's own lines say whether it has the flag:
+				// a sibling with the same flag (every delete's --yes) doesn't.
+				block := out[stack[len(stack)-1].start:]
 				for _, flag := range flags {
 					flagLine := fmt.Sprintf("%s  flag %q help=%q", m[1], flag.Spec, flag.Help)
-					if !strings.Contains(schema, flagLine) {
+					if !slices.Contains(block, flagLine) {
 						out = append(out, flagLine)
 					}
 				}
@@ -69,6 +73,7 @@ func addFlagsToSchema(schema string, path []string, flags []UsageFlag) string {
 type usageCmd struct {
 	indent string
 	name   string
+	start  int // where its lines start in the output
 }
 
 func stackMatches(stack []usageCmd, path []string) bool {
