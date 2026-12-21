@@ -38,7 +38,25 @@ var TranscriptWait, TranscriptPoll = 5 * time.Second, 500 * time.Millisecond
 
 // clockSlack is how much earlier than the session's recorded start its
 // transcript may say it began: this computer's clock and the API's differ.
-const clockSlack = 10 * time.Second
+// A start read off the API's own clock (startedAt) needs only apiSlack, so
+// the transcript of an earlier conversation with the ID, ended just before
+// this one began, isn't taken for this one's.
+const clockSlack, apiSlack = 10 * time.Second, time.Second
+
+// startedAt is when a turn that began at began, and was answered with res,
+// started by the API's clock: the answer's Date header, less the time the
+// turn took. Date is to the second, rounded down, so this is no later than
+// the API's start. Without a Date header it is began, and ok is false.
+func startedAt(res *http.Response, began time.Time) (at time.Time, ok bool) {
+	if res == nil {
+		return began, false
+	}
+	date, err := http.ParseTime(res.Header.Get("Date"))
+	if err != nil {
+		return began, false
+	}
+	return date.Add(-time.Since(began)), true
+}
 
 func addSessionEnd(parent *cobra.Command) {
 	cmd := &cobra.Command{
@@ -186,7 +204,7 @@ func FindTranscript(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.
 		if err != nil {
 			return nil, err
 		}
-		if found := newestSince(res, id, since); found != nil {
+		if found := newestSince(res, id, since, slack(rec)); found != nil {
 			return found, nil
 		}
 		if !time.Now().Before(deadline) {
@@ -200,10 +218,19 @@ func FindTranscript(ctx context.Context, s *sdk.VoiceflowSDK, opts []operations.
 	}
 }
 
+// slack is how much earlier than rec's start its transcript may say it
+// began.
+func slack(rec sessions.Session) time.Duration {
+	if rec.APIClock {
+		return apiSlack
+	}
+	return clockSlack
+}
+
 // newestSince is the newest transcript of session id in res created at or
-// after since, or nil.
-func newestSince(res *operations.StableTranscriptControllerSearchV2Response, id string, since time.Time) *components.StableTranscriptSummary {
-	earliest := since.Add(-clockSlack)
+// after since, less slack, or nil.
+func newestSince(res *operations.StableTranscriptControllerSearchV2Response, id string, since time.Time, slack time.Duration) *components.StableTranscriptSummary {
+	earliest := since.Add(-slack)
 	if res == nil || res.StableTranscriptSearchResponseV2 == nil {
 		return nil
 	}

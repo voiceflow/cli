@@ -174,7 +174,7 @@ func startSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Opt
 	if o.persona != "" {
 		launch.Payload = &components.LaunchRequestPayload{Persona: &o.persona}
 	}
-	startedAt := time.Now()
+	began := time.Now()
 	t, err := takeTurn(cmd, s, opts, wait, sendRequest(scope, o.id, o.version, components.CreateAnyRequestLaunchRequest(launch)))
 	if err != nil {
 		return nil, err
@@ -182,7 +182,8 @@ func startSession(cmd *cobra.Command, s *sdk.VoiceflowSDK, opts []operations.Opt
 	if client.IsDryRun(cmd) {
 		return t, nil
 	}
-	record := sessions.Session{ID: o.id, Version: o.version, StartedAt: startedAt, Buttons: t.buttons()}
+	record := sessions.Session{ID: o.id, Version: o.version, Buttons: t.buttons()}
+	record.StartedAt, record.APIClock = startedAt(t.res.HTTPMeta.Response, began) // sessionend.go: on the API's clock when it says
 	if err := sessions.Start(scope.ProjectID, scope.EnvironmentAlias, record); err != nil {
 		warn(cmd, "vf couldn't remember the session ("+err.Error()+"): name it with -s "+o.id+" on each command.")
 	}

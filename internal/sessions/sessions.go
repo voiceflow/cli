@@ -36,6 +36,10 @@ type Session struct {
 	ID        string    `json:"id"`
 	Version   string    `json:"version"` // draft or published
 	StartedAt time.Time `json:"startedAt,omitzero"`
+	// APIClock is whether StartedAt is on the API's clock, read off its
+	// answer, rather than this computer's: a transcript's times are on the
+	// API's, so a start on it needs next to no slack.
+	APIClock bool `json:"apiClock,omitempty"`
 	// Buttons are the ones the agent's last reply offered, for
 	// `vf session send --button`.
 	Buttons []Button `json:"buttons,omitempty"`
