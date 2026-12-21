@@ -7,10 +7,15 @@
 // the second made by the delete itself, which editmark.go counted as an
 // edit (round 8: fix-verifier N11). Now a successful project delete drops
 // them (editmark.go), and so does any answer that says the project doesn't
-// exist: a 404 whose message is the API's "No project exists with ID <id>."
-// or "Project does not exist.", for a request that names the project, from
-// a session command, `project get` or any other. vf asks nothing more to
-// find out.
+// exist: a 404 whose message is the API's "No project exists with ID <id>.",
+// for a request that names the project, from a session command, `project
+// get` or any other. vf asks nothing more to find out.
+//
+// The API's other "Project does not exist." is also its answer to a key
+// that can't see a project that is there, one from another workspace or
+// account: -p of a real project under the wrong key forgot that project's
+// sessions and edit marks. That message forgets nothing now; a project
+// deleted through vf is still forgotten by the delete.
 
 package hooks
 
@@ -51,8 +56,7 @@ func (h *projectGoneHook) AfterError(_ AfterErrorContext, res *http.Response, er
 }
 
 // projectGone is whether message is the API saying the project with ID
-// projectID doesn't exist.
+// projectID doesn't exist, by its ID.
 func projectGone(message, projectID string) bool {
-	message = strings.TrimSuffix(strings.TrimSpace(message), ".")
-	return message == "No project exists with ID "+projectID || message == "Project does not exist"
+	return strings.TrimSuffix(strings.TrimSpace(message), ".") == "No project exists with ID "+projectID
 }
