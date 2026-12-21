@@ -23,6 +23,8 @@ import (
 const (
 	newcomerProject = "6b0f08fba7f5577610a3449f"
 	otherProject    = "6b0f090ca7f5577610a344a9"
+	// hiddenProject is one the key can list environments of but not Get.
+	hiddenProject = "6b0f0aaaa7f5577610a344b2"
 )
 
 // workspacesListed counts twoWorkspaces' workspace list requests.
@@ -54,6 +56,9 @@ func twoWorkspaces(t *testing.T) {
 			io.WriteString(w, `{"message":"Workspace not found"}`)
 		case path == "/v1/stable/project":
 			io.WriteString(w, `{"projects":[`+projects[r.URL.Query().Get("workspaceID")]+`]}`)
+		case path == "/v1/stable/project/"+hiddenProject:
+			w.WriteHeader(http.StatusForbidden)
+			io.WriteString(w, `{"message":"Forbidden resource"}`)
 		case strings.HasPrefix(path, "/v1/stable/project/"):
 			id := strings.TrimPrefix(path, "/v1/stable/project/")
 			for ws, list := range projects {
@@ -203,5 +208,18 @@ func TestAProjectTypedWithPBecomesCurrentWhenNoneIs(t *testing.T) {
 	said = inASecondWindow(t, "project get -p 6b0fffffffffffffffffffff --agent-mode=false", "use")
 	if !strings.Contains(said, "Nothing is current yet") {
 		t.Errorf("a project that wasn't found shouldn't become current:\n%s", said)
+	}
+}
+
+// A line that runs with -p of a project the key can't Get, such as
+// `environment list`, made it current anyway, by its bare ID and with no
+// workspace. It isn't made current now, and vf says why.
+func TestAProjectVfCantReadDoesntBecomeCurrent(t *testing.T) {
+	said := inASecondWindow(t, "environment list -p "+hiddenProject+" --agent-mode=false", "use")
+	if !strings.Contains(said, "Nothing is current yet") || strings.Contains(said, "is now your current project") {
+		t.Errorf("a project vf couldn't read shouldn't become current:\n%s", said)
+	}
+	if !strings.Contains(said, hiddenProject+" isn't your current project: vf couldn't read it (") || !strings.Contains(said, "Later commands still need -p.") {
+		t.Errorf("vf should say why the project isn't current:\n%s", said)
 	}
 }

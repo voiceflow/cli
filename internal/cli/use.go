@@ -23,6 +23,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -310,6 +311,9 @@ func contains(list []string, s string) bool {
 // second home prompt and expected it to stick. Its environment comes with
 // it. A dry run, a delete, and a project vf can't find leave it as it was;
 // so does a line while a project is current, which keeps its -p for itself.
+// It is made current only once vf has read it: a 401, a 403 or no answer
+// made a project current under its bare ID, with no workspace, that later
+// commands couldn't read either. vf now says why it wasn't made current.
 func adoptProject(ctx context.Context, cmd *cobra.Command, u *ui.UI) {
 	if _, ok := session.Get("project-id"); ok || cmd == nil || !session.Active() {
 		return
@@ -319,16 +323,21 @@ func adoptProject(ctx context.Context, cmd *cobra.Command, u *ui.UI) {
 		return
 	}
 	id := f.Value.String()
-	name, workspace := "", ""
-	if s, err := client.NewClient(cmd); err == nil {
-		res, err := s.Project.Get(ctx, operations.StableProjectControllerGetRequest{ProjectID: id}, headers(cmd)...)
-		switch {
-		case err != nil && output.StatusCode(err) == http.StatusNotFound:
-			return
-		case err == nil && res.StableProjectResponse != nil:
-			name, workspace = res.StableProjectResponse.Project.Name, res.StableProjectResponse.Project.WorkspaceID
-		}
+	s, err := client.NewClient(cmd)
+	var res *operations.StableProjectControllerGetResponse
+	if err == nil {
+		res, err = s.Project.Get(ctx, operations.StableProjectControllerGetRequest{ProjectID: id}, headers(cmd)...)
 	}
+	if err == nil && (res == nil || res.StableProjectResponse == nil) {
+		err = errors.New("the API's answer had no project")
+	}
+	if err != nil {
+		if output.StatusCode(err) != http.StatusNotFound && output.ForAPerson(cmd) {
+			fmt.Fprintln(os.Stderr, u.Fit(u.Muted(id+" isn't your current project: vf couldn't read it ("+output.ShortReason(cmd, err)+"). Later commands still need -p."), 0))
+		}
+		return
+	}
+	name, workspace := res.StableProjectResponse.Project.Name, res.StableProjectResponse.Project.WorkspaceID
 	if workspace != "" {
 		session.Set("workspace-id", workspace, workspaceName(ctx, cmd, workspace))
 	}
