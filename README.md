@@ -772,32 +772,29 @@ Individual flags override `--body` values:
 vf <command> --body '{"name": "John", "age": 30}' --name "Jane"
 ```
 
-### Stdin
+### Stdin piping (lowest priority)
 
-With no body flags, piped JSON is the body:
+Pipe JSON into any command that accepts a request body:
 
 ```bash
 echo '{"name": "John", "age": 30}' | vf <command>
+```
 
+Individual flags override stdin values:
+
+```bash
+# Result: {name: "Jane", age: 30}
+echo '{"name": "John", "age": 30}' | vf <command> --name "Jane"
+```
+
+This is useful for chaining commands, reading from files, or scripting:
+
+```bash
 # Read body from a file
 vf <command> < request.json
 
 # Pipe from another command
 curl -s https://example.com/data.json | vf <command>
-```
-
-Body flags turn stdin off, so a command run from a script or a loop never takes input that wasn't meant for it:
-
-```bash
-# Each pass gets its own line; vf leaves the rest for the loop
-cat names.txt | while read -r name; do vf <command> --name "$name"; done
-```
-
-To merge piped JSON with flags, read it with `--body -`. Individual flags still win:
-
-```bash
-# Result: {name: "Jane", age: 30}
-echo '{"name": "John", "age": 30}' | vf <command> --body - --name "Jane"
 ```
 
 ### Priority
@@ -807,8 +804,8 @@ When multiple input methods are used, the priority is:
 | Priority | Source | Description |
 |----------|--------|-------------|
 | 1 (highest) | Individual flags | `--name "Jane"` always wins |
-| 2 | `--body` flag | Whole-body JSON via flag, or stdin with `--body -` |
-| 3 (lowest) | Stdin | Piped JSON, read only when no body flag is given |
+| 2 | `--body` flag | Whole-body JSON via flag |
+| 3 (lowest) | Stdin | Piped JSON input |
 <!-- End Request Body Input [stdinpiping] -->
 
 <!-- Start Server Selection [server] -->
@@ -858,7 +855,7 @@ vf <command> --output-format json | jq '.fieldName'
 
 ### jq filtering
 
-Use `--jq` to filter or transform the response inline using a [jq](https://jqlang.org) expression. A string result prints raw, as `jq -r` and `gh --jq` print it, so it can be captured as is; any other result prints as JSON (`| tojson` keeps a string quoted). `--jq` overrides `--output-format`:
+Use `--jq` to filter or transform the response inline using a [jq](https://jqlang.org) expression. This always outputs JSON and overrides `--output-format`:
 
 ```bash
 # Extract a single field
@@ -895,62 +892,21 @@ When using `--all` (pagination) or streaming operations, output is written incre
 <!-- Start Error Handling [errors] -->
 ## Error Handling
 
-Each kind of failure has its own exit code, so a script can tell them apart without reading stderr:
+The CLI uses standard exit codes to indicate success or failure:
 
 | Exit Code | Meaning |
 |-----------|---------|
 | `0` | Success |
-| `1` | Any other failure, including API errors not listed below |
-| `2` | Usage error, caught before any request: an unknown or invalid flag, a missing required flag, a bad argument |
-| `3` | Authentication: not signed in, no token, HTTP 401, an expired session |
-| `4` | Not found: HTTP 404 |
-| `5` | Timed out: `--timeout`, or a wait's `--max-wait` ran out with runs still going |
-| `6` | A test run didn't pass: `test run wait`, `test run wait-suite`, `test run create-suite --wait`; or a case of `function check` didn't |
+| `1` | Error (API error, invalid input, etc.) |
 
-`vf --help` lists them too.
-
-A write whose `{token}` names no variable or entity, or whose backticked mention names no attached tool, still succeeds: it keeps them as text, exits `0`, and its answer lists them in `unresolvedReferences` and `unresolvedMentions`. `--strict` on `agent update`, `playbook create`, `prompt update` and the other commands that write such text makes it exit `1` instead, with `error_type` `unresolved_references`, after the answer prints. The change is saved either way, so don't run a create again because of it.
-
-In agent mode, and with `-o json` or `--jq`, an error is printed to stderr as one JSON object, with the same keys whether vf found the problem itself or the API answered with it:
-
-| Key | When | Meaning |
-|-----|------|---------|
-| `error` | always | The headline a person sees: `Couldn't get project · HTTP 404 Not Found` |
-| `error_type` | always | The kind of failure: `not_found`, `missing_flag`, `validation_error`, … |
-| `exit_code` | always | The code the process exits with |
-| `message` | always | What went wrong, in one line: the API's own message, or the headline |
-| `hints` | always | What to do next; an empty list when there is nothing to add |
-| `explanation` | when vf can tell | Why it failed |
-| `details` | when the API names fields, or flags are missing | The fields the request was refused for: `field`, the `flag` that sets it, `message`, `code`. A `missing_flag` error lists every missing flag here |
-| `docs_url` | for most commands | The page that covers the command |
-| `status_code` | when a response came back | The HTTP status |
-| `body` | when a response came back | The response body as the API sent it, its own keys (such as `statusCode`) included |
-
-```json
-{
-  "error": "Couldn't get project · HTTP 404 Not Found",
-  "error_type": "not_found",
-  "exit_code": 4,
-  "message": "Project not found",
-  "explanation": "Check --project-id abc: it may be wrong, or belong to another workspace or environment.",
-  "hints": ["'vf project list' lists the IDs you can use"],
-  "docs_url": "https://www.voiceflow.com/docs/cli/commands/project",
-  "status_code": 404,
-  "body": { "statusCode": 404, "message": "Project not found" }
-}
-```
-
-On success, the response data is printed to **stdout**. On failure, error details are printed to **stderr**.
+On success, the response data is printed to **stdout** as JSON. On failure, error details are printed to **stderr**.
 
 ```bash
 # Capture output and handle errors
 vf ... > output.json 2> error.log
-case $? in
-  0) ;;
-  4) echo "Not found" ;;
-  5) echo "Timed out; try again" ;;
-  *) echo "Failed, see error.log" ;;
-esac
+if [ $? -ne 0 ]; then
+  echo "Error occurred, see error.log"
+fi
 ```
 <!-- End Error Handling [errors] -->
 
