@@ -156,8 +156,9 @@ func soundsTransient(message string) bool {
 
 // withScope is next, a command in the same tree as cmd, with the scope flags
 // cmd was given that next also takes, so it runs when pasted. In the home
-// prompt, where the context fills the scope flags in, only the parent IDs
-// are added (parentIDs).
+// prompt it leaves out the ones the context holds, and keeps a -p typed on
+// the line, which the context doesn't fill in. The parent IDs, which the
+// context doesn't hold, are always added (parentIDs).
 func withScope(cmd *cobra.Command, next string) string {
 	if cmd == nil {
 		return next
@@ -166,17 +167,15 @@ func withScope(cmd *cobra.Command, next string) string {
 	if err != nil || target == nil {
 		return next
 	}
-	var names []string
-	if !session.Active() {
-		names = scopeFlags
-	}
-	own := "" // the ID of what cmd acted on, which next lists rather than takes
+	unheld := session.Unheld(scopeGiven(cmd)) // nextneeds.go
+	own := ""                                 // the ID of what cmd acted on, which next lists rather than takes
 	if cmd.HasParent() {
 		own = cmd.Parent().Name() + "-id"
 	}
-	for _, name := range append(slices.Clone(names), parentIDs(cmd, target, own)...) {
+	for _, name := range append(slices.Clone(scopeFlags), parentIDs(cmd, target, own)...) {
 		f := cmd.Flags().Lookup(name)
-		if f == nil || !f.Changed || target.Flags().Lookup(name) == nil || strings.Contains(next, "--"+name) {
+		held := slices.Contains(scopeFlags, name) && !unheld[name]
+		if f == nil || !f.Changed || held || target.Flags().Lookup(name) == nil || strings.Contains(next, "--"+name) {
 			continue
 		}
 		next += " --" + name + " " + quoteArg(f.Value.String())

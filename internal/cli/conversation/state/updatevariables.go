@@ -33,6 +33,7 @@ func initUpdateVariablesCmd(parent *cobra.Command) error {
 		RunE:    runUpdateVariablesCmd,
 		Aliases: []string{"uv"},
 	}
+	draftUnlessPublished(updateVariablesCmdMeta) // version.go: --version-param defaults to draft, as send's does
 	flagutil.RegisterFlags(cmd, updateVariablesCmdMeta)
 	if err := flagutil.ValidateMeta[operations.StableConversationStateControllerUpdateVariablesRequest](updateVariablesCmdMeta); err != nil {
 		return fmt.Errorf("invalid metadata for update-variables: %w", err)

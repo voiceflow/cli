@@ -54,10 +54,7 @@ func saysNotRouted(cmd *cobra.Command, req *operations.StablePlaybookControllerC
 	if name == "" {
 		name = "The playbook"
 	}
-	route := "vf agent add-playbook --playbook-id " + id
-	if !session.Active() {
-		route += " -p " + req.ProjectID + " -e " + req.EnvironmentAlias
-	}
+	route := "vf agent add-playbook --playbook-id " + id + session.Scope(req.ProjectID, req.EnvironmentAlias) // less what the home prompt holds
 	return func() {
 		flagutil.EmitWarning(cmd, flagutil.Warning{
 			Type:    "playbook_not_routed",

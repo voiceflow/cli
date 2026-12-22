@@ -168,7 +168,7 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	picker := pickers[flag]
 	// The home prompt's current one, unless the command changes or removes
 	// what it picks: then the list asks, with the current one first.
-	if cur, ok := session.Get(flag); ok && !p.changes(flag) && p.inCurrentScope(picker) {
+	if cur, ok := session.Get(flag); ok && !p.changes(flag) && p.inCurrent(picker) {
 		fmt.Fprintln(p.out, p.u.Status(ui.StatusDone, "Using "+describe(picker.Noun, cur)+", the current one"))
 		return p.set(flag, cur.Value)
 	}
@@ -188,28 +188,24 @@ func (p *picking) resolve(flag string) (value string, ok bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
-	if p.inCurrentScope(picker) {
-		// What you pick becomes current, unless it belongs to a one-off
-		// --project-id: then it would be current beside another project.
-		session.Set(flag, v, p.names[flag])
+	if p.inCurrent(picker) {
+		session.Set(flag, v, p.names[flag]) // what you pick becomes current
 	}
 	return p.set(flag, v)
 }
 
-// inCurrentScope reports whether what picker needs is what the home prompt
-// has current, so its current one is still the right one: with environment
-// staging current in project p1, `--project-id p2` needs p2's environments,
-// not p1's staging.
-func (p *picking) inCurrentScope(picker Picker) bool {
+// inCurrent is whether what picker lists from is current in the home
+// prompt's context, or not chosen yet. An environment picked for a -p typed
+// on the line belongs to that project, not to the current one: made
+// current, it showed as "environment Main" with no project, and the current
+// environment would have been taken for another project.
+func (p *picking) inCurrent(picker Picker) bool {
 	for _, n := range picker.Needs {
-		v, known := p.picked[n]
-		if f := p.cmd.Flags().Lookup(n); !known && f != nil && f.Changed {
-			v, known = f.Value.String(), true
+		v, done := p.picked[n]
+		if f := p.cmd.Flags().Lookup(n); !done && f != nil && f.Changed {
+			v = f.Value.String()
 		}
-		if !known {
-			continue // resolved from the current one, if at all
-		}
-		if cur, ok := session.Get(n); !ok || cur.Value != v {
+		if v != "" && !session.Holds(n, v) {
 			return false
 		}
 	}

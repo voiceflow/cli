@@ -19,6 +19,7 @@ import (
 	"github.com/voiceflow/cli/internal/cli/analytics/query"
 	"github.com/voiceflow/cli/internal/cli/environment"
 	"github.com/voiceflow/cli/internal/cli/knowledgebase"
+	"github.com/voiceflow/cli/internal/flagutil"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/usage"
 )
@@ -47,19 +48,22 @@ func init() {
 		{"analytics query", query.VersionScopes},           // analytics/query/versionscope.go: --version-scope's help names vf's flags
 		{"test run wait", output.ChecksItsAnswer},          // output/undecoded.go: its exit code judges the answer
 		{"test run wait-suite", output.ChecksItsAnswer},    // output/undecoded.go: its exit code judges the answer
-		{"", describeBodyFlags},                            // bodyhelp.go: --body says how stdin is read
-		{"", jqFlag},                                       // jqflag.go: --jq's help, and a filter checked before anything runs
-		{"", fixExamples},                                  // examplehelp.go: every example runs as written
-		{"", rejectStrayArgs},                              // strayargs.go: a command that takes no arguments says so
-		{"", askFirst},                                     // confirm.go: deletes and merges ask before they send, at a terminal
-		{"", offerStrict},                                  // strict.go: --strict fails a write whose {tokens} didn't bind
-		{"", noteTypedFlags},                               // typedflags.go: a suggested command repeats the flags typed, not those vf set
-		{"", describeBareFlags},                            // barehelp.go: a flag the spec left undescribed says what it is
-		{"", nameVFCommandsInHelp},                         // namehelp.go: vf's commands and flags, not MCP tools and API fields
-		{"", summarizeCommands},                            // summaries.go: a summary says more than the command's name
-		{"", foldGlobalFlags},                              // globalflags.go: a command's help names the global flags in one line
-		{"", documentExitCodes},                            // exitcode.go: 'vf --help' lists the exit codes
-		{"", wrapHelp},                                     // helpwrap.go: help breaks between words at the terminal's edge
+		{"variable create", emptyDefaultValue},             // variable --default-value "" is empty text (flagutil/stringflag.go)
+		{"variable update", emptyDefaultValue},
+		{"", describeBodyFlags},    // bodyhelp.go: --body says how stdin is read
+		{"", jqFlag},               // jqflag.go: --jq's help, and a filter checked before anything runs
+		{"", fixExamples},          // examplehelp.go: every example runs as written
+		{"", rejectStrayArgs},      // strayargs.go: a command that takes no arguments says so
+		{"", askFirst},             // confirm.go: deletes and merges ask before they send, at a terminal
+		{"", offerStrict},          // strict.go: --strict fails a write whose {tokens} didn't bind
+		{"", noteTypedFlags},       // typedflags.go: a suggested command repeats the flags typed, not those vf set
+		{"", describeBareFlags},    // barehelp.go: a flag the spec left undescribed says what it is
+		{"", nameVFCommandsInHelp}, // namehelp.go: vf's commands and flags, not MCP tools and API fields
+		{"", summarizeCommands},    // summaries.go: a summary says more than the command's name
+		{"", foldGlobalFlags},      // globalflags.go: a command's help names the global flags in one line
+		{"", documentExitCodes},    // exitcode.go: 'vf --help' lists the exit codes
+		{"", wrapHelp},             // helpwrap.go: help breaks between words at the terminal's edge
+		{"", answerUsageAnywhere},  // usageanywhere.go: --usage prints the schema on any command, never runs it
 	}
 }
 
@@ -98,4 +102,12 @@ func homeOnBareVf(root *cobra.Command) {
 		}
 		return runHome(cmd)
 	}
+}
+
+// emptyDefaultValue has a variable's --default-value "" set empty text, as
+// a variable with no default starts at 0, and its --description "" clear the
+// description.
+func emptyDefaultValue(cmd *cobra.Command) {
+	flagutil.TakesEmptyText(cmd, "default-value")
+	flagutil.TakesEmptyText(cmd, "description")
 }

@@ -189,6 +189,35 @@ func TestNextStepsCarryAScopeTheCreateTookInItsBody(t *testing.T) {
 	}
 }
 
+// Round 6's newcomer, in the home prompt with no current project, ran
+// `document create-url -p 6b0e… --url …` and followed its Next line, `vf
+// document list -o table`: it opened a picker. A -p typed on a line isn't the
+// context's, so a Next line keeps it, and the -e with it: the current
+// environment is the current project's. What the context holds is left out.
+func TestInThePromptANextLineKeepsAProjectTheContextDoesNotHold(t *testing.T) {
+	cmd := scopedCmd(t, "document", "create", map[string]string{"project-id": "6b0e", "environment-alias": "main"})
+	list, _, _ := cmd.Root().Find([]string{"document", "list"})
+	for _, name := range []string{"project-id", "environment-alias"} {
+		_ = list.Flags().SetAnnotation(name, "speakeasy:required", []string{"true"})
+	}
+	session.Start()
+	t.Cleanup(session.Stop)
+	want := "vf document list --project-id 6b0e --environment-alias main"
+	if got := withScope(cmd, "vf document list"); got != want {
+		t.Errorf("with no project current:\ngot  %s\nwant %s", got, want)
+	}
+	session.Set("project-id", "p0", "Other bot")
+	session.Set("environment-alias", "main", "Main")
+	if got := withScope(cmd, "vf document list"); got != want {
+		t.Errorf("with another project current:\ngot  %s\nwant %s", got, want)
+	}
+	session.Set("project-id", "6b0e", "Cold brew")
+	session.Set("environment-alias", "main", "Main")
+	if got := withScope(cmd, "vf document list"); got != "vf document list" {
+		t.Errorf("the context holds both, so the line needs neither, got %s", got)
+	}
+}
+
 // functionVariable is 'vf function variable' with create, get and list, each
 // taking -p, -e and --function-id, and get --variable-id too, with flags set
 // on the command named verb.
@@ -264,8 +293,12 @@ func TestTheListAfterA404CarriesTheParentID(t *testing.T) {
 	if got, want := withScope(get, "vf function variable list"), "vf function variable list --project-id p1 --environment-alias main --function-id f1"; got != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}
+	// In the home prompt, with the project and environment current: a -p
+	// typed on a line the context doesn't hold is kept (withScope).
 	session.Start()
 	t.Cleanup(session.Stop)
+	session.Set("project-id", "p1", "Help bot")
+	session.Set("environment-alias", "main", "Main")
 	if got, want := withScope(get, "vf function variable list"), "vf function variable list --function-id f1"; got != want {
 		t.Errorf("in the home prompt, got %q\nwant %q", got, want)
 	}

@@ -18,12 +18,21 @@
 // So does a `name` mention that matched no tool, playbook or workflow and
 // was kept as inline code (unresolvedMentions), which a script misses the
 // same way.
+//
+// That said it three times (round 6, R6 #81): the answer's message ("Kept
+// as literal text — instructions: {customer_name}, …"), its
+// unresolvedReferences, then the ✗ line, whose Next was prose. With
+// --strict the ✗ line now says it alone, and its Next is the command that
+// creates each variable a {token} names. -o json and --jq still print the
+// answer as sent.
 
 package output
 
 import (
 	"errors"
 	"fmt"
+	"reflect"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -34,7 +43,7 @@ import (
 const StrictFlag = "strict"
 
 // StrictHelp is --strict's help.
-const StrictHelp = "Exit 1 when a {token} or a mention in what you wrote binds to nothing and is kept as text. The change is saved either way"
+const StrictHelp = "Exit 1 when a {token} or a mention in what you wrote binds to nothing and is kept as text. The change is saved either way."
 
 // unboundAnswer is what --strict reads of an answer.
 type unboundAnswer struct {
@@ -61,6 +70,7 @@ func strictVerdict(cmd *cobra.Command, res interface{}) func(*error) {
 	if !PeekJSON(extractHTTPResponse(res), &a) || len(a.UnresolvedReferences)+len(a.UnresolvedMentions) == 0 {
 		return func(*error) {}
 	}
+	quietUnbound(cmd, res)
 	return func(err *error) {
 		if *err == nil {
 			*err = unbound(cmd, a)
@@ -88,8 +98,66 @@ func unbound(cmd *cobra.Command, a unboundAnswer) error {
 		Type:  "unresolved_references",
 		Title: title,
 		Why:   why,
-		Next:  []string{"Create the variable, entity or tool it names, or fix the spelling, then write the field again"},
+		Next:  unboundNext(cmd, a),
 	}, errors.New(title))
+}
+
+// variableName is a name a variable can have, which a {token} binds to.
+var variableName = regexp.MustCompile(`^\w{1,64}$`)
+
+// unboundNext is what to do about a's references: the command that
+// creates each variable a {token} names that has none, then to write the
+// field again, since a {token} binds when it is written. It was one line
+// of prose, "Create the variable, entity or tool it names, …".
+func unboundNext(cmd *cobra.Command, a unboundAnswer) []string {
+	var next []string
+	seen := map[string]bool{}
+	for _, r := range a.UnresolvedReferences {
+		if r.Reason == "unknown" && variableName.MatchString(r.Token) && !seen[r.Token] && len(next) < 3 {
+			seen[r.Token] = true
+			next = append(next, "To create {"+r.Token+"}: `"+withScope(cmd, "vf variable create --name "+r.Token)+"`")
+		}
+	}
+	if len(a.UnresolvedMentions) > 0 {
+		next = append(next, "Fix a mention's spelling, or attach the tool, playbook or workflow it names")
+	}
+	if len(next) == 0 {
+		return []string{"Fix the {token}, then write the field again"}
+	}
+	return append(next, "Then run this command again: a {token} binds when the field is written, not later")
+}
+
+// quietUnbound takes out of res, before it prints, what the ✗ line that
+// follows says: the answer's unresolvedReferences and unresolvedMentions,
+// and its message's "Kept as literal text — …" line. With all three it
+// said the same thing three times. -o json and --jq print the answer as
+// sent.
+func quietUnbound(cmd *cobra.Command, res interface{}) {
+	if WantsRawJSON(cmd) {
+		return
+	}
+	v, ok := derefToStruct(reflect.ValueOf(extractResultContent(res)))
+	if !ok || !v.CanSet() {
+		return
+	}
+	for _, name := range []string{"UnresolvedReferences", "UnresolvedMentions"} {
+		if f := v.FieldByName(name); f.IsValid() && f.CanSet() {
+			f.Set(reflect.Zero(f.Type()))
+		}
+	}
+	message := v.FieldByName("Message")
+	if message.IsValid() && message.Kind() == reflect.Pointer && !message.IsNil() {
+		message = message.Elem()
+	}
+	if message.IsValid() && message.Kind() == reflect.String && message.CanSet() {
+		var kept []string
+		for _, line := range strings.Split(message.String(), "\n") {
+			if !strings.HasPrefix(line, "Kept as ") {
+				kept = append(kept, line)
+			}
+		}
+		message.SetString(strings.Join(kept, "\n"))
+	}
 }
 
 // where is " in path", or nothing without a path.

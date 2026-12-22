@@ -5,11 +5,14 @@
 // missing three took three runs to learn of them: `vf conversation send -u x`
 // said it needed --project-id, then, with that, --environment-alias, then
 // --action. BuildRequest now goes through every flag before it fails, and
-// names them all.
+// names them all, a union form's fields too: `evaluation create` with a
+// number form's name and prompt said it needed --body-param.number.minimum-value,
+// then the maximum, then each of their prompts.
 
 package flagutil
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 )
@@ -33,10 +36,16 @@ var missingFlagRE = regexp.MustCompile(`^missing required flag: --(\S+)$`)
 // missingFlags gathers the missing required flags BuildRequest finds.
 type missingFlags struct{ flags []string }
 
-// collect keeps err if it says a required flag is missing, so the next flag
-// is checked too, and returns any other error.
+// collect keeps err if it says a required flag is missing, or several, as a
+// union's form does, so the next flag is checked too, and returns any other
+// error.
 func (c *missingFlags) collect(err error) error {
 	if err == nil {
+		return nil
+	}
+	var several *MissingFlagsError
+	if errors.As(err, &several) {
+		c.flags = append(c.flags, several.Flags...)
 		return nil
 	}
 	if m := missingFlagRE.FindStringSubmatch(err.Error()); m != nil {

@@ -34,7 +34,7 @@ func TestAnUnbuildableBodyNamesTheMissingField(t *testing.T) {
 	if x.Type != "invalid_body" || !strings.HasSuffix(x.Title, ": the body has no value for user.payload.variableStates") {
 		t.Errorf("title %q (%s)", x.Title, x.Type)
 	}
-	if why := strings.Join(x.Why, " "); !strings.Contains(why, "wasn't sent") || !strings.Contains(why, "StableTestTurnCreateRequestVariableStates1: all fields are null") {
+	if why := strings.Join(x.Why, " "); !strings.Contains(why, "wasn't sent") || !strings.Contains(why, "user.payload.variableStates takes a value") || strings.Contains(why, "StableTest") {
 		t.Errorf("why %q", why)
 	}
 	if len(x.Next) == 0 || !strings.Contains(x.Next[0], "vf test turn create --help") {
@@ -42,8 +42,8 @@ func TestAnUnbuildableBodyNamesTheMissingField(t *testing.T) {
 	}
 
 	x = explainWith(turnCreate(), errors.New(noFormErr), 0, "", nil)
-	if !strings.HasSuffix(x.Title, ": the body is none of its forms") {
-		t.Errorf("no form: %q", x.Title)
+	if !strings.HasSuffix(x.Title, ": the body is none of its forms") || strings.Contains(strings.Join(x.Why, " "), "StableTest") {
+		t.Errorf("no form: %q %q", x.Title, x.Why)
 	}
 
 	other := "error serializing request body: json: error calling MarshalJSON for type *components.Thing: json: unsupported value: NaN"

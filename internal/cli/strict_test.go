@@ -19,6 +19,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/voiceflow/cli/internal/cmdcheck"
 	"github.com/voiceflow/cli/internal/output"
 	"github.com/voiceflow/cli/internal/sdk"
 )
@@ -203,5 +204,42 @@ func TestStrictNamesALoneToken(t *testing.T) {
 	if output.ExitCode(err) != output.ExitFailure || !strings.Contains(out, "{API_KEY} didn't bind, and was kept as text") ||
 		!strings.Contains(out, "{API_KEY} in system: it names a secret, and this field can't use one") {
 		t.Errorf("exit %d:\n%s", output.ExitCode(err), out)
+	}
+}
+
+// R6 #81: `agent update --strict` said it three times, in the answer's
+// message ("Kept as literal text — …"), its unresolvedReferences, then the
+// ✗ line, and Next was prose: "Create the variable, entity or tool it
+// names, …". The ✗ line says it alone now, and Next is the command that
+// creates each variable. -o json still prints the answer as sent.
+func TestStrictSaysItOnceAndOffersTheCommand(t *testing.T) {
+	t.Setenv("VF_TOKEN", "vfp_fake")
+	t.Setenv("HOME", t.TempDir())
+	tree := testRoot(t)
+	quoted := regexp.MustCompile(`'(vf [^']*)'`)
+	for _, mode := range [][]string{{"--agent-mode=false"}, {"--agent-mode=true"}, {"--agent-mode=false", "-o", "json"}} {
+		out, _ := runLineIn(t, "", append([]string{"agent", "update", "-p", "p1", "-e", "main", "--instructions", "Greet {customer_name}.",
+			"--no-interactive", "--strict", "--server-url", unboundServer(t, unboundAgentAnswer)}, mode...)...)
+		raw := len(mode) > 1
+		if said := strings.Contains(out, "Kept as literal text") || strings.Contains(out, "unresolvedReferences"); said != raw {
+			t.Errorf("%v: the answer's own list should print only with -o json:\n%s", mode, out)
+		}
+		if !strings.Contains(out, "Agent updated.") {
+			t.Errorf("%v: the answer should still print:\n%s", mode, out)
+		}
+		var lines []string
+		for _, m := range quoted.FindAllStringSubmatch(out, -1) {
+			lines = append(lines, m[1])
+		}
+		want := []string{"vf variable create --name customer_name --project-id p1 --environment-alias main",
+			"vf variable create --name tier --project-id p1 --environment-alias main"}
+		if !reflect.DeepEqual(lines, want) {
+			t.Errorf("%v: Next offers %q, want %q:\n%s", mode, lines, want, out)
+		}
+		for _, line := range lines {
+			if problems := cmdcheck.Check(tree, line, cmdcheck.Options{Complete: true}); len(problems) > 0 {
+				t.Errorf("%s: %v", line, problems)
+			}
+		}
 	}
 }

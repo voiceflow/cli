@@ -15,7 +15,8 @@
 // only) and names any the tool doesn't pass, with the update that wires
 // them: a warning for a person, a JSON warning with that hint for an agent.
 // A dry run sends nothing, so nothing is checked. A check that fails says
-// nothing: the write itself went through.
+// nothing: the write itself went through. The same read checks the tool's
+// captureResponse entries against the function's outputs (capture.go).
 
 package tool
 
@@ -57,7 +58,8 @@ func explainInputs(cmd *cobra.Command) {
 	case "create":
 		cmd.Example += "\n  vf tool create --project-id <id> --environment-alias <value> --body-param.function " +
 			`'{"functionID":"<function-id>","target":{"global":true},"description":"Looks up an order by its number",` +
-			`"inputVariables":{"order_number":{"functionInputVariableID":"<input-id>","description":"The order number the customer gives"}}}'`
+			`"inputVariables":{"order_number":{"functionInputVariableID":"<input-id>","description":"The order number the customer gives"}},` +
+			`"captureResponse":{"order_status":{"functionOutputVariableID":"<output-id>","variableOrEntityID":"<variable-id>"}}}'`
 	case "update":
 		cmd.Long += " An update merges inputVariables by input name: an entry sent replaces that input's, one left out stays, and null removes it."
 		cmd.Example += "\n  vf tool update --tool-id <id> --project-id <id> --environment-alias <value> --body-param.function " +
@@ -66,6 +68,7 @@ func explainInputs(cmd *cobra.Command) {
 	if f := cmd.Flags().Lookup("body-param.function"); f != nil {
 		f.Usage = strings.Replace(f.Usage, collapsedInputs, inputEntry, 1)
 	}
+	explainCaptures(cmd) // capture.go: and its captureResponse entries
 }
 
 // wiring is what the check reads of a function tool.
@@ -75,6 +78,7 @@ type wiring struct {
 	InputVariables map[string]struct {
 		FunctionInputVariableID string `json:"functionInputVariableID"`
 	} `json:"inputVariables"`
+	CaptureResponse map[string]capture `json:"captureResponse"`
 }
 
 // functionInput is one input a function declares.
@@ -132,9 +136,11 @@ func checkUpdatedInputs(cmd *cobra.Command, s *sdk.VoiceflowSDK, req *operations
 }
 
 // warnUnwired warns of the inputs of tool's function that tool doesn't
-// pass, if any.
+// pass, and of its captureResponse entries that name none of the
+// function's outputs, if any.
 func warnUnwired(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias string, tool wiring) {
-	inputs := functionInputs(cmd, s, projectID, alias, tool.FunctionID)
+	inputs, outputs, read := functionVariables(cmd, s, projectID, alias, tool.FunctionID)
+	defer warnUncaptured(cmd, projectID, alias, tool, outputs, read) // capture.go
 	wired := map[string]bool{}
 	for _, in := range tool.InputVariables {
 		wired[in.FunctionInputVariableID] = true
@@ -150,28 +156,31 @@ func warnUnwired(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias strin
 	}
 }
 
-// functionInputs are the inputs function functionID declares, or none when
-// they can't be read.
-func functionInputs(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias, functionID string) []functionInput {
+// functionVariables are the inputs and outputs function functionID
+// declares. read is false, and there are none, when they can't be read.
+func functionVariables(cmd *cobra.Command, s *sdk.VoiceflowSDK, projectID, alias, functionID string) (inputs, outputs []functionInput, read bool) {
 	res, err := s.Function.Variable.List(client.WithSpinnerMessage(cmd.Context(), "Checking the function's inputs…"), operations.StableFunctionVariableControllerListRequest{
 		ProjectID: projectID, EnvironmentAlias: alias, FunctionID: functionID,
 	}, operations.WithSkipDeserialization())
-	if err != nil || res == nil {
-		return nil
+	if err != nil || res == nil || res.HTTPMeta.Response == nil || res.HTTPMeta.Response.StatusCode >= 300 {
+		return nil, nil, false
 	}
 	var list struct {
 		Variables []struct{ ID, Name, Type string } `json:"variables"`
 	}
 	if !readBody(res.HTTPMeta.Response, &list) {
-		return nil
+		return nil, nil, false
 	}
-	var inputs []functionInput
 	for _, v := range list.Variables {
-		if v.Type == "input" && v.ID != "" {
+		switch {
+		case v.ID == "":
+		case v.Type == "input":
 			inputs = append(inputs, functionInput{ID: v.ID, Name: v.Name})
+		case v.Type == "output":
+			outputs = append(outputs, functionInput{ID: v.ID, Name: v.Name})
 		}
 	}
-	return inputs
+	return inputs, outputs, true
 }
 
 // unwiredWarning names the inputs missing, of the total its function

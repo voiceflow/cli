@@ -148,6 +148,9 @@ func ValidateGlobalServerName(cmd *cobra.Command, validNames map[string]string) 
 
 // Result formats and outputs the response based on the --output-format flag.
 func Result(cmd *cobra.Command, res interface{}) (err error) {
+	if httpRes := extractHTTPResponse(res); isDryRunStandIn(cmd, httpRes) {
+		return printDryRunPlan(cmd, httpRes) // dryrun.go: a dry run's stand-in is no answer to print
+	}
 	defer strictVerdict(cmd, res)(&err) // strict.go: --strict fails a write whose {tokens} didn't bind, once it has printed
 
 	defer afterResult(cmd, res)()  // created.go: what was made, then what to do next
@@ -396,7 +399,7 @@ func Error(cmd *cobra.Command, err error) error {
 	}
 	// A dry run's stand-in response is not an API error. See dryrun.go.
 	if isAboutDryRunResponse(cmd, err) {
-		return nil
+		return printDryRunPlan(cmd, extractHTTPResponse(err)) // dryrun.go: the request, for -o json or --jq
 	}
 	if printed, perr := printUndecoded(cmd, err); printed { // undecoded.go: a read's answer vf's types can't hold prints as sent
 		return perr

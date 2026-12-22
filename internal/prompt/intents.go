@@ -14,10 +14,16 @@
 // ("chunk" finds the one whose summary mentions chunking), before the menu
 // tries it as an abbreviation. Summaries are a fallback only: "pro" would
 // find every command that mentions a project.
+//
+// "/know" still led to knowledge-base, which lists only query (round-6
+// sweep, human-kb:F8). "knowledge" finds the commands that add documents
+// too, and a group that names the commands adding to it from elsewhere
+// (usage.AddedWith) lists them after its own.
 
 package prompt
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -30,10 +36,11 @@ var addingDocuments = []string{"document create-text", "document create-url", "d
 
 // intents are words people type for a task, and the commands that do it.
 var intents = map[string][]string{
-	"upload": addingDocuments,
-	"add":    addingDocuments,
-	"kb":     addingDocuments,
-	"faq":    addingDocuments,
+	"upload":    addingDocuments,
+	"add":       addingDocuments,
+	"kb":        addingDocuments,
+	"faq":       addingDocuments,
+	"knowledge": addingDocuments, // "/know" found knowledge-base, which only queries (R6 #19)
 
 	"website":     {"document create-url"},
 	"spreadsheet": {"document create-table"},
@@ -56,6 +63,33 @@ func byIntent(root *cobra.Command, p string, from int, offered []Suggestion) []S
 				want[path] = true
 			}
 		}
+	}
+	return matching(root, from, offered, func(_ *cobra.Command, path string) bool { return want[path] })
+}
+
+// addedWith is the commands in other groups that add to what group works
+// on (usage.AddedWith), whose name, or an intent for them, starts with p:
+// `knowledge-base ` lists query, then the three that add documents, where
+// it listed query alone (round-6 sweep, human-kb:F8). Picking one replaces
+// the line from from on.
+func addedWith(root, group *cobra.Command, p string, from int, offered []Suggestion) []Suggestion {
+	want := map[string]bool{}
+	for _, path := range usage.AddedWithOf(group) {
+		if strings.HasPrefix(path[strings.LastIndex(path, " ")+1:], p) {
+			want[path] = true
+		}
+	}
+	for word, paths := range intents {
+		if len(p) >= intentMin && strings.HasPrefix(word, strings.ToLower(p)) {
+			for _, path := range paths {
+				if slices.Contains(usage.AddedWithOf(group), path) {
+					want[path] = true
+				}
+			}
+		}
+	}
+	if len(want) == 0 {
+		return nil
 	}
 	return matching(root, from, offered, func(_ *cobra.Command, path string) bool { return want[path] })
 }

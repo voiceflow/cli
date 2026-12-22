@@ -86,6 +86,8 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 				t.Errorf("all passed, but got error %v; output:\n%s", err, out)
 			}
 
+			// With -o json or --jq the error is the envelope, already printed
+			// with its own error_type; otherwise it is err's message.
 			out, err = runAgainst(t, waitBody("passed", "failed"), append(waitArgs, format...)...)
 			if err == nil || !strings.Contains(failure(out, err), "1 of 2 runs did not pass") {
 				t.Errorf("a run failed, but got error %v; output:\n%s", err, out)
@@ -95,6 +97,9 @@ func TestTestRunWaitExitsNonZeroUnlessEveryRunPassed(t *testing.T) {
 			}
 			if !strings.Contains(out, "failed") {
 				t.Errorf("the result wasn't printed before the error:\n%s", out)
+			}
+			if format != nil && !strings.Contains(out, `"error_type": "test_runs_failed"`) {
+				t.Errorf("the envelope should say test_runs_failed:\n%s", out)
 			}
 
 			out, err = runAgainst(t, waitBody("passed", "running"), append(waitArgs, format...)...)

@@ -106,3 +106,13 @@ func TestAnUnknownKeyWarningIsJSONInAgentMode(t *testing.T) {
 		t.Errorf("got %+v", event)
 	}
 }
+
+// A body given whole notes its "type" as it was read, so a Next line can
+// name it: --body @tool.json and stdin leave the flag no JSON to read.
+func TestABodyNotesItsType(t *testing.T) {
+	cmd := &cobra.Command{Use: "update"}
+	warnUnknownKeys(cmd, "stdin", []byte(`{"type":"function","description":"Look up an order"}`), reflect.Value{})
+	if got := BodyType(cmd); got != "function" {
+		t.Errorf("BodyType = %q, want function", got)
+	}
+}

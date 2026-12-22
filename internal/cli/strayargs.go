@@ -134,8 +134,13 @@ func explainStrayArgs(err error) (output.Explanation, bool) {
 
 // asMessage is cmd's line with words sent as the message. Words that came
 // with --text are the rest of its message, which needed quotes: `--text
-// Hello there` sends 'Hello there'. --text takes the place of the flag it
+// Hello there` sends "Hello there". --text takes the place of the flag it
 // stands for, --action, which vf refuses beside it.
+//
+// The message is in double quotes, as other hints quote a value. In single
+// quotes it nested in the ones the JSON puts around the whole command, and
+// the hint read as two quoted commands with the words Hello there bare
+// between them.
 func asMessage(cmd *cobra.Command, words []string) string {
 	message := strings.Join(words, " ")
 	except := []string{"text"}
@@ -145,7 +150,11 @@ func asMessage(cmd *cobra.Command, words []string) string {
 		}
 		except = append(except, f.Annotations[flagutil.StandsFor]...)
 	}
-	return strings.Join(append(typedLine(cmd, except...), "--text", shellQuote(message)), " ")
+	word := "<as before>"
+	if !strings.ContainsAny(message, "\n`") { // a backtick would end the hint's command
+		word = quotedWord(message)
+	}
+	return strings.Join(append(typedLine(cmd, except...), "--text", word), " ")
 }
 
 // hasOwnFlags reports whether cmd has flags of its own to show in help.

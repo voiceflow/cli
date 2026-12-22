@@ -76,6 +76,11 @@ func unionError(flag, takes, value string, target reflect.Type, cause error) err
 	if problem == noFormProblem {
 		problem = "it isn't any of the forms --" + flag + " takes"
 	}
+	if target != nil && strings.HasPrefix(takes, "JSON: {") {
+		// A form's flag: its keys in full, as its help gives them (forms.go),
+		// not "{ type: string, payload: object }". It takes no "type".
+		takes = "JSON: " + typeShape(target, "type")
+	}
 	var hints []string
 	if takes != "" {
 		hints = append(hints, "--"+flag+" takes "+takes)
