@@ -11,8 +11,8 @@ import (
 func InitBillingCreditsRoot(parent *cobra.Command) error {
 	var BillingCreditsCmd = &cobra.Command{
 		Use:   "credits",
-		Short: "Check and top up an organization's credits",
-		Long:  "Check and top up an organization's credits",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -30,6 +30,10 @@ func InitBillingCreditsRoot(parent *cobra.Command) error {
 	}
 
 	if err := initTopUpCmd(BillingCreditsCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(BillingCreditsCmd); err != nil {
 		return err
 	}
 
