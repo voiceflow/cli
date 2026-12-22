@@ -13,8 +13,8 @@ import (
 func InitFunctionRoot(parent *cobra.Command) error {
 	var FunctionCmd = &cobra.Command{
 		Use:   "function",
-		Short: "Write, run and manage functions",
-		Long:  "Write, run and manage functions",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -63,6 +63,10 @@ func InitFunctionRoot(parent *cobra.Command) error {
 	}
 
 	if err := initCheckCmd(FunctionCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(FunctionCmd); err != nil {
 		return err
 	}
 
