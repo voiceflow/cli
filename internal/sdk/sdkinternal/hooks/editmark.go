@@ -82,6 +82,8 @@ func (h *editMarkHook) AfterSuccess(hookCtx AfterSuccessContext, res *http.Respo
 			sent = sessions.Now()
 		}
 		_ = sessions.MarkCompiledAt(projectID, env, sent)
+	case op == "StableProjectController_delete":
+		_ = sessions.ForgetProject(projectID) // projectgone.go: gone, with its sessions and marks
 	case isEdit(res.Request.Method, op):
 		_ = sessions.MarkEdited(projectID, env)
 	}

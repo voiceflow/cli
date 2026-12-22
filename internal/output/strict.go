@@ -74,13 +74,13 @@ func strictVerdict(cmd *cobra.Command, res interface{}) func(*error) {
 	quietUnbound(cmd, res)
 	return func(err *error) {
 		if *err == nil {
-			*err = unbound(cmd, a)
+			*err = unbound(cmd, a, res)
 		}
 	}
 }
 
-// unbound reports the {tokens} and mentions in a that didn't bind.
-func unbound(cmd *cobra.Command, a unboundAnswer) error {
+// unbound reports the {tokens} and mentions in a, res's, that didn't bind.
+func unbound(cmd *cobra.Command, a unboundAnswer, res interface{}) error {
 	var names, why []string
 	for _, r := range a.UnresolvedReferences {
 		names = append(names, "{"+r.Token+"}")
@@ -99,7 +99,7 @@ func unbound(cmd *cobra.Command, a unboundAnswer) error {
 		Type:  "unresolved_references",
 		Title: title,
 		Why:   why,
-		Next:  unboundNext(cmd, a),
+		Next:  unboundNext(cmd, a, res),
 	}, errors.New(title))
 }
 
@@ -110,7 +110,7 @@ var variableName = regexp.MustCompile(`^\w{1,64}$`)
 // creates each variable a {token} names that has none, then to write the
 // field again, since a {token} binds when it is written. It was one line
 // of prose, "Create the variable, entity or tool it names, …".
-func unboundNext(cmd *cobra.Command, a unboundAnswer) []string {
+func unboundNext(cmd *cobra.Command, a unboundAnswer, res interface{}) []string {
 	var next []string
 	seen := map[string]bool{}
 	for _, r := range a.UnresolvedReferences {
@@ -121,6 +121,9 @@ func unboundNext(cmd *cobra.Command, a unboundAnswer) []string {
 	}
 	if len(a.UnresolvedMentions) > 0 {
 		next = append(next, "Fix a mention's spelling, or attach the tool, playbook or workflow it names")
+	}
+	if again := writeAgain(cmd, res, a, len(next) == 0); again != nil {
+		return append(next, again...) // strictagain.go: a create or a patch run again would write it twice
 	}
 	if len(next) == 0 {
 		return []string{"Fix the {token}, then write the field again"}

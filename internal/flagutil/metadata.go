@@ -879,7 +879,7 @@ func buildJSONField(cmd *cobra.Command, v reflect.Value, m FlagMeta) error {
 		}
 		field.Set(target.Elem())
 	}
-	warnUnknownKeys(cmd, "--"+m.FlagName, []byte(val), field) // unknownkeys.go: say which keys the SDK dropped
+	warnUnknownFlagKeys(cmd, "--"+m.FlagName, []byte(val), field) // unknownkeys.go, droppedkeys.go: say which keys the SDK dropped, and send no {} for a value they emptied
 
 	return nil
 }

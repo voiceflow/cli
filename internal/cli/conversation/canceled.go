@@ -23,7 +23,8 @@
 // exit 1, as any other cancel.
 //
 // In a shell, Ctrl-C ends vf itself (exit 130, nothing printed), so there
-// is no claim to correct there.
+// is no claim to correct there, except in the chat at a terminal, which
+// catches it while a turn runs (sessionchat.go) and says the same.
 
 package conversation
 
@@ -52,9 +53,18 @@ func tracingSent(ctx context.Context) (context.Context, func() bool) {
 }
 
 // canceled reports whether err is a request the person canceled, not one
-// --timeout cut off.
-func canceled(err error) bool {
-	return errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded)
+// --timeout cut off. A Ctrl-C cancels cmd's context. From Go 1.26 the
+// request's error is the signal's cause, "interrupt signal received", which
+// isn't context.Canceled, so the context is asked too.
+func canceled(cmd *cobra.Command, err error) bool {
+	if err == nil || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	if errors.Is(err, context.Canceled) {
+		return true
+	}
+	ctx := cmd.Context()
+	return ctx != nil && errors.Is(ctx.Err(), context.Canceled)
 }
 
 // nothingSent reports a cancel that came before the turn's message went out.
@@ -74,7 +84,7 @@ func timedOutAfterSending(wait *turnWait, err error) bool {
 // before.
 func sendFailed(cmd *cobra.Command, wait *turnWait, req *operations.StableConversationControllerSendRequest, err error) error {
 	timedOut := timedOutAfterSending(wait, err)
-	if !canceled(err) && !timedOut {
+	if !canceled(cmd, err) && !timedOut {
 		return output.Error(cmd, narrowActionError(req, err)) // endaction.go: only the complaints of the form the action meant
 	}
 	if !wait.sent() {
@@ -107,7 +117,7 @@ func readWholeAnswer(res interface {
 // picks the user, so vf can only point at the environment's transcripts.
 func scriptFailed(cmd *cobra.Command, wait *turnWait, req *operations.StableConversationControllerRunScriptRequest, err error) error {
 	timedOut := timedOutAfterSending(wait, err)
-	if !canceled(err) && !timedOut {
+	if !canceled(cmd, err) && !timedOut {
 		return output.Error(cmd, err)
 	}
 	if !wait.sent() {

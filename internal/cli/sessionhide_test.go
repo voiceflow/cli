@@ -71,3 +71,35 @@ func TestSessionIsListedWhereConversationWas(t *testing.T) {
 		t.Errorf("conversation --help: %v\n%s", err, out)
 	}
 }
+
+// fix-verifier:N4 (R8 #49): in the home prompt, "chat", "talk" and
+// "conversation" listed the session commands by name, so `session end` was
+// the one selected, and Enter ended a session; and "chat" no longer found
+// `widget`, the web chat, as it had in round 7. Now `session start` leads,
+// then send, end and run-script, and "chat" lists widget after them.
+func TestTheWordsForTalkingLeadWithStartingASession(t *testing.T) {
+	root, err := NewRootCommand()
+	if err != nil {
+		t.Fatal(err)
+	}
+	talking := []string{"session start", "session send", "session end", "session run-script"}
+	for _, c := range []struct {
+		typed string
+		want  []string
+	}{
+		{"chat", append(append([]string{}, talking...), "widget")},
+		{"/chat", append(append([]string{}, talking...), "widget")},
+		{"talk", talking},
+		{"conversation", talking},
+		{"conv", talking},
+		{"session", append([]string{"session"}, talking...)}, // the group, by its name, first
+	} {
+		var got []string
+		for _, s := range prompt.Commands(root, nil)(c.typed) {
+			got = append(got, s.Label)
+		}
+		if strings.Join(got, " | ") != strings.Join(c.want, " | ") {
+			t.Errorf("the menu for %q is\n  %s\nwant\n  %s", c.typed, strings.Join(got, " | "), strings.Join(c.want, " | "))
+		}
+	}
+}

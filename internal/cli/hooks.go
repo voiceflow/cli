@@ -66,6 +66,7 @@ func init() {
 		{"", nameVFCommandsInHelp}, // namehelp.go: vf's commands and flags, not MCP tools and API fields
 		{"", explainMentions},      // mentions.go: help says how to mention a tool, and a /name that names one warns
 		{"", refusePlaceholders},   // placeholder.go: a suggested line's <placeholder> is refused, not sent
+		{"", checkFiles},           // filecheck.go: a --file that names no file fails before any form
 		{"", summarizeCommands},    // summaries.go: a summary says more than the command's name
 		{"", foldGlobalFlags},      // globalflags.go: a command's help names the global flags in one line
 		{"", documentExitCodes},    // exitcode.go: 'vf --help' lists the exit codes

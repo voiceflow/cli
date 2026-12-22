@@ -59,16 +59,19 @@ func explainInputs(cmd *cobra.Command) {
 		cmd.Example += "\n  vf tool create --project-id <id> --environment-alias <value> --body-param.function " +
 			`'{"functionID":"<function-id>","target":{"global":true},"description":"Looks up an order by its number",` +
 			`"inputVariables":{"order_number":{"functionInputVariableID":"<input-id>","description":"The order number the customer gives"}},` +
-			`"captureResponse":{"order_status":{"functionOutputVariableID":"<output-id>","variableOrEntityID":"<variable-id>"}}}'`
+			`"captureResponse":{"order_status":{"functionOutputVariableID":"<output-id>","variableOrEntityID":"<variable-id>"}},` +
+			`"captureInputVariables":{"<input-id>":{"variableOrEntityID":"<order-number-variable-id>"}}}'`
 	case "update":
 		cmd.Long += " An update merges inputVariables by input name: an entry sent replaces that input's, one left out stays, and null removes it."
 		cmd.Example += "\n  vf tool update --tool-id <id> --project-id <id> --environment-alias <value> --body-param.function " +
-			`'{"inputVariables":{"order_number":{"functionInputVariableID":"<input-id>"}}}'`
+			`'{"inputVariables":{"order_number":{"functionInputVariableID":"<input-id>"}},` +
+			`"captureInputVariables":{"<input-id>":{"variableOrEntityID":"<order-number-variable-id>"}}}'`
 	}
 	if f := cmd.Flags().Lookup("body-param.function"); f != nil {
 		f.Usage = strings.Replace(f.Usage, collapsedInputs, inputEntry, 1)
 	}
-	explainCaptures(cmd) // capture.go: and its captureResponse entries
+	explainCaptures(cmd)      // capture.go: and its captureResponse entries
+	explainInputCaptures(cmd) // inputcapture.go: and what its captureInputVariables is keyed by
 }
 
 // wiring is what the check reads of a function tool.
