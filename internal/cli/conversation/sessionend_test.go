@@ -111,3 +111,39 @@ func TestFindTranscriptSearchesTheSessionsVersion(t *testing.T) {
 		t.Errorf("searched %s", body)
 	}
 }
+
+// An ID reused within seconds of its last conversation: that one's
+// transcript, made 3 s before this start, is inside the 10 s that this
+// computer's clock may be off by. A start read off the API's clock needs
+// only a second, so vf waits for this conversation's transcript rather than
+// take the earlier one at once.
+func TestFindTranscriptOnTheAPIsClockSkipsAnEarlierConversation(t *testing.T) {
+	quickLooks(t, time.Second)
+	started := time.Now()
+	old := summary("t-old", "s-1", started.Add(-3*time.Second))
+	s, searches := transcriptServer(t, transcripts(old), transcripts(old), transcripts(old, summary("t-new", "s-1", started)))
+	found, err := FindTranscript(context.Background(), s, nil, "p1", "main", sessions.Session{ID: "s-1", StartedAt: started, APIClock: true})
+	if err != nil || found == nil || found.ID != "t-new" || searches() != 3 {
+		t.Errorf("found %+v, %v after %d searches", found, err, searches())
+	}
+	// On this computer's clock, it is taken: the clock may be 3 s ahead.
+	s, _ = transcriptServer(t, transcripts(old))
+	if found, err := FindTranscript(context.Background(), s, nil, "p1", "main", sessions.Session{ID: "s-1", StartedAt: started}); err != nil || found == nil || found.ID != "t-old" {
+		t.Errorf("on this computer's clock: found %+v, %v", found, err)
+	}
+}
+
+// startedAt reads the API's clock off its answer's Date header, less the
+// time the turn took, and falls back to this computer's without one.
+func TestStartedAtReadsTheAPIsClock(t *testing.T) {
+	began := time.Now().Add(-2 * time.Second)
+	apiNow := time.Date(2026, 12, 21, 10, 0, 30, 0, time.UTC)
+	res := &http.Response{Header: http.Header{"Date": {apiNow.Format(http.TimeFormat)}}}
+	at, ok := startedAt(res, began)
+	if !ok || at.After(apiNow.Add(-2*time.Second)) || at.Before(apiNow.Add(-3*time.Second)) {
+		t.Errorf("startedAt = %v, %v, want about 2 s before %v", at, ok, apiNow)
+	}
+	if at, ok := startedAt(&http.Response{Header: http.Header{}}, began); ok || !at.Equal(began) {
+		t.Errorf("without Date: %v, %v", at, ok)
+	}
+}

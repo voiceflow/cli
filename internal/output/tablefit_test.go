@@ -180,29 +180,41 @@ var longNames = map[string]string{
 }
 
 // At 100 columns `document list` showed a document's 74-character URL
-// whole in NAME and left out TYPE and STATUS, which it showed at 72 and
-// 80, where the name was cut anyway. A name over 40 wide now gives way to
-// short columns at any width; FOLDER ID, an ID, isn't short.
+// whole in NAME and left out TYPE and STATUS. A name over 40 wide now gives
+// way to short columns at any width, unless it holds a URL (below).
 func TestALongNameGivesWayToShortColumns(t *testing.T) {
-	for _, c := range []struct {
-		table  string
-		width  int
-		header string
-		left   string
-	}{
-		{"documents", 72, "ID|NAME|TYPE|STATUS", "FOLDER ID"},
-		{"documents", 80, "ID|NAME|TYPE|STATUS", "FOLDER ID"},
-		{"documents", 100, "ID|NAME|TYPE|STATUS", "FOLDER ID"},
-		{"secrets", 100, "ID|NAME|VISIBILITY|HAS VALUE", "CREATED AT|UPDATED AT"},
-	} {
-		checkFit(t, longNames, c.table, c.width, c.header, c.left)
-	}
+	checkFit(t, longNames, "secrets", 72, "ID|NAME|VISIBILITY|HAS VALUE", "CREATED AT|UPDATED AT")
+	checkFit(t, longNames, "secrets", 100, "ID|NAME|VISIBILITY|HAS VALUE", "CREATED AT|UPDATED AT")
 	out, _ := tableAt(t, decoded(t, longNames["documents"]), 120)
 	if !strings.Contains(out, "https://help.northwind.example.com/en/articles/shipping-and-returns-policy  url") {
 		t.Errorf("at 120 the name fits whole beside TYPE and STATUS:\n%s", out)
 	}
+}
+
+// Giving way cut a URL document's name to `https://help.northwind.exa…`,
+// which opens nothing. A name with a URL in it is never cut: the other
+// columns are left out first, and when the ID and the URL alone don't fit,
+// the line is as wide as they are.
+func TestANameWithAURLIsNeverCut(t *testing.T) {
+	const url = "https://help.northwind.example.com/en/articles/shipping-and-returns-policy"
+	for _, width := range []int{72, 80, 100} {
+		out, err := tableAt(t, decoded(t, longNames["documents"]), width)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(out, "\n")
+		if got, want := sorted(columnsOf(lines[0])), sorted([]string{"ID", "NAME"}); got != want {
+			t.Errorf("at %d: columns %s, want %s:\n%s", width, got, want, out)
+		}
+		if !strings.Contains(out, "6b0e171cef80cdc9a190df12  "+url+"\n") {
+			t.Errorf("at %d: the ID and the URL should be whole:\n%s", width, out)
+		}
+		if !strings.Contains(out, "Left out to fit "+strconv.Itoa(width)+" columns: TYPE, STATUS, FOLDER ID.") {
+			t.Errorf("at %d: the note should name what was left out:\n%s", width, out)
+		}
+	}
 	// What `document list` prints at a terminal is this table (listtable.go).
-	if out, ok := listTable("vf document list", decoded(t, longNames["documents"]), 100); !ok || !strings.Contains(out, "STATUS") {
-		t.Errorf("at a 100-column terminal, STATUS should stay:\n%s", out)
+	if out, ok := listTable("vf document list", decoded(t, longNames["documents"]), 100); !ok || !strings.Contains(out, url+"\n") {
+		t.Errorf("at a 100-column terminal, the URL should be whole:\n%s", out)
 	}
 }

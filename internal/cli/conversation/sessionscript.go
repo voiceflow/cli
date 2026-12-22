@@ -146,7 +146,8 @@ func scriptDone(cmd *cobra.Command, s *sdk.VoiceflowSDK, wait *turnWait, req *op
 	if req.Body.Version != nil {
 		scope.Version = string(*req.Body.Version)
 	}
-	rec := sessions.Session{ID: id, Version: scope.Version, StartedAt: wait.began}
+	rec := sessions.Session{ID: id, Version: scope.Version}
+	rec.StartedAt, rec.APIClock = startedAt(res.HTTPMeta.Response, wait.began) // sessionend.go
 	if err := sessions.Start(scope.ProjectID, scope.EnvironmentAlias, rec); err != nil {
 		warn(cmd, "vf couldn't remember the session ("+err.Error()+"): name it with -s "+id+" on each command.")
 	}
