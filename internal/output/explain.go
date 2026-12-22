@@ -435,6 +435,7 @@ func explainTransport(cmd *cobra.Command, err error) (Explanation, bool) {
 			x.Why = []string{"Voiceflow took too long to answer."}
 		}
 		x.Next = []string{"Run it again with a longer timeout, such as `--timeout 2m`", serverStep}
+		sentWrite(cmd, err, &x) // timedout.go: a write that was sent may have been applied
 	case errors.As(err, &dnsErr):
 		x.Title = action(cmd) + " · couldn't reach Voiceflow"
 		x.Why = []string{"Couldn't look up " + dnsErr.Name + "."}

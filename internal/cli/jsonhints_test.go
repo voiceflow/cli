@@ -40,6 +40,11 @@ func TestEveryJSONFlagsHintsHold(t *testing.T) {
 			return
 		}
 		words := shellWords(t, line)[1:]
+		for i, w := range words {
+			if isPlaceholder("", w) {
+				words[i] = "x1" // placeholder.go refuses --name <value> as written
+			}
+		}
 		ownJSON := false
 		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 			if len(f.Annotations[flagutil.TakesJSON]) == 0 || f.Hidden {

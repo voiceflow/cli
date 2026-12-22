@@ -222,8 +222,11 @@ func TestUsageListsYes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(out, `flag "-y --yes" help="`+yesHelp+`"`); n != len(deletes(t)) {
-		t.Errorf("vf --usage should list -y/--yes under every delete, found %d", n)
+	listed := slices.DeleteFunc(deletes(t), func(c *cobra.Command) bool {
+		return strings.HasPrefix(c.CommandPath(), "vf conversation ") // hidden: vf session replaces it
+	})
+	if n := strings.Count(out, `flag "-y --yes" help="`+yesHelp+`"`); n != len(listed) {
+		t.Errorf("vf --usage should list -y/--yes under every delete it lists (%d), found %d", len(listed), n)
 	}
 	if !strings.Contains(out, `flag "-y --yes" help="`+mergeYesHelp+`"`) {
 		t.Errorf("vf --usage should list -y/--yes under environment merge")

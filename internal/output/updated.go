@@ -81,7 +81,8 @@ func changed(cmd *cobra.Command, answer map[string]interface{}) (line string, ti
 			if v, typed := flagutil.GetStringFlag(cmd, "version-param"); typed && get.Flags().Lookup("version-param") != nil && !strings.Contains(line, "--version-param") {
 				line += " --version-param " + quoteArg(v)
 			}
-			return "", []ui.Tip{{Command: withScope(cmd, line), Does: "see it now"}}
+			see := ui.Tip{Command: withScope(cmd, line), Does: "see it now"}
+			return "", readsOfText(cmd, see) // readback.go: a prompt or instructions written, by the read that shows them
 		}
 	}
 	return "", nil

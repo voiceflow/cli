@@ -36,13 +36,11 @@ Every command also accepts `--token`.
 vf workspace list --output-format json                       # -> .workspaces[].id
 vf project create --name "My Agent" --type webchat \
   --workspace-id $WORKSPACE_ID --output-format json          # -> .project.id
-vf conversation send --user-id demo-user --project-id $PROJECT_ID \
-  --environment-alias main --version-param draft \
-  --action '{"type":"launch"}' --output-format json
-vf conversation send --user-id demo-user --project-id $PROJECT_ID \
-  --environment-alias main --version-param draft \
-  --action '{"type":"text","payload":"What can you do?"}' --output-format json
+vf session start --project-id $PROJECT_ID --environment-alias main
+vf session send --project-id $PROJECT_ID --environment-alias main "What can you do?"
 ```
+
+`vf session end` ends the conversation and gives its transcript's ID, for `vf evaluation run`.
 
 ## Docs
 

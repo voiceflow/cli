@@ -85,7 +85,7 @@ func sendAtATerminal(t *testing.T, compileTime time.Duration, args ...string) (d
 	cmd.SetErr(&out)
 	s := sdk.New(sdk.WithServerURL(srv.URL), sdk.WithSecurity(components.Security{Token: "vfp_fake"}))
 	req := &operations.StableConversationControllerSendRequest{UserID: "u1", ProjectID: "p1", EnvironmentAlias: "main",
-		Body: components.StableConversationSendRequest{Version: "draft", Action: components.CreateAnyRequestTextRequest(components.TextRequest{Type: "text", Payload: "hi"})}}
+		Body: components.StableConversationSendRequest{Version: "draft", Action: components.CreateAnyRequestLaunchRequest(components.LaunchRequest{Type: "launch"})}} // rule B compiles before a launch
 
 	wait, err := compileBeforeSend(cmd, s, req)
 	if err != nil {
@@ -129,18 +129,20 @@ func TestATurnWithNoCompileOnlyWaits(t *testing.T) {
 // it took, once the spinner has gone; one in pretty output only.
 func TestASlowCompileSaysHowLongItTook(t *testing.T) {
 	saved := slowCompile
-	slowCompile = 100 * time.Millisecond
+	// Wide margins on both sides: a loaded CI runner took over 100 ms for
+	// a compile the fake API answered after 50.
+	slowCompile = 250 * time.Millisecond
 	t.Cleanup(func() { slowCompile = saved })
 
-	drawn, _ := sendAtATerminal(t, 300*time.Millisecond)
+	drawn, _ := sendAtATerminal(t, 500*time.Millisecond)
 	_, after, ok := strings.Cut(drawn, "\r\x1b[2KCompiled the draft in ")
 	if !ok || !strings.HasSuffix(after, "s\n") || strings.Count(drawn, "\n") != 1 {
-		t.Errorf("want one line after the spinner, Compiled the draft in 0.3s:\n%q", drawn)
+		t.Errorf("want one line after the spinner, Compiled the draft in 0.5s:\n%q", drawn)
 	}
-	if drawn, _ := sendAtATerminal(t, 300*time.Millisecond, "--output-format", "json"); strings.Contains(drawn, "Compiled the draft") {
+	if drawn, _ := sendAtATerminal(t, 500*time.Millisecond, "--output-format", "json"); strings.Contains(drawn, "Compiled the draft") {
 		t.Errorf("JSON output gained a line:\n%q", drawn)
 	}
-	if drawn, _ := sendAtATerminal(t, 50*time.Millisecond); strings.Contains(drawn, "Compiled the draft") {
+	if drawn, _ := sendAtATerminal(t, 0); strings.Contains(drawn, "Compiled the draft") {
 		t.Errorf("a quick compile left a line:\n%q", drawn)
 	}
 }
