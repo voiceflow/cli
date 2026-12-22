@@ -12,8 +12,8 @@ import (
 func InitConversationRoot(parent *cobra.Command) error {
 	var ConversationCmd = &cobra.Command{
 		Use:   "conversation",
-		Short: "Talk to an agent: send messages, run scripts",
-		Long:  "Talk to an agent: send messages, run scripts",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -31,6 +31,10 @@ func InitConversationRoot(parent *cobra.Command) error {
 	}
 
 	if err := initRunScriptCmd(ConversationCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(ConversationCmd); err != nil {
 		return err
 	}
 
