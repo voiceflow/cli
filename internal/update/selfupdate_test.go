@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // release is a fake GitHub release: its archive holds a "binary" whose
@@ -279,6 +280,32 @@ func TestInstallReportsAnUnwritableDirectory(t *testing.T) {
 	}
 	if got := installed(t, executable); got != "0.360.0" {
 		t.Fatalf("binary was replaced with %q", got)
+	}
+}
+
+func TestInstallRemovesStagedFilesAKilledUpdateLeft(t *testing.T) {
+	installer, executable := release{version: "0.368.0", goos: "linux", goarch: "amd64"}.serve(t)
+	dir := filepath.Dir(executable)
+	stale, fresh := filepath.Join(dir, ".vf-update-111"), filepath.Join(dir, ".vf-update-222")
+	for _, name := range []string{stale, fresh} {
+		if err := os.WriteFile(name, []byte("partial"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-2 * staleAfter)
+	if err := os.Chtimes(stale, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := installer.Install(context.Background(), executable, "0.368.0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatal("a staged file older than an update can take was left")
+	}
+	// A recent one may belong to an update still running.
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("a recent staged file was removed: %v", err)
 	}
 }
 

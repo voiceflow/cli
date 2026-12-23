@@ -57,5 +57,9 @@ func WriteReceipt(name, path, version string) error {
 	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(name, append(data, '\n'), 0o600)
+	if err := os.WriteFile(name, append(data, '\n'), 0o600); err != nil {
+		return err
+	}
+	handBackToSudoUser(name)
+	return nil
 }

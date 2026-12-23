@@ -76,6 +76,7 @@ func (i *Installer) Install(ctx context.Context, executable, version string) err
 	// Stage first: it is the cheapest way to find out the directory is not
 	// writable, before anything is downloaded.
 	dir := filepath.Dir(executable)
+	removeStaleStaged(dir)
 	staged, err := os.CreateTemp(dir, ".vf-update-*"+filepath.Ext(binaryName))
 	if err != nil {
 		if errors.Is(err, fs.ErrPermission) {
@@ -138,6 +139,22 @@ func (i *Installer) Install(ctx context.Context, executable, version string) err
 		_ = WriteReceipt(i.ReceiptPath, executable, version)
 	}
 	return nil
+}
+
+// staleAfter is how old a staged binary must be before a later update removes
+// it. An update stages, downloads and swaps within the client's five-minute
+// limit, so an older staged file was left by one that was killed.
+const staleAfter = time.Hour
+
+// removeStaleStaged removes the staged binaries in dir that updates killed
+// part way left behind: a signal skips the deferred clean-up.
+func removeStaleStaged(dir string) {
+	staged, _ := filepath.Glob(filepath.Join(dir, ".vf-update-*"))
+	for _, name := range staged {
+		if info, err := os.Lstat(name); err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > staleAfter {
+			_ = os.Remove(name)
+		}
+	}
 }
 
 // CleanUpOldBinary removes the copy a Windows update leaves beside the

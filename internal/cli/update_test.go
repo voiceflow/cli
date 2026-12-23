@@ -256,6 +256,19 @@ func TestUpdateExplainsAnUnwritableDirectory(t *testing.T) {
 	}
 }
 
+func TestTheSudoHintQuotesAPathWithSpaces(t *testing.T) {
+	installer := &fakeInstaller{err: fmt.Errorf("%w: /opt/my tools", update.ErrNotWritable)}
+	install := update.Install{Method: update.MethodScript, Version: "0.360.0", Executable: "/opt/my tools/vf"}
+	_, err := runUpdateWith(t, installer, install, "linux", "0.368.0")
+	if err == nil || !strings.Contains(err.Error(), "sudo '/opt/my tools/vf' update --force") {
+		t.Fatalf("error = %v", err)
+	}
+	_, err = runUpdateWith(t, installer, update.Install{Method: update.MethodScript, Version: "0.360.0", Executable: `C:\Program Files\vf\vf.exe`}, "windows", "0.368.0")
+	if err == nil || !strings.Contains(err.Error(), `from a terminal run as administrator: & 'C:\Program Files\vf\vf.exe' update --force`) {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestUpdateRejectsAVersionThatIsNotARelease(t *testing.T) {
 	_, err := runUpdateWith(t, &fakeInstaller{}, scriptInstall(t), "linux", "0.368.0", "--version", "latest")
 	if err == nil || !strings.Contains(err.Error(), "not a release version") {
