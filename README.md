@@ -87,6 +87,19 @@ For any other install (npm, pnpm, yarn, bun, Volta, npx, `go install` or Homebre
 
 `vf update --check` only reports whether a newer release is available and never changes your installation. Add `--output-format json` for a structured report, for example `vf update --check --jq .updateAvailable` in CI.
 
+`vf` also looks for a newer release in the background, at most once a day, without slowing your commands. In an interactive terminal it asks once per new version, after your command finishes:
+
+```
+vf 0.369.0 is available (you have 0.368.0). Update now? [Y/n]
+```
+
+Answering yes updates a script install in place, and for any other install prints the command to run. Answering no skips that version. Anything typed while your command ran is discarded first, so it can't answer for you. With no answer within a minute, or on Ctrl-C, `vf` leaves it for the notice and your command's exit code stands. Everywhere else (scripts, `--output-format json`, `--jq`, AI agents) `vf` prints a one-line notice to stderr instead, at most once a day. Nothing is ever printed to stdout. In CI, and for bare `vf`, `--help` and `vf help`, `vf` doesn't check at all.
+
+| To turn off | Environment variable | `~/.config/vf/config.yaml` |
+|---|---|---|
+| The prompt (keep the notice) | `VF_NO_UPDATE_PROMPT=1` | `update: { prompt: false }` |
+| The check, prompt and notice | `VF_NO_UPDATE_CHECK=1` | `update: { check: false }` |
+
 ## Quickstart: zero to a talking agent
 
 Runnable end to end by a person or by a coding agent. You need credentials and [`jq`](https://jqlang.org) (used only to pull IDs out of the JSON responses). At a terminal, `vf auth login` signs you in through the browser and stores the session for you (see [Browser sign-in](#browser-sign-in-oauth2)). For scripts, CI, and coding agents, create a **personal key** in Voiceflow under **Settings → Personal keys** (keys start with `vfp_`; they expire, default 30 days), then:

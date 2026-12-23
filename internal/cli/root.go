@@ -295,7 +295,7 @@ func runExplorer(root *cobra.Command) error {
 		return err
 	}
 	freshRoot.SetArgs(selectedArgs)
-	return freshRoot.Execute()
+	return executeWithUpdateNotice(freshRoot, selectedArgs) // see update_notice.go
 }
 
 // globalFlagGroupOrder defines the display order for flag groups in help output.

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -306,6 +307,13 @@ func TestInstallRemovesStagedFilesAKilledUpdateLeft(t *testing.T) {
 	// A recent one may belong to an update still running.
 	if _, err := os.Stat(fresh); err != nil {
 		t.Fatalf("a recent staged file was removed: %v", err)
+	}
+}
+
+func TestTheStagedBinaryRunsWithoutItsOwnUpdateCheck(t *testing.T) {
+	cmd := versionCommand(context.Background(), "/tmp/.vf-update-1")
+	if !slices.Contains(cmd.Env, "VF_NO_UPDATE_CHECK=1") || strings.Join(cmd.Args, " ") != "/tmp/.vf-update-1 version" {
+		t.Fatalf("command = %v, env ends %v", cmd.Args, cmd.Env[len(cmd.Env)-1:])
 	}
 }
 
