@@ -11,8 +11,8 @@ import (
 func InitCheckRoot(parent *cobra.Command) error {
 	var CheckCmd = &cobra.Command{
 		Use:   "check",
-		Short: "Manage the checks a test makes",
-		Long:  "Manage the checks a test makes",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitCheckRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(CheckCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(CheckCmd); err != nil {
 		return err
 	}
 
