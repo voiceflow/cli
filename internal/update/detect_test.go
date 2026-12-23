@@ -1,7 +1,9 @@
 package update
 
 import (
+	"errors"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -18,6 +20,9 @@ type detectCase struct {
 	symlinks      map[string]string
 	dev           bool
 	moduleVersion string
+	// goEnv is what go env GOBIN GOPATH prints, as "gobin\ngopath"; empty
+	// means go is not installed.
+	goEnv string
 
 	wantMethod         Method
 	wantPackageManager string
@@ -59,6 +64,13 @@ func (tc detectCase) environment() Environment {
 	}
 	if tc.dev {
 		env.BuildTime = ""
+	}
+	env.GoEnv = func() (string, string, error) {
+		gobin, gopath, ok := strings.Cut(tc.goEnv, "\n")
+		if !ok {
+			return "", "", errors.New("go: not found")
+		}
+		return gobin, gopath, nil
 	}
 	return env
 }
@@ -320,6 +332,27 @@ func TestDetect(t *testing.T) {
 			goos:          "windows",
 			executable:    `D:\go\bin\vf.exe`,
 			env:           map[string]string{"GOPATH": `C:\other;D:\go`},
+			dev:           true,
+			moduleVersion: "v0.368.0",
+			wantMethod:    MethodGo,
+			wantVersion:   "0.368.0",
+		},
+		{
+			name:          "go install into a GOBIN set with go env -w",
+			goos:          "linux",
+			executable:    "/home/ada/tools/vf",
+			home:          "/home/ada",
+			goEnv:         "/home/ada/tools\n/home/ada/go",
+			dev:           true,
+			moduleVersion: "v0.368.0",
+			wantMethod:    MethodGo,
+			wantVersion:   "0.368.0",
+		},
+		{
+			name:          "go install into a GOPATH set with go env -w on Windows",
+			goos:          "windows",
+			executable:    `E:\gopath\bin\vf.exe`,
+			goEnv:         "\nC:\\Users\\ada\\go;E:\\gopath",
 			dev:           true,
 			moduleVersion: "v0.368.0",
 			wantMethod:    MethodGo,

@@ -7,13 +7,17 @@
 package update
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"time"
 )
 
 // Method is the channel vf was installed through. It decides where to look
@@ -88,6 +92,11 @@ type Environment struct {
 	// ModuleVersion is the main module version from the Go build info: the tag
 	// for go install, a pseudo-version or "(devel)" for a source build.
 	ModuleVersion string
+	// GoEnv returns GOBIN and GOPATH as go itself sees them, including values
+	// set with go env -w, which are not in the environment. It is called only
+	// for a go install build outside the directories the environment names;
+	// nil, or an error, skips the check.
+	GoEnv func() (gobin, gopath string, err error)
 }
 
 // CurrentEnvironment describes the running process.
@@ -97,6 +106,7 @@ func CurrentEnvironment(version, buildTime string) Environment {
 		Getenv:       os.Getenv,
 		ReadFile:     os.ReadFile,
 		EvalSymlinks: filepath.EvalSymlinks,
+		GoEnv:        goEnv,
 		Version:      version,
 		BuildTime:    buildTime,
 		FileExists: func(name string) bool {
@@ -326,11 +336,25 @@ func (p pathInfo) dir() string {
 // inGoBin reports whether the binary is in a directory go install writes to:
 // $GOBIN, each $GOPATH/bin, or the default ~/go/bin.
 func (p pathInfo) inGoBin(env Environment) bool {
+	if p.dirIsOneOf(env, goBinDirs(env, env.Getenv("GOBIN"), env.Getenv("GOPATH"))) {
+		return true
+	}
+	// GOBIN and GOPATH set with go env -w live in go's own env file.
+	if env.GoEnv == nil {
+		return false
+	}
+	gobin, gopath, err := env.GoEnv()
+	return err == nil && p.dirIsOneOf(env, goBinDirs(env, gobin, gopath))
+}
+
+// goBinDirs returns the directories go install writes to for gobin and
+// gopath: GOBIN, or else each GOPATH entry's bin, or else ~/go/bin.
+func goBinDirs(env Environment, gobin, gopath string) []string {
 	var candidates []string
-	if gobin := env.Getenv("GOBIN"); gobin != "" {
+	if gobin != "" {
 		candidates = append(candidates, gobin)
 	}
-	if gopath := env.Getenv("GOPATH"); gopath != "" {
+	if gopath != "" {
 		separator := ":"
 		if env.GOOS == "windows" {
 			separator = ";"
@@ -343,7 +367,22 @@ func (p pathInfo) inGoBin(env Environment) bool {
 	} else if env.Home != "" {
 		candidates = append(candidates, env.Home+"/go/bin")
 	}
-	return p.dirIsOneOf(env, candidates)
+	return candidates
+}
+
+// goEnv asks the go command for GOBIN and GOPATH.
+func goEnv() (gobin, gopath string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "go", "env", "GOBIN", "GOPATH").Output()
+	if err != nil {
+		return "", "", err
+	}
+	lines := strings.Split(strings.TrimRight(string(output), "\r\n"), "\n")
+	if len(lines) != 2 {
+		return "", "", fmt.Errorf("unexpected go env output %q", output)
+	}
+	return strings.TrimSpace(lines[0]), strings.TrimSpace(lines[1]), nil
 }
 
 // inScriptDir reports whether the binary is where the install scripts put it
