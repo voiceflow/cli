@@ -43,6 +43,7 @@ func init() {
 	commandHooks = []commandHook{
 		{"", homeOnBareVf},
 		// Commands vf adds come first, so the hooks after them see them.
+		{"", initUpdateCmd},                                          // update.go: vf update, which checks for a newer release
 		{"agent", agent.AddPlaybookRouting},                          // agent/playbookroute.go: add-playbook and remove-playbook, which the API has no endpoint for
 		{"environment", environment.AddExportCmd},                    // environment/export.go: the API's export, which the spec hides from the SDK
 		{"knowledge-base", knowledgebase.PointToDocuments},           // knowledgebase/documents.go: help says documents are added with vf document

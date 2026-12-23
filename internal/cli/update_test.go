@@ -12,9 +12,9 @@ import (
 	"github.com/voiceflow/cli/internal/update"
 )
 
-// runUpdate runs vf update against install, with every version source served
+// runVFUpdate runs vf update against install, with every version source served
 // as latest, and returns what it printed.
-func runUpdate(t *testing.T, install update.Install, goos, latest string, args ...string) string {
+func runVFUpdate(t *testing.T, install update.Install, goos, latest string, args ...string) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/releases/latest") {
@@ -51,7 +51,7 @@ func runUpdate(t *testing.T, install update.Install, goos, latest string, args .
 }
 
 func TestUpdateCheckPrintsTheCommandForTheInstallChannel(t *testing.T) {
-	got := runUpdate(t, update.Install{
+	got := runVFUpdate(t, update.Install{
 		Method:         update.MethodNpmGlobal,
 		PackageManager: update.PackageManagerPnpm,
 		Version:        "0.360.0",
@@ -69,21 +69,21 @@ func TestUpdateCheckPrintsTheCommandForTheInstallChannel(t *testing.T) {
 }
 
 func TestUpdateCheckSaysWhenUpToDate(t *testing.T) {
-	got := runUpdate(t, update.Install{Method: update.MethodHomebrew, Formula: "vf", Version: "0.368.0"}, "darwin", "0.368.0", "--check")
+	got := runVFUpdate(t, update.Install{Method: update.MethodHomebrew, Formula: "vf", Version: "0.368.0"}, "darwin", "0.368.0", "--check")
 	if !strings.Contains(got, "vf 0.368.0 is the latest version.") || strings.Contains(got, "Update with") {
 		t.Fatalf("output:\n%s", got)
 	}
 }
 
 func TestUpdateCheckWhenTheSourceLagsTheRunningVersion(t *testing.T) {
-	got := runUpdate(t, update.Install{Method: update.MethodNpmGlobal, PackageManager: update.PackageManagerNpm, Version: "0.368.0"}, "linux", "0.331.0", "--check")
+	got := runVFUpdate(t, update.Install{Method: update.MethodNpmGlobal, PackageManager: update.PackageManagerNpm, Version: "0.368.0"}, "linux", "0.331.0", "--check")
 	if !strings.Contains(got, "vf 0.368.0 is up to date; the latest release on npm is 0.331.0.") || strings.Contains(got, "Update with") {
 		t.Fatalf("output:\n%s", got)
 	}
 }
 
 func TestUpdateCheckPrintsJSON(t *testing.T) {
-	got := runUpdate(t, update.Install{
+	got := runVFUpdate(t, update.Install{
 		Method:     update.MethodScript,
 		Version:    "0.360.0",
 		Executable: "/usr/local/bin/vf",
@@ -100,7 +100,7 @@ func TestUpdateCheckPrintsJSON(t *testing.T) {
 }
 
 func TestUpdateCheckAppliesJq(t *testing.T) {
-	got := runUpdate(t, update.Install{Method: update.MethodGo, Version: "0.368.0"}, "linux", "0.368.0", "--check", "--jq", ".updateAvailable")
+	got := runVFUpdate(t, update.Install{Method: update.MethodGo, Version: "0.368.0"}, "linux", "0.368.0", "--check", "--jq", ".updateAvailable")
 	if strings.TrimSpace(got) != "false" {
 		t.Fatalf("printed %q, want false", got)
 	}
