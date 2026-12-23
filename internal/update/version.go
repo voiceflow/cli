@@ -39,9 +39,9 @@ func parseSemver(version string) (semver, bool) {
 	return parsed, true
 }
 
-// isRelease reports whether version is a plain release such as v0.368.0.
+// IsRelease reports whether version is a plain release such as v0.368.0.
 // Prereleases, Go pseudo-versions and "+dirty" builds are not releases.
-func isRelease(version string) bool {
+func IsRelease(version string) bool {
 	parsed, ok := parseSemver(version)
 	return ok && parsed.prerelease == nil && parsed.build == ""
 }

@@ -18,6 +18,7 @@ type detectCase struct {
 	files         []string
 	fileContents  map[string]string
 	symlinks      map[string]string
+	receipt       *Receipt
 	dev           bool
 	moduleVersion string
 	// goEnv is what go env GOBIN GOPATH prints, as "gobin\ngopath"; empty
@@ -58,6 +59,7 @@ func (tc detectCase) environment() Environment {
 		Version:       "0.360.0",
 		BuildTime:     "2026-12-01T00:00:00Z",
 		ModuleVersion: tc.moduleVersion,
+		Receipt:       tc.receipt,
 	}
 	if env.GOOS == "" {
 		env.GOOS = "darwin"
@@ -96,6 +98,40 @@ func TestDetect(t *testing.T) {
 			executable: `C:\Users\Ada\AppData\Local\Programs\vf\vf.exe`,
 			env:        map[string]string{"LOCALAPPDATA": `C:\Users\ada\AppData\Local`},
 			wantMethod: MethodScript,
+		},
+		{
+			name:       "install script in a custom VF_INSTALL_DIR, from the receipt",
+			executable: "/opt/tools/vf",
+			receipt:    &Receipt{Method: MethodScript, Path: "/opt/tools/vf", Version: "0.360.0"},
+			wantMethod: MethodScript,
+		},
+		{
+			name:       "receipt written through a symlinked directory",
+			goos:       "linux",
+			executable: "/data/tools/vf",
+			receipt:    &Receipt{Method: MethodScript, Path: "/home/ada/tools/vf"},
+			symlinks:   map[string]string{"/home/ada/tools/vf": "/data/tools/vf"},
+			wantMethod: MethodScript,
+		},
+		{
+			name:       "receipt on Windows ignores case",
+			goos:       "windows",
+			executable: `D:\Tools\vf.exe`,
+			receipt:    &Receipt{Method: MethodScript, Path: `d:\tools\VF.EXE`},
+			wantMethod: MethodScript,
+		},
+		{
+			name:       "receipt for another copy",
+			executable: "/opt/tools/vf",
+			receipt:    &Receipt{Method: MethodScript, Path: "/usr/local/opt/vf"},
+			wantMethod: MethodUnknown,
+		},
+		{
+			name:               "receipt does not override an npm install",
+			executable:         "/opt/homebrew/lib/node_modules/@voiceflow/cli-darwin-arm64/bin/vf",
+			receipt:            &Receipt{Method: MethodScript, Path: "/opt/homebrew/lib/node_modules/@voiceflow/cli-darwin-arm64/bin/vf"},
+			wantMethod:         MethodNpmGlobal,
+			wantPackageManager: PackageManagerNpm,
 		},
 		{
 			name:       "release binary in a custom directory",
