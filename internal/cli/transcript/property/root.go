@@ -11,8 +11,8 @@ import (
 func InitPropertyRoot(parent *cobra.Command) error {
 	var PropertyCmd = &cobra.Command{
 		Use:   "property",
-		Short: "Manage the properties that tag transcripts",
-		Long:  "Manage the properties that tag transcripts",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -42,6 +42,10 @@ func InitPropertyRoot(parent *cobra.Command) error {
 	}
 
 	if err := initSetValueCmd(PropertyCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(PropertyCmd); err != nil {
 		return err
 	}
 
