@@ -11,8 +11,8 @@ import (
 func InitQueryRoot(parent *cobra.Command) error {
 	var QueryCmd = &cobra.Command{
 		Use:   "query",
-		Short: "Query calls, token use, tool and document use, and topics",
-		Long:  "Query calls, token use, tool and document use, and topics",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -130,6 +130,10 @@ func InitQueryRoot(parent *cobra.Command) error {
 	}
 
 	if err := initTopicDetailsCmd(QueryCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(QueryCmd); err != nil {
 		return err
 	}
 
