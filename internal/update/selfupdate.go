@@ -329,6 +329,15 @@ func reportedVersion(output string) string {
 func runVersion(ctx context.Context, binary string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, binary, "version").CombinedOutput()
+	output, err := versionCommand(ctx, binary).CombinedOutput()
 	return string(output), err
+}
+
+// versionCommand is the command that runs binary's version command. The
+// child's own update check is turned off: it would look up a release, write
+// the state, and on a rollback print a notice about the release just left.
+func versionCommand(ctx context.Context, binary string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, binary, "version")
+	cmd.Env = append(os.Environ(), "VF_NO_UPDATE_CHECK=1")
+	return cmd
 }

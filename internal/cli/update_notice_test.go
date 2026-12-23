@@ -48,6 +48,9 @@ func noticeEnv(t *testing.T, configYAML string) {
 	previousTerminal, previousDetect := isTerminal, detectInstall
 	t.Cleanup(func() { isTerminal, detectInstall = previousTerminal, previousDetect })
 	isTerminal = func(*os.File) bool { return true }
+	previousFlush := flushUpdateNoticeInput
+	t.Cleanup(func() { flushUpdateNoticeInput = previousFlush })
+	flushUpdateNoticeInput = func() {}
 	detectInstall = func() (update.Install, string) {
 		return update.Install{Method: update.MethodScript, Version: "0.360.0", Executable: "/usr/local/bin/vf"}, "linux"
 	}
@@ -170,6 +173,12 @@ func TestUpdateCheckIsOff(t *testing.T) {
 		"--dry-run=true":                  {args: []string{"--dry-run=true", "project", "list"}},
 		"--dry-run=t":                     {args: []string{"project", "list", "--dry-run=t"}},
 		"--dry-run after --dry-run=false": {args: []string{"project", "list", "--dry-run=false", "--dry-run"}},
+		"CI":                              {env: map[string]string{"CI": "true"}},
+		"no home directory":               {env: map[string]string{"HOME": "", "USERPROFILE": ""}},
+		"bare vf":                         {args: []string{}},
+		"--help":                          {args: []string{"project", "list", "--help"}},
+		"-h":                              {args: []string{"-h"}},
+		"vf help":                         {args: []string{"help", "project"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			noticeEnv(t, tc.config)
@@ -200,6 +209,7 @@ func TestUpdateCheckStarts(t *testing.T) {
 		"--dry-run=false":                        {"project", "list", "--dry-run=false"},
 		"--dry-run=false after --dry-run":        {"project", "list", "--dry-run", "--dry-run=false"},
 		"--dry-run after the end of flags":       {"project", "list", "--", "--dry-run"},
+		"--help after the end of flags":          {"project", "list", "--", "--help"},
 		"an unknown command, which still checks": {"no-such-command"},
 	} {
 		t.Run(name, func(t *testing.T) {

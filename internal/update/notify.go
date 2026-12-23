@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"time"
@@ -151,6 +152,22 @@ type FinishOptions struct {
 	Failed bool
 	Stdin  io.Reader
 	Stderr io.Writer
+	// FlushInput discards input typed before the prompt, so an Enter pressed
+	// while the command ran is not read as yes. Nil skips it.
+	FlushInput func()
+}
+
+// promptTimeout is how long the prompt waits for an answer before leaving
+// the update to the notice, so a script or a chain of commands run at a
+// terminal does not stall on it. Replaced in tests.
+var promptTimeout = time.Minute
+
+// promptInterrupts reports Ctrl-C while the prompt waits, and stops catching
+// it when stop is called. Replaced in tests.
+var promptInterrupts = func() (interrupts <-chan os.Signal, stop func()) {
+	c := make(chan os.Signal, 1)
+	signal.Notify(c, os.Interrupt)
+	return c, func() { signal.Stop(c) }
 }
 
 // Finish runs after the command: it asks about a new version once, when it
@@ -199,10 +216,14 @@ func (n *Notifier) Finish(ctx context.Context, opts FinishOptions) {
 
 // prompt asks to update to latest and acts on the answer.
 func (n *Notifier) prompt(ctx context.Context, latest string, opts FinishOptions) {
+	if opts.FlushInput != nil {
+		opts.FlushInput()
+	}
 	fmt.Fprintf(opts.Stderr, "\nvf %s is available (you have %s). Update now? [Y/n] ", latest, n.Install.Version)
-	answer, err := bufio.NewReader(opts.Stdin).ReadString('\n')
-	if err != nil && answer == "" {
-		// No answer (end of input): leave it for the notice next time.
+	answer, ok := readAnswer(opts.Stdin)
+	if !ok {
+		// No answer (end of input, Ctrl-C or the time limit): leave it for
+		// the notice next time. The command's own exit code stands.
 		fmt.Fprintln(opts.Stderr)
 		return
 	}
@@ -215,6 +236,33 @@ func (n *Notifier) prompt(ctx context.Context, latest string, opts FinishOptions
 			return true
 		})
 		fmt.Fprintf(opts.Stderr, "Skipped vf %s; vf will not ask about it again. Update any time with: vf update\n", latest)
+	}
+}
+
+// readAnswer reads a line from stdin, and reports false when there is none:
+// end of input, Ctrl-C, or no answer within promptTimeout. A read still
+// waiting then is abandoned; vf exits soon after.
+func readAnswer(stdin io.Reader) (string, bool) {
+	interrupts, stop := promptInterrupts()
+	defer stop()
+	type line struct {
+		text string
+		err  error
+	}
+	read := make(chan line, 1)
+	go func() {
+		text, err := bufio.NewReader(stdin).ReadString('\n')
+		read <- line{text, err}
+	}()
+	timeout := time.NewTimer(promptTimeout)
+	defer timeout.Stop()
+	select {
+	case l := <-read:
+		return l.text, l.err == nil || l.text != ""
+	case <-interrupts:
+		return "", false
+	case <-timeout.C:
+		return "", false
 	}
 }
 

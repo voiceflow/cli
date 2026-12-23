@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -327,5 +329,82 @@ func TestOverlappingCommandsAskAboutAVersionOnce(t *testing.T) {
 	}
 	if state := loadState(f.statePath); state.SkippedVersion != "0.368.0" {
 		t.Fatalf("state = %+v, want 0.368.0 skipped", state)
+	}
+}
+
+// promptWith runs one interactive Notifier for a script install with 0.368.0
+// available, its stdin stdin, and returns what it printed and the installer.
+func (f *notifyFixture) promptWith(stdin io.Reader, flush func()) runResult {
+	f.t.Helper()
+	installer := &fakeInstaller{}
+	n := &Notifier{Install: scriptAt("0.360.0"), GOOS: "linux", StatePath: f.statePath, Checker: f.checker, Installer: installer, Now: func() time.Time { return f.now }}
+	n.Start(context.Background())
+	if n.done != nil {
+		<-n.done
+	}
+	var stderr bytes.Buffer
+	n.Finish(context.Background(), FinishOptions{Interactive: true, Stdin: stdin, Stderr: &stderr, FlushInput: flush})
+	return runResult{stderr: stderr.String(), installer: installer}
+}
+
+// flushedReader is terminal input holding an Enter typed while the command
+// ran, which FlushInput discards.
+type flushedReader struct {
+	typedAhead string
+	flushed    bool
+}
+
+func (r *flushedReader) Read(p []byte) (int, error) {
+	if r.flushed || r.typedAhead == "" {
+		return 0, io.EOF
+	}
+	n := copy(p, r.typedAhead)
+	r.typedAhead = r.typedAhead[n:]
+	return n, nil
+}
+
+func TestInputTypedBeforeThePromptIsNotAnAnswer(t *testing.T) {
+	f := newNotifyFixture(t)
+	stdin := &flushedReader{typedAhead: "\n"}
+	got := f.promptWith(stdin, func() { stdin.flushed = true })
+	if got.installer.calls != 0 || !strings.Contains(got.stderr, "Update now? [Y/n]") {
+		t.Fatalf("stderr %q, installs %d", got.stderr, got.installer.calls)
+	}
+}
+
+func TestAPromptLeftUnansweredLeavesTheUpdateToTheNotice(t *testing.T) {
+	for name, setup := range map[string]func(t *testing.T){
+		"Ctrl-C": func(t *testing.T) {
+			previous := promptInterrupts
+			t.Cleanup(func() { promptInterrupts = previous })
+			promptInterrupts = func() (<-chan os.Signal, func()) {
+				c := make(chan os.Signal, 1)
+				c <- os.Interrupt
+				return c, func() {}
+			}
+		},
+		"the time limit": func(t *testing.T) {
+			previous := promptTimeout
+			t.Cleanup(func() { promptTimeout = previous })
+			promptTimeout = 10 * time.Millisecond
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setup(t)
+			f := newNotifyFixture(t)
+			// A reader that never answers, as a person who walked away.
+			stdin, writer := io.Pipe()
+			t.Cleanup(func() { _ = writer.Close() })
+			got := f.promptWith(stdin, nil)
+			if got.installer.calls != 0 || strings.Contains(got.stderr, "Skipped") {
+				t.Fatalf("stderr %q, installs %d", got.stderr, got.installer.calls)
+			}
+			if state := loadState(f.statePath); state.SkippedVersion != "" || state.PromptedVersion != "0.368.0" {
+				t.Fatalf("state = %+v", state)
+			}
+			if got := f.run(scriptAt("0.360.0"), false, "", nil); !strings.Contains(got.stderr, "Update with:") {
+				t.Fatalf("no notice after an unanswered prompt: %q", got.stderr)
+			}
+		})
 	}
 }

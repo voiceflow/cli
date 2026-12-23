@@ -93,7 +93,7 @@ For any other install (npm, pnpm, yarn, bun, Volta, npx, `go install` or Homebre
 vf 0.369.0 is available (you have 0.368.0). Update now? [Y/n]
 ```
 
-Answering yes updates a script install in place, and for any other install prints the command to run. Answering no skips that version. Everywhere else (CI, scripts, `--output-format json`, `--jq`, AI agents) `vf` prints a one-line notice to stderr instead, at most once a day. Nothing is ever printed to stdout.
+Answering yes updates a script install in place, and for any other install prints the command to run. Answering no skips that version. Anything typed while your command ran is discarded first, so it can't answer for you. With no answer within a minute, or on Ctrl-C, `vf` leaves it for the notice and your command's exit code stands. Everywhere else (scripts, `--output-format json`, `--jq`, AI agents) `vf` prints a one-line notice to stderr instead, at most once a day. Nothing is ever printed to stdout. In CI, and for bare `vf`, `--help` and `vf help`, `vf` doesn't check at all.
 
 | To turn off | Environment variable | `~/.config/vf/config.yaml` |
 |---|---|---|

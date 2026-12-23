@@ -24,10 +24,12 @@ import (
 // isTerminal is replaced in tests, which have no terminal.
 var isTerminal = func(f *os.File) bool { return term.IsTerminal(int(f.Fd())) }
 
-// The prompt's input and the notice's output, replaced in tests.
+// The prompt's input and the notice's output, and how typed-ahead input is
+// discarded before the prompt, replaced in tests.
 var (
-	updateNoticeStdin  io.Reader = os.Stdin
-	updateNoticeStderr io.Writer = os.Stderr
+	updateNoticeStdin      io.Reader = os.Stdin
+	updateNoticeStderr     io.Writer = os.Stderr
+	flushUpdateNoticeInput           = func() { update.FlushTerminalInput(os.Stdin) }
 )
 
 // executeWithUpdateNotice runs root with args, as the explorer does, with the
@@ -41,11 +43,14 @@ func executeWithUpdateNotice(root *cobra.Command, args []string) error {
 }
 
 // startUpdateNotice starts the background lookup for a run of root with args,
-// or returns nil when there is nothing to check: the check is turned off, the
-// command is one that must stay quiet, it is a dry run, or this is a
+// or returns nil when there is nothing to check: the check is turned off, it
+// runs in CI, the command is one that must stay quiet or asks for help, it
+// is a dry run, there is no home directory for the state, or this is a
 // development build.
 func startUpdateNotice(root *cobra.Command, args []string) *update.Notifier {
-	if isTruthy(os.Getenv("VF_NO_UPDATE_CHECK")) || hasDryRun(args) {
+	// CI starts from an empty state every run, so a check there would look
+	// up a release and print a notice into the log on every job.
+	if isTruthy(os.Getenv("VF_NO_UPDATE_CHECK")) || isCI() || hasDryRun(args) || asksForHelp(args) {
 		return nil
 	}
 	// Shell completion asks through a hidden command that cobra only adds
@@ -54,8 +59,9 @@ func startUpdateNotice(root *cobra.Command, args []string) *update.Notifier {
 		return nil
 	}
 	// Find knows which flags take values, so `vf -o json update` is update.
-	// cobra also adds the completion command while executing; adding it now
-	// lets Find see it, and executing adds it only once.
+	// cobra also adds the help and completion commands while executing;
+	// adding them now lets Find see them, and executing adds them only once.
+	root.InitDefaultHelpCmd()
 	root.InitDefaultCompletionCmd(args...)
 	if cmd, _, err := root.Find(args); err == nil && skipsUpdateNotice(cmd) {
 		return nil
@@ -73,7 +79,11 @@ func startUpdateNotice(root *cobra.Command, args []string) *update.Notifier {
 	if install.Method == update.MethodScript && goos == "windows" {
 		update.CleanUpOldBinary(install.Executable)
 	}
-	home, _ := os.UserHomeDir()
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		// The state would land in whatever directory vf runs in.
+		return nil
+	}
 	notifier := &update.Notifier{
 		Install:   install,
 		GOOS:      goos,
@@ -108,6 +118,7 @@ func finishUpdateNotice(notifier *update.Notifier, cmd *cobra.Command, err error
 		Failed:      err != nil,
 		Stdin:       updateNoticeStdin,
 		Stderr:      updateNoticeStderr,
+		FlushInput:  flushUpdateNoticeInput,
 	})
 }
 
@@ -159,19 +170,35 @@ func isCI() bool {
 	return value != "" && value != "0" && !strings.EqualFold(value, "false")
 }
 
-// skipsUpdateNotice reports whether cmd stays quiet. Only top-level commands
-// do, so `vf project update` is not mistaken for vf update: vf update reports
-// for itself, completion output is read by a shell, and vf explore checks
-// around the command it runs.
+// skipsUpdateNotice reports whether cmd stays quiet: bare vf, which prints
+// help or opens the home prompt, and some top-level commands. Only top-level
+// commands are matched, so `vf project update` is not mistaken for vf
+// update: vf update reports for itself, completion output is read by a
+// shell, vf explore checks around the command it runs, and help is read,
+// not run.
 func skipsUpdateNotice(cmd *cobra.Command) bool {
-	for cmd.HasParent() && cmd.Parent().HasParent() {
+	if !cmd.HasParent() {
+		return true
+	}
+	for cmd.Parent().HasParent() {
 		cmd = cmd.Parent()
 	}
-	if !cmd.HasParent() {
-		return false
-	}
 	name := cmd.Name()
-	return name == "update" || name == "completion" || name == "explore" || strings.HasPrefix(name, "__complete")
+	return name == "update" || name == "completion" || name == "explore" || name == "help" || strings.HasPrefix(name, "__complete")
+}
+
+// asksForHelp reports whether args ask for a command's help with -h or
+// --help, which prints the help instead of running the command.
+func asksForHelp(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			break
+		}
+		if arg == "-h" || arg == "--help" {
+			return true
+		}
+	}
+	return false
 }
 
 // hasDryRun reports whether args turn on --dry-run, before the flags are
