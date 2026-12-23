@@ -11,8 +11,8 @@ import (
 func InitSecretRoot(parent *cobra.Command) error {
 	var SecretCmd = &cobra.Command{
 		Use:   "secret",
-		Short: "Manage secrets and their values",
-		Long:  "Manage secrets and their values",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitSecretRoot(parent *cobra.Command) error {
 	}
 
 	if err := initSetValueCmd(SecretCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(SecretCmd); err != nil {
 		return err
 	}
 
