@@ -47,11 +47,15 @@ func (ExecRunner) Run(ctx context.Context, name string, args ...string) error {
 }
 
 // Output runs the command with a time limit, for a query such as a version
-// command that should answer at once.
+// command that should answer at once. When that command is vf, its own
+// update check is turned off: it would look up a release, write the state,
+// and could print a notice.
 func (ExecRunner) Output(ctx context.Context, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, name, args...).Output()
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(os.Environ(), "VF_NO_UPDATE_CHECK=1")
+	output, err := cmd.Output()
 	return string(output), err
 }
 
@@ -140,8 +144,8 @@ func (n *Notifier) runPackageManager(ctx context.Context, argv []string, latest 
 		fmt.Fprintf(stderr, "The %s on your PATH installs global packages in %s, but this vf is at %s. To update it, run this with the %s that installed it: %s\n", manager, where, n.Install.Executable, manager, command)
 		return false
 	}
-	if !dirWritable(dir) {
-		fmt.Fprintf(stderr, "%s cannot write to %s without more permissions, and vf does not use sudo. To update, run: %s\n", manager, dir, command)
+	if unwritable := firstUnwritable(n.GOOS, n.Install.PackageManager, dir); unwritable != "" {
+		fmt.Fprintf(stderr, "%s cannot write to %s without more permissions, and vf does not use sudo. To update, run: %s\n", manager, unwritable, command)
 		if manager == "npm" {
 			fmt.Fprintf(stderr, "To install global packages without sudo, see %s\n", npmPermissionsURL)
 		}
@@ -205,16 +209,45 @@ func sameDir(a, b string) bool {
 	return resolve(a) == resolve(b)
 }
 
+// firstUnwritable returns the first directory the package manager has to
+// write to that vf finds it cannot, or "". That is the node_modules directory
+// for every package manager, and for npm on Unix also <prefix>/bin, where it
+// links the vf command; a read-only bin would fail npm part way. The other
+// package managers keep their bin directories elsewhere, and a failure there
+// is reported with the command to run.
+func firstUnwritable(goos, manager, nodeModules string) string {
+	dirs := []string{nodeModules}
+	if manager == PackageManagerNpm && goos != "windows" && filepath.Base(filepath.Dir(nodeModules)) == "lib" {
+		bin := filepath.Join(filepath.Dir(filepath.Dir(nodeModules)), "bin")
+		if _, err := os.Stat(bin); err == nil {
+			dirs = append(dirs, bin)
+		}
+	}
+	for _, dir := range dirs {
+		if !dirWritable(dir) {
+			return dir
+		}
+	}
+	return ""
+}
+
 // dirWritable reports whether a file can be created in dir. A refused
 // permission or a read-only file system counts as not writable; any other
 // error is left to the package manager to report.
 func dirWritable(dir string) bool {
 	file, err := os.CreateTemp(dir, ".vf-write-check-*")
 	if err != nil {
-		return !errors.Is(err, os.ErrPermission) && !errors.Is(err, syscall.EROFS)
+		return !refusesWrites(err)
 	}
 	name := file.Name()
 	_ = file.Close()
 	_ = os.Remove(name)
 	return true
+}
+
+// refusesWrites reports whether err says the directory cannot be written:
+// permission denied, or a read-only file system (EROFS, which is not a
+// permission error).
+func refusesWrites(err error) bool {
+	return errors.Is(err, os.ErrPermission) || errors.Is(err, syscall.EROFS)
 }

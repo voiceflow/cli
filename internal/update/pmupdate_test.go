@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -239,6 +240,41 @@ func TestAnUnwritableGlobalDirectoryIsNotRunWithSudo(t *testing.T) {
 		!strings.Contains(got.stderr, "To update, run: npm install -g @voiceflow/cli@0.368.0") ||
 		!strings.Contains(got.stderr, npmPermissionsURL) {
 		t.Fatalf("stderr = %q", got.stderr)
+	}
+}
+
+func TestAReadOnlyNpmBinIsNotRunWithSudo(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a directory the test cannot write to")
+	}
+	f := newNotifyFixture(t)
+	runner := &fakeRunner{}
+	f.runner = runner
+	install, nodeModules := globalInstall(t, PackageManagerNpm, runner)
+	bin := filepath.Join(filepath.Dir(filepath.Dir(nodeModules)), "bin")
+	if err := os.Mkdir(bin, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(bin, 0o755) })
+
+	got := f.run(install, true, "y\n", nil)
+	if len(runner.runs) != 0 {
+		t.Fatalf("ran %v", runner.runs)
+	}
+	if !strings.Contains(got.stderr, "npm cannot write to "+bin) || !strings.Contains(got.stderr, "To update, run: npm install -g @voiceflow/cli@0.368.0") {
+		t.Fatalf("stderr = %q", got.stderr)
+	}
+}
+
+func TestAReadOnlyFileSystemRefusesWrites(t *testing.T) {
+	for err, want := range map[error]bool{
+		&os.PathError{Op: "open", Path: "/ro/x", Err: syscall.EROFS}:  true,
+		&os.PathError{Op: "open", Path: "/ro/x", Err: syscall.EACCES}: true,
+		&os.PathError{Op: "open", Path: "/ro/x", Err: syscall.ENOSPC}: false,
+	} {
+		if got := refusesWrites(err); got != want {
+			t.Errorf("refusesWrites(%v) = %v, want %v", err, got, want)
+		}
 	}
 }
 
