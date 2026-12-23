@@ -114,14 +114,10 @@ func instructions(install Install, version, goos string) (command, note string) 
 		return "go install " + goPackage + "@v" + version, ""
 
 	case MethodNpmGlobal:
-		switch install.PackageManager {
-		case PackageManagerPnpm:
-			return "pnpm add -g " + pinned, ""
-		case PackageManagerYarn:
-			return "yarn global add " + pinned, ""
-		case PackageManagerBun:
-			return "bun add -g " + pinned, ""
-		case PackageManagerVolta:
+		if argv := globalCommand(install, version); argv != nil {
+			return strings.Join(argv, " "), ""
+		}
+		if install.PackageManager == PackageManagerVolta {
 			return "volta install " + pinned, ""
 		}
 		return "npm install -g " + pinned, ""
