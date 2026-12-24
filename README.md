@@ -630,14 +630,17 @@ which names the coding agent running the CLI (`claude_code`, `codex`, …) or is
 
 * [`query`](docs/vf_knowledge-base_query.md) - Query knowledge base
 
-### [session](docs/vf_session.md)
+### [conversation](docs/vf_conversation.md)
 
-* [`start`](docs/vf_session_start.md) - Start a fresh conversation with the agent
-* [`send`](docs/vf_session_send.md) - Say the next thing to the agent
-* [`update`](docs/vf_session_update.md) - Set variables in the session
-* [`get`](docs/vf_session_get.md) - Show the session and its variables
-* [`end`](docs/vf_session_end.md) - End the session, and find its transcript
-* [`run-script`](docs/vf_session_run-script.md) - Run a list of messages as a fresh session
+* [`send`](docs/vf_conversation_send.md) - Send
+* [`run-script`](docs/vf_conversation_run-script.md) - Run script
+
+#### [state](docs/vf_conversation_state.md)
+
+* [`get`](docs/vf_conversation_state_get.md) - Get state
+* [`update`](docs/vf_conversation_state_update.md) - Update state
+* [`delete`](docs/vf_conversation_state_delete.md) - Delete state
+* [`update-variables`](docs/vf_conversation_state_update-variables.md) - Update variables
 
 ### [credits](docs/vf_credits.md)
 

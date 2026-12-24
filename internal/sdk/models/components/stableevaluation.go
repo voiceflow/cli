@@ -11,83 +11,6 @@ import (
 	"github.com/voiceflow/cli/internal/sdk/sdkinternal/utils"
 )
 
-// StableEvaluationTypeOption - Identifies an evaluation that selects one of a predefined set of options.
-type StableEvaluationTypeOption string
-
-const (
-	StableEvaluationTypeOptionOption StableEvaluationTypeOption = "option"
-)
-
-func (e StableEvaluationTypeOption) ToPointer() *StableEvaluationTypeOption {
-	return &e
-}
-func (e *StableEvaluationTypeOption) UnmarshalJSON(data []byte) error {
-	var v string
-	if err := json.Unmarshal(data, &v); err != nil {
-		return err
-	}
-	switch v {
-	case "option":
-		*e = StableEvaluationTypeOption(v)
-		return nil
-	default:
-		return fmt.Errorf("invalid value for StableEvaluationTypeOption: %v", v)
-	}
-}
-
-type StableEvaluationOption1 struct {
-	// The value assigned to the evaluation result when this option is selected.
-	Value string `json:"value"`
-	// The criteria describing when the evaluator should select this option.
-	Prompt string `json:"prompt"`
-	// Whether this option is available for the evaluator to select.
-	Included bool `json:"included"`
-	// The color used to display this option in the Voiceflow UI.
-	Color string `json:"color"`
-}
-
-func (s StableEvaluationOption1) MarshalJSON() ([]byte, error) {
-	return utils.MarshalJSON(s, "", false)
-}
-
-func (s *StableEvaluationOption1) UnmarshalJSON(data []byte) error {
-	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *StableEvaluationOption1) GetValue() string {
-	if s == nil {
-		return ""
-	}
-	return s.Value
-}
-
-func (s *StableEvaluationOption1) GetPrompt() string {
-	if s == nil {
-		return ""
-	}
-	return s.Prompt
-}
-
-func (s *StableEvaluationOption1) GetIncluded() bool {
-	if s == nil {
-		return false
-	}
-	return s.Included
-}
-
-func (s *StableEvaluationOption1) GetColor() string {
-	if s == nil {
-		return ""
-	}
-	return s.Color
-}
-
-// #region class-body-stableevaluationoption1
-// #endregion class-body-stableevaluationoption1
-
 type StableEvaluationRealtime4 struct {
 	Voice     *string `json:"voice,omitzero"`
 	Eagerness *string `json:"eagerness,omitzero"`
@@ -237,12 +160,86 @@ func (s *StableEvaluationSettings4) GetServiceTier() optionalnullable.OptionalNu
 // #region class-body-stableevaluationsettings4
 // #endregion class-body-stableevaluationsettings4
 
+// StableEvaluationTypeOption - Identifies an evaluation that selects one of a predefined set of options.
+type StableEvaluationTypeOption string
+
+const (
+	StableEvaluationTypeOptionOption StableEvaluationTypeOption = "option"
+)
+
+func (e StableEvaluationTypeOption) ToPointer() *StableEvaluationTypeOption {
+	return &e
+}
+func (e *StableEvaluationTypeOption) UnmarshalJSON(data []byte) error {
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "option":
+		*e = StableEvaluationTypeOption(v)
+		return nil
+	default:
+		return fmt.Errorf("invalid value for StableEvaluationTypeOption: %v", v)
+	}
+}
+
+type StableEvaluationOption1 struct {
+	// The value assigned to the evaluation result when this option is selected.
+	Value string `json:"value"`
+	// The criteria describing when the evaluator should select this option.
+	Prompt string `json:"prompt"`
+	// Whether this option is available for the evaluator to select.
+	Included bool `json:"included"`
+	// The color used to display this option in the Voiceflow UI.
+	Color string `json:"color"`
+}
+
+func (s StableEvaluationOption1) MarshalJSON() ([]byte, error) {
+	return utils.MarshalJSON(s, "", false)
+}
+
+func (s *StableEvaluationOption1) UnmarshalJSON(data []byte) error {
+	if err := utils.UnmarshalJSON(data, &s, "", false, nil); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *StableEvaluationOption1) GetValue() string {
+	if s == nil {
+		return ""
+	}
+	return s.Value
+}
+
+func (s *StableEvaluationOption1) GetPrompt() string {
+	if s == nil {
+		return ""
+	}
+	return s.Prompt
+}
+
+func (s *StableEvaluationOption1) GetIncluded() bool {
+	if s == nil {
+		return false
+	}
+	return s.Included
+}
+
+func (s *StableEvaluationOption1) GetColor() string {
+	if s == nil {
+		return ""
+	}
+	return s.Color
+}
+
+// #region class-body-stableevaluationoption1
+// #endregion class-body-stableevaluationoption1
+
 type StableEvaluationOption2 struct {
-	// Identifies an evaluation that selects one of a predefined set of options.
-	Type    StableEvaluationTypeOption `json:"type"`
-	Options []StableEvaluationOption1  `json:"options"`
-	ID      string                     `json:"id"`
-	Name    string                     `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 	// The criteria the evaluator uses to judge a transcript.
 	Prompt string `json:"prompt"`
 	// Whether this is a built-in default evaluation.
@@ -256,6 +253,9 @@ type StableEvaluationOption2 struct {
 	AverageCost *float64 `json:"averageCost"`
 	// A human-readable description of what this evaluation measures.
 	Description *string `json:"description"`
+	// Identifies an evaluation that selects one of a predefined set of options.
+	Type    StableEvaluationTypeOption `json:"type"`
+	Options []StableEvaluationOption1  `json:"options"`
 }
 
 func (s StableEvaluationOption2) MarshalJSON() ([]byte, error) {
@@ -267,20 +267,6 @@ func (s *StableEvaluationOption2) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	return nil
-}
-
-func (s *StableEvaluationOption2) GetType() StableEvaluationTypeOption {
-	if s == nil {
-		return StableEvaluationTypeOption("")
-	}
-	return s.Type
-}
-
-func (s *StableEvaluationOption2) GetOptions() []StableEvaluationOption1 {
-	if s == nil {
-		return []StableEvaluationOption1{}
-	}
-	return s.Options
 }
 
 func (s *StableEvaluationOption2) GetID() string {
@@ -346,32 +332,22 @@ func (s *StableEvaluationOption2) GetDescription() *string {
 	return s.Description
 }
 
+func (s *StableEvaluationOption2) GetType() StableEvaluationTypeOption {
+	if s == nil {
+		return StableEvaluationTypeOption("")
+	}
+	return s.Type
+}
+
+func (s *StableEvaluationOption2) GetOptions() []StableEvaluationOption1 {
+	if s == nil {
+		return []StableEvaluationOption1{}
+	}
+	return s.Options
+}
+
 // #region class-body-stableevaluationoption2
 // #endregion class-body-stableevaluationoption2
-
-// StableEvaluationTypeString - Identifies an evaluation that produces a free-form text result.
-type StableEvaluationTypeString string
-
-const (
-	StableEvaluationTypeStringString StableEvaluationTypeString = "string"
-)
-
-func (e StableEvaluationTypeString) ToPointer() *StableEvaluationTypeString {
-	return &e
-}
-func (e *StableEvaluationTypeString) UnmarshalJSON(data []byte) error {
-	var v string
-	if err := json.Unmarshal(data, &v); err != nil {
-		return err
-	}
-	switch v {
-	case "string":
-		*e = StableEvaluationTypeString(v)
-		return nil
-	default:
-		return fmt.Errorf("invalid value for StableEvaluationTypeString: %v", v)
-	}
-}
 
 type StableEvaluationRealtime3 struct {
 	Voice     *string `json:"voice,omitzero"`
@@ -522,11 +498,33 @@ func (s *StableEvaluationSettings3) GetServiceTier() optionalnullable.OptionalNu
 // #region class-body-stableevaluationsettings3
 // #endregion class-body-stableevaluationsettings3
 
+// StableEvaluationTypeString - Identifies an evaluation that produces a free-form text result.
+type StableEvaluationTypeString string
+
+const (
+	StableEvaluationTypeStringString StableEvaluationTypeString = "string"
+)
+
+func (e StableEvaluationTypeString) ToPointer() *StableEvaluationTypeString {
+	return &e
+}
+func (e *StableEvaluationTypeString) UnmarshalJSON(data []byte) error {
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "string":
+		*e = StableEvaluationTypeString(v)
+		return nil
+	default:
+		return fmt.Errorf("invalid value for StableEvaluationTypeString: %v", v)
+	}
+}
+
 type StableEvaluationString struct {
-	// Identifies an evaluation that produces a free-form text result.
-	Type StableEvaluationTypeString `json:"type"`
-	ID   string                     `json:"id"`
-	Name string                     `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 	// The criteria the evaluator uses to judge a transcript.
 	Prompt string `json:"prompt"`
 	// Whether this is a built-in default evaluation.
@@ -540,6 +538,8 @@ type StableEvaluationString struct {
 	AverageCost *float64 `json:"averageCost"`
 	// A human-readable description of what this evaluation measures.
 	Description *string `json:"description"`
+	// Identifies an evaluation that produces a free-form text result.
+	Type StableEvaluationTypeString `json:"type"`
 }
 
 func (s StableEvaluationString) MarshalJSON() ([]byte, error) {
@@ -551,13 +551,6 @@ func (s *StableEvaluationString) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	return nil
-}
-
-func (s *StableEvaluationString) GetType() StableEvaluationTypeString {
-	if s == nil {
-		return StableEvaluationTypeString("")
-	}
-	return s.Type
 }
 
 func (s *StableEvaluationString) GetID() string {
@@ -623,28 +616,11 @@ func (s *StableEvaluationString) GetDescription() *string {
 	return s.Description
 }
 
-// StableEvaluationTypeNumber - Identifies an evaluation that produces a numeric score.
-type StableEvaluationTypeNumber string
-
-const (
-	StableEvaluationTypeNumberNumber StableEvaluationTypeNumber = "number"
-)
-
-func (e StableEvaluationTypeNumber) ToPointer() *StableEvaluationTypeNumber {
-	return &e
-}
-func (e *StableEvaluationTypeNumber) UnmarshalJSON(data []byte) error {
-	var v string
-	if err := json.Unmarshal(data, &v); err != nil {
-		return err
+func (s *StableEvaluationString) GetType() StableEvaluationTypeString {
+	if s == nil {
+		return StableEvaluationTypeString("")
 	}
-	switch v {
-	case "number":
-		*e = StableEvaluationTypeNumber(v)
-		return nil
-	default:
-		return fmt.Errorf("invalid value for StableEvaluationTypeNumber: %v", v)
-	}
+	return s.Type
 }
 
 type StableEvaluationRealtime2 struct {
@@ -796,19 +772,33 @@ func (s *StableEvaluationSettings2) GetServiceTier() optionalnullable.OptionalNu
 // #region class-body-stableevaluationsettings2
 // #endregion class-body-stableevaluationsettings2
 
+// StableEvaluationTypeNumber - Identifies an evaluation that produces a numeric score.
+type StableEvaluationTypeNumber string
+
+const (
+	StableEvaluationTypeNumberNumber StableEvaluationTypeNumber = "number"
+)
+
+func (e StableEvaluationTypeNumber) ToPointer() *StableEvaluationTypeNumber {
+	return &e
+}
+func (e *StableEvaluationTypeNumber) UnmarshalJSON(data []byte) error {
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "number":
+		*e = StableEvaluationTypeNumber(v)
+		return nil
+	default:
+		return fmt.Errorf("invalid value for StableEvaluationTypeNumber: %v", v)
+	}
+}
+
 type StableEvaluationNumber struct {
-	// Identifies an evaluation that produces a numeric score.
-	Type StableEvaluationTypeNumber `json:"type"`
-	// The lowest score the evaluator can assign.
-	MinimumValue float64 `json:"minimumValue"`
-	// The highest score the evaluator can assign.
-	MaximumValue float64 `json:"maximumValue"`
-	// The criteria describing what warrants the `minimumValue` score.
-	MinimumPrompt string `json:"minimumPrompt"`
-	// The criteria describing what warrants the `maximumValue` score.
-	MaximumPrompt string `json:"maximumPrompt"`
-	ID            string `json:"id"`
-	Name          string `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 	// The criteria the evaluator uses to judge a transcript.
 	Prompt string `json:"prompt"`
 	// Whether this is a built-in default evaluation.
@@ -822,6 +812,16 @@ type StableEvaluationNumber struct {
 	AverageCost *float64 `json:"averageCost"`
 	// A human-readable description of what this evaluation measures.
 	Description *string `json:"description"`
+	// Identifies an evaluation that produces a numeric score.
+	Type StableEvaluationTypeNumber `json:"type"`
+	// The lowest score the evaluator can assign.
+	MinimumValue float64 `json:"minimumValue"`
+	// The highest score the evaluator can assign.
+	MaximumValue float64 `json:"maximumValue"`
+	// The criteria describing what warrants the `minimumValue` score.
+	MinimumPrompt string `json:"minimumPrompt"`
+	// The criteria describing what warrants the `maximumValue` score.
+	MaximumPrompt string `json:"maximumPrompt"`
 }
 
 func (s StableEvaluationNumber) MarshalJSON() ([]byte, error) {
@@ -833,41 +833,6 @@ func (s *StableEvaluationNumber) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	return nil
-}
-
-func (s *StableEvaluationNumber) GetType() StableEvaluationTypeNumber {
-	if s == nil {
-		return StableEvaluationTypeNumber("")
-	}
-	return s.Type
-}
-
-func (s *StableEvaluationNumber) GetMinimumValue() float64 {
-	if s == nil {
-		return 0.0
-	}
-	return s.MinimumValue
-}
-
-func (s *StableEvaluationNumber) GetMaximumValue() float64 {
-	if s == nil {
-		return 0.0
-	}
-	return s.MaximumValue
-}
-
-func (s *StableEvaluationNumber) GetMinimumPrompt() string {
-	if s == nil {
-		return ""
-	}
-	return s.MinimumPrompt
-}
-
-func (s *StableEvaluationNumber) GetMaximumPrompt() string {
-	if s == nil {
-		return ""
-	}
-	return s.MaximumPrompt
 }
 
 func (s *StableEvaluationNumber) GetID() string {
@@ -933,28 +898,39 @@ func (s *StableEvaluationNumber) GetDescription() *string {
 	return s.Description
 }
 
-// StableEvaluationTypeBoolean - Identifies an evaluation that produces a true/false result.
-type StableEvaluationTypeBoolean string
-
-const (
-	StableEvaluationTypeBooleanBoolean StableEvaluationTypeBoolean = "boolean"
-)
-
-func (e StableEvaluationTypeBoolean) ToPointer() *StableEvaluationTypeBoolean {
-	return &e
+func (s *StableEvaluationNumber) GetType() StableEvaluationTypeNumber {
+	if s == nil {
+		return StableEvaluationTypeNumber("")
+	}
+	return s.Type
 }
-func (e *StableEvaluationTypeBoolean) UnmarshalJSON(data []byte) error {
-	var v string
-	if err := json.Unmarshal(data, &v); err != nil {
-		return err
+
+func (s *StableEvaluationNumber) GetMinimumValue() float64 {
+	if s == nil {
+		return 0.0
 	}
-	switch v {
-	case "boolean":
-		*e = StableEvaluationTypeBoolean(v)
-		return nil
-	default:
-		return fmt.Errorf("invalid value for StableEvaluationTypeBoolean: %v", v)
+	return s.MinimumValue
+}
+
+func (s *StableEvaluationNumber) GetMaximumValue() float64 {
+	if s == nil {
+		return 0.0
 	}
+	return s.MaximumValue
+}
+
+func (s *StableEvaluationNumber) GetMinimumPrompt() string {
+	if s == nil {
+		return ""
+	}
+	return s.MinimumPrompt
+}
+
+func (s *StableEvaluationNumber) GetMaximumPrompt() string {
+	if s == nil {
+		return ""
+	}
+	return s.MaximumPrompt
 }
 
 type StableEvaluationRealtime1 struct {
@@ -1106,15 +1082,33 @@ func (s *StableEvaluationSettings1) GetServiceTier() optionalnullable.OptionalNu
 // #region class-body-stableevaluationsettings1
 // #endregion class-body-stableevaluationsettings1
 
+// StableEvaluationTypeBoolean - Identifies an evaluation that produces a true/false result.
+type StableEvaluationTypeBoolean string
+
+const (
+	StableEvaluationTypeBooleanBoolean StableEvaluationTypeBoolean = "boolean"
+)
+
+func (e StableEvaluationTypeBoolean) ToPointer() *StableEvaluationTypeBoolean {
+	return &e
+}
+func (e *StableEvaluationTypeBoolean) UnmarshalJSON(data []byte) error {
+	var v string
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	switch v {
+	case "boolean":
+		*e = StableEvaluationTypeBoolean(v)
+		return nil
+	default:
+		return fmt.Errorf("invalid value for StableEvaluationTypeBoolean: %v", v)
+	}
+}
+
 type StableEvaluationBoolean struct {
-	// Identifies an evaluation that produces a true/false result.
-	Type StableEvaluationTypeBoolean `json:"type"`
-	// The criteria describing when the evaluator should return `true`.
-	TruePrompt string `json:"truePrompt"`
-	// The criteria describing when the evaluator should return `false`.
-	FalsePrompt string `json:"falsePrompt"`
-	ID          string `json:"id"`
-	Name        string `json:"name"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 	// The criteria the evaluator uses to judge a transcript.
 	Prompt string `json:"prompt"`
 	// Whether this is a built-in default evaluation.
@@ -1128,6 +1122,12 @@ type StableEvaluationBoolean struct {
 	AverageCost *float64 `json:"averageCost"`
 	// A human-readable description of what this evaluation measures.
 	Description *string `json:"description"`
+	// Identifies an evaluation that produces a true/false result.
+	Type StableEvaluationTypeBoolean `json:"type"`
+	// The criteria describing when the evaluator should return `true`.
+	TruePrompt string `json:"truePrompt"`
+	// The criteria describing when the evaluator should return `false`.
+	FalsePrompt string `json:"falsePrompt"`
 }
 
 func (s StableEvaluationBoolean) MarshalJSON() ([]byte, error) {
@@ -1139,27 +1139,6 @@ func (s *StableEvaluationBoolean) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	return nil
-}
-
-func (s *StableEvaluationBoolean) GetType() StableEvaluationTypeBoolean {
-	if s == nil {
-		return StableEvaluationTypeBoolean("")
-	}
-	return s.Type
-}
-
-func (s *StableEvaluationBoolean) GetTruePrompt() string {
-	if s == nil {
-		return ""
-	}
-	return s.TruePrompt
-}
-
-func (s *StableEvaluationBoolean) GetFalsePrompt() string {
-	if s == nil {
-		return ""
-	}
-	return s.FalsePrompt
 }
 
 func (s *StableEvaluationBoolean) GetID() string {
@@ -1223,6 +1202,27 @@ func (s *StableEvaluationBoolean) GetDescription() *string {
 		return nil
 	}
 	return s.Description
+}
+
+func (s *StableEvaluationBoolean) GetType() StableEvaluationTypeBoolean {
+	if s == nil {
+		return StableEvaluationTypeBoolean("")
+	}
+	return s.Type
+}
+
+func (s *StableEvaluationBoolean) GetTruePrompt() string {
+	if s == nil {
+		return ""
+	}
+	return s.TruePrompt
+}
+
+func (s *StableEvaluationBoolean) GetFalsePrompt() string {
+	if s == nil {
+		return ""
+	}
+	return s.FalsePrompt
 }
 
 type StableEvaluationType string
