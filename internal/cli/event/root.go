@@ -11,8 +11,8 @@ import (
 func InitEventRoot(parent *cobra.Command) error {
 	var EventCmd = &cobra.Command{
 		Use:   "event",
-		Short: "Manage the events clients can send to the agent",
-		Long:  "Manage the events clients can send to the agent",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitEventRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(EventCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(EventCmd); err != nil {
 		return err
 	}
 

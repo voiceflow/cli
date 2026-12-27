@@ -54,8 +54,8 @@ func NewRootCommand() (*cobra.Command, error) {
 	cobra.AddTemplateFunc("groupedGlobalFlagUsages", groupedGlobalFlagUsages)
 	rootCmd := &cobra.Command{
 		Use:           "vf",
-		Short:         "vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent",
-		Long:          "vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent",
+		Short:         "Regen probe: Regen probe root help",
+		Long:          "Regen probe: Regen probe root help",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {

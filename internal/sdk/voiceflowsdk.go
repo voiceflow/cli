@@ -48,66 +48,66 @@ func Float64(f float64) *float64 { return &f }
 // Pointer provides a helper function to return a pointer to a type
 func Pointer[T any](v T) *T { return &v }
 
-// VoiceflowSDK - vf: Build, test, and operate Voiceflow AI agents from your terminal, your CI, or your coding agent
+// VoiceflowSDK - Regen probe: Regen probe root help
 type VoiceflowSDK struct {
 	SDKVersion string
-	// Configure the agent's instructions, prompt and voice
+	// Regen probe group help
 	Agent *Agent
-	// Build workflows: blocks, steps, branches and links
+	// Regen probe group help
 	Workflow *Workflow
-	// Build playbooks: instructions, tools and exit paths
+	// Regen probe group help
 	Playbook *Playbook
-	// Manage the tools an agent and its playbooks use
+	// Regen probe group help
 	Tool *Tool
-	// Create, list and manage workspaces
+	// Regen probe group help
 	Workspace *Workspace
-	// Create, list and manage projects
+	// Regen probe group help
 	Project *Project
-	// Publish, clone, merge and compare environments
+	// Regen probe group help
 	Environment *Environment
-	// Manage reusable messages and their variants
+	// Regen probe group help
 	Message *Message
-	// Manage reusable prompts and their settings
+	// Regen probe group help
 	Prompt *Prompt
-	// Manage the variables an agent reads and sets
+	// Regen probe group help
 	Variable *Variable
-	// Manage API tools: HTTP requests the agent can make
+	// Regen probe group help
 	APITool *APITool
-	// Search, read and delete conversation transcripts
+	// Regen probe group help
 	Transcript *Transcript
-	// Write, run and manage functions
+	// Regen probe group help
 	Function *Function
-	// Create and run evaluations that score transcripts
+	// Regen probe group help
 	Evaluation *Evaluation
-	// Manage knowledge base documents and sitemaps
+	// Regen probe group help
 	Document *Document
-	// Connect integrations and use their tools
+	// Regen probe group help
 	Integration *Integration
-	// Manage the MCP servers an agent connects to
+	// Regen probe group help
 	McpServer *McpServer
-	// List, inspect and run MCP server tools
+	// Regen probe group help
 	McpTool *McpTool
-	// Manage secrets and their values
+	// Regen probe group help
 	Secret *Secret
-	// Query the knowledge base
+	// Regen probe group help
 	KnowledgeBase *KnowledgeBase
-	// Talk to an agent: send messages, run scripts
+	// Regen probe group help
 	Conversation *Conversation
-	// Check whether a project has credits left to run
+	// Regen probe group help
 	Credits *Credits
-	// See how agents are used: calls, tokens, tools
+	// Regen probe group help
 	Analytics *Analytics
-	// Build and run agent tests
+	// Regen probe group help
 	Test *Test
-	// Manage personas, sets of preset variable values
+	// Regen probe group help
 	Persona *Persona
-	// Configure the web chat widget and get its snippet
+	// Regen probe group help
 	Widget *Widget
-	// Manage phone numbers and assign them to projects
+	// Regen probe group help
 	PhoneNumber *PhoneNumber
-	// Manage the events clients can send to the agent
+	// Regen probe group help
 	Event *Event
-	// Check an organization's plan, limits and credits
+	// Regen probe group help
 	Billing *Billing
 
 	sdkConfiguration config.SDKConfiguration

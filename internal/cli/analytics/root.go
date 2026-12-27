@@ -12,8 +12,8 @@ import (
 func InitAnalyticsRoot(parent *cobra.Command) error {
 	var AnalyticsCmd = &cobra.Command{
 		Use:   "analytics",
-		Short: "See how agents are used: calls, tokens, tools",
-		Long:  "See how agents are used: calls, tokens, tools",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -23,6 +23,10 @@ func InitAnalyticsRoot(parent *cobra.Command) error {
 	}
 
 	if err := query.InitQueryRoot(AnalyticsCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(AnalyticsCmd); err != nil {
 		return err
 	}
 

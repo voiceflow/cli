@@ -11,8 +11,8 @@ import (
 func InitAgentRoot(parent *cobra.Command) error {
 	var AgentCmd = &cobra.Command{
 		Use:   "agent",
-		Short: "Configure the agent's instructions, prompt and voice",
-		Long:  "Configure the agent's instructions, prompt and voice",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -94,6 +94,10 @@ func InitAgentRoot(parent *cobra.Command) error {
 	}
 
 	if err := initSetInitializationWorkflowCmd(AgentCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(AgentCmd); err != nil {
 		return err
 	}
 

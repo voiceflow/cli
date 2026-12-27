@@ -11,8 +11,8 @@ import (
 func InitLimitsRoot(parent *cobra.Command) error {
 	var LimitsCmd = &cobra.Command{
 		Use:   "limits",
-		Short: "Check plan limits against current usage",
-		Long:  "Check plan limits against current usage",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -22,6 +22,10 @@ func InitLimitsRoot(parent *cobra.Command) error {
 	}
 
 	if err := initGetCmd(LimitsCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(LimitsCmd); err != nil {
 		return err
 	}
 

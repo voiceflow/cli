@@ -11,8 +11,8 @@ import (
 func InitFunctionPathRoot(parent *cobra.Command) error {
 	var FunctionPathCmd = &cobra.Command{
 		Use:   "path",
-		Short: "Manage a function's paths",
-		Long:  "Manage a function's paths",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitFunctionPathRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(FunctionPathCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(FunctionPathCmd); err != nil {
 		return err
 	}
 

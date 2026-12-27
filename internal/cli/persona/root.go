@@ -11,8 +11,8 @@ import (
 func InitPersonaRoot(parent *cobra.Command) error {
 	var PersonaCmd = &cobra.Command{
 		Use:   "persona",
-		Short: "Manage personas, sets of preset variable values",
-		Long:  "Manage personas, sets of preset variable values",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitPersonaRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(PersonaCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(PersonaCmd); err != nil {
 		return err
 	}
 

@@ -11,8 +11,8 @@ import (
 func InitKnowledgeBaseRoot(parent *cobra.Command) error {
 	var KnowledgeBaseCmd = &cobra.Command{
 		Use:   "knowledge-base",
-		Short: "Query the knowledge base",
-		Long:  "Query the knowledge base",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -23,6 +23,10 @@ func InitKnowledgeBaseRoot(parent *cobra.Command) error {
 	}
 
 	if err := initQueryCmd(KnowledgeBaseCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(KnowledgeBaseCmd); err != nil {
 		return err
 	}
 

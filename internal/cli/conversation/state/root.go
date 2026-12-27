@@ -11,8 +11,8 @@ import (
 func InitStateRoot(parent *cobra.Command) error {
 	var StateCmd = &cobra.Command{
 		Use:   "state",
-		Short: "Read and change a user's conversation state",
-		Long:  "Read and change a user's conversation state",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -34,6 +34,10 @@ func InitStateRoot(parent *cobra.Command) error {
 	}
 
 	if err := initUpdateVariablesCmd(StateCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(StateCmd); err != nil {
 		return err
 	}
 
