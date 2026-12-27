@@ -27,7 +27,7 @@ func initExecuteCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "execute",
 		Short:   "Execute function",
-		Long:    "Run a function once with the given inputs, without a conversation.",
+		Long:    "Run a function once with the given inputs, without a conversation. An input that uses a secret needs the vf.secret:READ permission.",
 		Example: "  vf function execute --function-id <id> --project-id <id> --environment-alias <value>",
 		RunE:    runExecuteCmd,
 	}

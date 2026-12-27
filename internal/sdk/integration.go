@@ -792,7 +792,7 @@ func (s *Integration) AddTool(ctx context.Context, request operations.StableInte
 }
 
 // Execute integration tool
-// Run one integration tool once with the project's stored connection, without a conversation.
+// Run one integration tool once with the project's stored connection, without a conversation. An input that uses a secret needs the vf.secret:READ permission.
 func (s *Integration) Execute(ctx context.Context, request operations.StableIntegrationControllerExecuteRequest, opts ...operations.Option) (*operations.StableIntegrationControllerExecuteResponse, error) {
 	o := operations.Options{}
 	supportedOptions := []string{

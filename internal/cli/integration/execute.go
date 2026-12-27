@@ -29,7 +29,7 @@ func initExecuteCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "execute",
 		Short:   "Execute integration tool",
-		Long:    "Run one integration tool once with the project's stored connection, without a conversation.",
+		Long:    "Run one integration tool once with the project's stored connection, without a conversation. An input that uses a secret needs the vf.secret:READ permission.",
 		Example: "  vf integration execute --integration <value> --project-id <id> --environment-alias <value> --tool-name salesforce_add_comment_to_case",
 		RunE:    runExecuteCmd,
 	}

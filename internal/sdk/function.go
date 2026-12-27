@@ -1104,7 +1104,7 @@ func (s *Function) GetSchema(ctx context.Context, request operations.StableFunct
 }
 
 // Execute function
-// Run a function once with the given inputs, without a conversation.
+// Run a function once with the given inputs, without a conversation. An input that uses a secret needs the vf.secret:READ permission.
 func (s *Function) Execute(ctx context.Context, request operations.StableFunctionControllerExecuteRequest, opts ...operations.Option) (*operations.StableFunctionControllerExecuteResponse, error) {
 	o := operations.Options{}
 	supportedOptions := []string{

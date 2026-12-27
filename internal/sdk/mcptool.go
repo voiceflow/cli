@@ -480,7 +480,7 @@ func (s *McpTool) GetSchema(ctx context.Context, request operations.StableMCPToo
 }
 
 // Execute MCP tool
-// Call one MCP tool once on its server with the given arguments, without a conversation.
+// Call one MCP tool once on its server with the given arguments, without a conversation. An argument that uses a secret needs the vf.secret:READ permission.
 func (s *McpTool) Execute(ctx context.Context, request operations.StableMCPToolControllerExecuteRequest, opts ...operations.Option) (*operations.StableMCPToolControllerExecuteResponse, error) {
 	o := operations.Options{}
 	supportedOptions := []string{

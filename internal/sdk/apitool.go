@@ -945,7 +945,7 @@ func (s *APITool) GetSchema(ctx context.Context, request operations.StableAPIToo
 }
 
 // Execute API tool
-// Send the saved request of an API tool once with the given inputs, without a conversation.
+// Send the saved request of an API tool once with the given inputs, without a conversation. An input that uses a secret needs the vf.secret:READ permission.
 func (s *APITool) Execute(ctx context.Context, request operations.StableAPIToolControllerExecuteRequest, opts ...operations.Option) (*operations.StableAPIToolControllerExecuteResponse, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
