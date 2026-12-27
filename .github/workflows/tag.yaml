@@ -1,0 +1,109 @@
+# Tags every push to master with the next version and releases it.
+#
+# scripts/next-tag.sh picks the tag: the latest stable tag with its minor
+# version bumped, or nothing when the pushed commit is already tagged or
+# released. Run it locally to see what a push would get.
+#
+# A tag created with GITHUB_TOKEN does not start other workflows, so the tag
+# this creates would never reach release.yaml's push trigger. Instead this
+# calls release.yaml as a reusable workflow with the tag, which needs no
+# token beyond GITHUB_TOKEN. Hand-cut tags (v0.256.0-rc.1, a patch recovery)
+# are pushed by a person and still start release.yaml themselves.
+#
+# A commit that already has a version tag never gets another one from here.
+# creator-app's update_cli job tags the commits it pushes too, with a token
+# that does start release.yaml, and its tag can land after this job's
+# checkout. So just before creating the tag, this asks GitHub again for
+# version tags on the commit and skips if there are any. The refs API
+# refuses a tag that already exists, and this only releases a tag it
+# created. If the computed tag turns up on another commit, the run fails; a
+# rerun fetches tags again and skips a commit that has a version by then.
+
+name: Tag
+
+on:
+  push:
+    branches: [master]
+
+# One run at a time, never cancelled once started. Two pushes in a row queue,
+# and the second sees the first one's tag. A push still pending when a third
+# arrives is dropped; its commits are released in the third's tag.
+concurrency:
+  group: tag-master
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  tag:
+    name: Tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.create.outputs.tag }}
+    steps:
+      # fetch-depth: 0 for the tags, which next-tag.sh reads.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compute the next tag
+        id: next
+        # Assigned first, so a failing script fails the step instead of
+        # passing as an empty tag.
+        run: |
+          set -euo pipefail
+          tag=$(scripts/next-tag.sh "$GITHUB_SHA")
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Create the tag
+        id: create
+        if: steps.next.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          # update_cli may have tagged this commit since the checkout.
+          existing=$(scripts/version-tags-on.sh "$REPO" "$GITHUB_SHA")
+          if [ -n "$existing" ]; then
+            echo "::notice::${GITHUB_SHA:0:7} is already tagged $(echo "$existing" | paste -sd ' ' -), which releases it. Nothing to do."
+            exit 0
+          fi
+
+          if gh api "repos/${REPO}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${GITHUB_SHA}" --silent; then
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "::notice::Tagged ${GITHUB_SHA:0:7} as ${TAG}"
+            exit 0
+          fi
+
+          # The create failed. If this commit has a version tag now,
+          # update_cli made it in between and its push already started
+          # release.yaml. Otherwise the tag is on another commit, or the call
+          # failed: fail, and a rerun starts over from fresh tags.
+          existing=$(scripts/version-tags-on.sh "$REPO" "$GITHUB_SHA")
+          if [ -n "$existing" ]; then
+            echo "::notice::${GITHUB_SHA:0:7} was tagged $(echo "$existing" | paste -sd ' ' -) elsewhere, which releases it. Nothing to do."
+            exit 0
+          fi
+          tagged=$(gh api "repos/${REPO}/commits/refs/tags/${TAG}" --jq .sha || true)
+          echo "::error::Could not create ${TAG} on ${GITHUB_SHA:0:7} (it points at '${tagged:-nothing}'). Rerun to tag with the next version."
+          exit 1
+
+  release:
+    name: Release
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    permissions:
+      contents: write
+      id-token: write # release.yaml's npm --provenance
+    uses: ./.github/workflows/release.yaml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+    secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

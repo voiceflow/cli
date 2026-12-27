@@ -4,6 +4,21 @@ on:
   push:
     tags:
       - "v*"
+  # tag.yaml tags each push to master and calls this, since a tag it creates
+  # with GITHUB_TOKEN does not start the push trigger above. Hand-cut tags
+  # still come in through the push trigger.
+  #
+  # When called, github.ref is master, not the tag, so every step reads the
+  # tag as `inputs.tag || github.ref_name`.
+  workflow_call:
+    inputs:
+      tag:
+        description: The v* tag to release, already pushed.
+        required: true
+        type: string
+    secrets:
+      NPM_TOKEN:
+        required: true
 
 permissions:
   contents: write
@@ -19,12 +34,15 @@ jobs:
     # publish.mjs's distTagFor both treat any version containing "-" as a
     # prerelease bound for the `next` dist-tag, so a hand-cut v0.256.0-rc.1
     # is a supported path through this workflow and must still reach it.
-    if: ${{ !contains(github.ref_name, '-pr.') }}
+    if: ${{ !contains(inputs.tag || github.ref_name, '-pr.') }}
     runs-on: ubuntu-latest
     steps:
+      # GoReleaser reads the version off the tag on HEAD, so a called run
+      # checks out the tag rather than the master commit it was called from.
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
           fetch-depth: 0
 
       - name: Setup Go
@@ -40,6 +58,7 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ inputs.tag || github.ref_name }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -57,9 +76,13 @@ jobs:
     permissions:
       contents: read
       id-token: write # npm --provenance (Sigstore via GitHub OIDC)
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -74,7 +97,7 @@ jobs:
           path: dist
 
       - name: Assemble npm packages
-        run: node npm/scripts/prepare.mjs --version "${GITHUB_REF_NAME#v}" --dist dist --out dist/npm
+        run: node npm/scripts/prepare.mjs --version "${TAG#v}" --dist dist --out dist/npm
 
       - name: Smoke test staged linux-x64 binary
         run: dist/npm/cli-linux-x64/bin/vf version
@@ -82,4 +105,4 @@ jobs:
       - name: Publish (idempotent)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: node npm/scripts/publish.mjs --version "${GITHUB_REF_NAME#v}" --out dist/npm
+        run: node npm/scripts/publish.mjs --version "${TAG#v}" --out dist/npm

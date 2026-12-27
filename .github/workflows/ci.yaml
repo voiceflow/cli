@@ -137,6 +137,17 @@ jobs:
         env:
           VF_SKIP_INTEGRATION_TESTS: "1"
 
+  # tag.yaml tags and releases every push to master, so its rule that a
+  # commit with a version tag never gets another is checked here first.
+  tag-scripts:
+    name: Tag scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test next-tag.sh and version-tags-on.sh
+        run: scripts/tag-scripts-test.sh
+
   lint:
     name: Lint and format
     runs-on: ubuntu-latest
