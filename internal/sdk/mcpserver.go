@@ -182,7 +182,7 @@ func (s *McpServer) List(ctx context.Context, request operations.StableMCPServer
 }
 
 // Create MCP server
-// Create a new MCP server. The URL and header values may reference a project secret or variable by name with a {name} token; MCP clients must send every header value with at least one such token rather than as literal text.
+// Create a new MCP server. The URL and header values may reference a project secret or variable by name with a {name} token; MCP clients must send every header value with at least one such token rather than as literal text. Referencing a secret needs the vf.secret:READ permission.
 func (s *McpServer) Create(ctx context.Context, request operations.StableMCPServerControllerCreateV2Request, opts ...operations.Option) (*operations.StableMCPServerControllerCreateV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{
@@ -487,7 +487,7 @@ func (s *McpServer) Get(ctx context.Context, request operations.StableMCPServerC
 }
 
 // Update MCP server
-// Update an MCP server by ID. As on create, MCP clients must send every header value with at least one {name} token rather than as literal text.
+// Update an MCP server by ID. As on create, MCP clients must send every header value with at least one {name} token rather than as literal text. Setting the URL or headers of a server that would then reference a secret needs the vf.secret:READ permission.
 func (s *McpServer) Update(ctx context.Context, request operations.StableMCPServerControllerUpdateV2Request, opts ...operations.Option) (*operations.StableMCPServerControllerUpdateV2Response, error) {
 	o := operations.Options{}
 	supportedOptions := []string{

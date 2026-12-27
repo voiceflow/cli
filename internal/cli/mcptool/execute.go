@@ -27,7 +27,7 @@ func initExecuteCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "execute",
 		Short:   "Execute MCP tool",
-		Long:    "Call one MCP tool once on its server with the given arguments, without a conversation.",
+		Long:    "Call one MCP tool once on its server with the given arguments, without a conversation. An argument that uses a secret needs the vf.secret:READ permission.",
 		Example: "  vf mcp-tool execute --tool-id <id> --project-id <id> --environment-alias <value>",
 		RunE:    runExecuteCmd,
 	}

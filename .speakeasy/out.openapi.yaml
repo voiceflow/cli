@@ -6919,7 +6919,7 @@ paths:
       x-speakeasy-group: "api-tool"
       x-speakeasy-name-override: "execute"
       summary: "Execute API tool"
-      description: "Send the saved request of an API tool once with the given inputs, without a conversation."
+      description: "Send the saved request of an API tool once with the given inputs, without a conversation. An input that uses a secret needs the vf.secret:READ permission."
       parameters:
         - name: "toolID"
           required: true
@@ -8289,7 +8289,7 @@ paths:
       x-speakeasy-group: "function"
       x-speakeasy-name-override: "execute"
       summary: "Execute function"
-      description: "Run a function once with the given inputs, without a conversation."
+      description: "Run a function once with the given inputs, without a conversation. An input that uses a secret needs the vf.secret:READ permission."
       parameters:
         - name: "functionID"
           required: true
@@ -10980,7 +10980,7 @@ paths:
       x-speakeasy-group: "integration"
       x-speakeasy-name-override: "execute"
       summary: "Execute integration tool"
-      description: "Run one integration tool once with the project's stored connection, without a conversation."
+      description: "Run one integration tool once with the project's stored connection, without a conversation. An input that uses a secret needs the vf.secret:READ permission."
       parameters:
         - name: "integration"
           required: true
@@ -11089,7 +11089,7 @@ paths:
         guidance: "An MCP server header value cannot be sent as literal text from an MCP client — the credential would be recorded in this conversation. Reference a project secret by name instead: the value has to carry at least one `{secret_name}` token (`{stripe_key}`, or `Bearer {stripe_key}` when the scheme prefix is needed). A header that is genuinely not a credential has to be added in the Voiceflow UI (Agent settings → MCP servers), with the Voiceflow CLI, or through the Voiceflow REST API."
         condition: "Only when a header value is literal text that carries no `{name}` reference at all."
       summary: "Create MCP server"
-      description: "Create a new MCP server. The URL and header values may reference a project secret or variable by name with a {name} token; MCP clients must send every header value with at least one such token rather than as literal text."
+      description: "Create a new MCP server. The URL and header values may reference a project secret or variable by name with a {name} token; MCP clients must send every header value with at least one such token rather than as literal text. Referencing a secret needs the vf.secret:READ permission."
       parameters:
         - name: "projectID"
           required: true
@@ -11196,7 +11196,7 @@ paths:
         guidance: "An MCP server header value cannot be sent as literal text from an MCP client — the credential would be recorded in this conversation. Reference a project secret by name instead: the value has to carry at least one `{secret_name}` token (`{stripe_key}`, or `Bearer {stripe_key}` when the scheme prefix is needed). A header that is genuinely not a credential has to be added in the Voiceflow UI (Agent settings → MCP servers), with the Voiceflow CLI, or through the Voiceflow REST API."
         condition: "Only when a header value is literal text that carries no `{name}` reference at all."
       summary: "Update MCP server"
-      description: "Update an MCP server by ID. As on create, MCP clients must send every header value with at least one {name} token rather than as literal text."
+      description: "Update an MCP server by ID. As on create, MCP clients must send every header value with at least one {name} token rather than as literal text. Setting the URL or headers of a server that would then reference a secret needs the vf.secret:READ permission."
       parameters:
         - name: "serverID"
           required: true
@@ -11500,7 +11500,7 @@ paths:
       x-speakeasy-group: "mcp-tool"
       x-speakeasy-name-override: "execute"
       summary: "Execute MCP tool"
-      description: "Call one MCP tool once on its server with the given arguments, without a conversation."
+      description: "Call one MCP tool once on its server with the given arguments, without a conversation. An argument that uses a secret needs the vf.secret:READ permission."
       parameters:
         - name: "toolID"
           required: true

@@ -30,7 +30,7 @@ func initCreateCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "create",
 		Short:   "Create MCP server",
-		Long:    "Create a new MCP server. The URL and header values may reference a project secret or variable by name with a {name} token; MCP clients must send every header value with at least one such token rather than as literal text.",
+		Long:    "Create a new MCP server. The URL and header values may reference a project secret or variable by name with a {name} token; MCP clients must send every header value with at least one such token rather than as literal text. Referencing a secret needs the vf.secret:READ permission.",
 		Example: "  vf mcp-server create --project-id <id> --environment-alias <value> --name <value> --url https://deep-subexpression.biz/",
 		RunE:    runCreateCmd,
 	}

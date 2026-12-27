@@ -27,7 +27,7 @@ func initExecuteCmd(parent *cobra.Command) error {
 	var cmd = &cobra.Command{
 		Use:     "execute",
 		Short:   "Execute API tool",
-		Long:    "Send the saved request of an API tool once with the given inputs, without a conversation.",
+		Long:    "Send the saved request of an API tool once with the given inputs, without a conversation. An input that uses a secret needs the vf.secret:READ permission.",
 		Example: "  vf api-tool execute --tool-id <id> --project-id <id> --environment-alias <value>",
 		RunE:    runExecuteCmd,
 	}
