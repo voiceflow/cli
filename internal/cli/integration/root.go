@@ -11,8 +11,8 @@ import (
 func InitIntegrationRoot(parent *cobra.Command) error {
 	var IntegrationCmd = &cobra.Command{
 		Use:   "integration",
-		Short: "Connect integrations and use their tools",
-		Long:  "Connect integrations and use their tools",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -42,6 +42,10 @@ func InitIntegrationRoot(parent *cobra.Command) error {
 	}
 
 	if err := initExecuteCmd(IntegrationCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(IntegrationCmd); err != nil {
 		return err
 	}
 

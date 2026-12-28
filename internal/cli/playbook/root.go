@@ -12,8 +12,8 @@ import (
 func InitPlaybookRoot(parent *cobra.Command) error {
 	var PlaybookCmd = &cobra.Command{
 		Use:   "playbook",
-		Short: "Build playbooks: instructions, tools and exit paths",
-		Long:  "Build playbooks: instructions, tools and exit paths",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -71,6 +71,10 @@ func InitPlaybookRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteToolMessageCmd(PlaybookCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(PlaybookCmd); err != nil {
 		return err
 	}
 

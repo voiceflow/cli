@@ -11,8 +11,8 @@ import (
 func InitRunRoot(parent *cobra.Command) error {
 	var RunCmd = &cobra.Command{
 		Use:   "run",
-		Short: "Run tests, wait for results and read their logs",
-		Long:  "Run tests, wait for results and read their logs",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -50,6 +50,10 @@ func InitRunRoot(parent *cobra.Command) error {
 	}
 
 	if err := initQueryLogsCmd(RunCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(RunCmd); err != nil {
 		return err
 	}
 

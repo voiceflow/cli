@@ -11,8 +11,8 @@ import (
 func InitFunctionVariableRoot(parent *cobra.Command) error {
 	var FunctionVariableCmd = &cobra.Command{
 		Use:   "variable",
-		Short: "Manage a function's variables",
-		Long:  "Manage a function's variables",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitFunctionVariableRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(FunctionVariableCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(FunctionVariableCmd); err != nil {
 		return err
 	}
 

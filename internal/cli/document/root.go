@@ -12,8 +12,8 @@ import (
 func InitDocumentRoot(parent *cobra.Command) error {
 	var DocumentCmd = &cobra.Command{
 		Use:   "document",
-		Short: "Manage knowledge base documents and sitemaps",
-		Long:  "Manage knowledge base documents and sitemaps",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -71,6 +71,10 @@ func InitDocumentRoot(parent *cobra.Command) error {
 	}
 
 	if err := initUpdateCmd(DocumentCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(DocumentCmd); err != nil {
 		return err
 	}
 

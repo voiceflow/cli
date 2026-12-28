@@ -11,8 +11,8 @@ import (
 func InitWorkspaceRoot(parent *cobra.Command) error {
 	var WorkspaceCmd = &cobra.Command{
 		Use:   "workspace",
-		Short: "Create, list and manage workspaces",
-		Long:  "Create, list and manage workspaces",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -38,6 +38,10 @@ func InitWorkspaceRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(WorkspaceCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(WorkspaceCmd); err != nil {
 		return err
 	}
 

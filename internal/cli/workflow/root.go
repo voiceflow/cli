@@ -11,8 +11,8 @@ import (
 func InitWorkflowRoot(parent *cobra.Command) error {
 	var WorkflowCmd = &cobra.Command{
 		Use:   "workflow",
-		Short: "Build workflows: blocks, steps, branches and links",
-		Long:  "Build workflows: blocks, steps, branches and links",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -122,6 +122,10 @@ func InitWorkflowRoot(parent *cobra.Command) error {
 	}
 
 	if err := initReplaceActionCmd(WorkflowCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(WorkflowCmd); err != nil {
 		return err
 	}
 

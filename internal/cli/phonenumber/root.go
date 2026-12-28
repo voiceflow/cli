@@ -11,8 +11,8 @@ import (
 func InitPhoneNumberRoot(parent *cobra.Command) error {
 	var PhoneNumberCmd = &cobra.Command{
 		Use:   "phone-number",
-		Short: "Manage phone numbers and assign them to projects",
-		Long:  "Manage phone numbers and assign them to projects",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -47,6 +47,10 @@ func InitPhoneNumberRoot(parent *cobra.Command) error {
 	}
 
 	if err := initUnassignCmd(PhoneNumberCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(PhoneNumberCmd); err != nil {
 		return err
 	}
 

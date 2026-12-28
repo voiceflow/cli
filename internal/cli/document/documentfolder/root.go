@@ -11,8 +11,8 @@ import (
 func InitDocumentFolderRoot(parent *cobra.Command) error {
 	var DocumentFolderCmd = &cobra.Command{
 		Use:   "folder",
-		Short: "Organize knowledge base documents into folders",
-		Long:  "Organize knowledge base documents into folders",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -34,6 +34,10 @@ func InitDocumentFolderRoot(parent *cobra.Command) error {
 	}
 
 	if err := initDeleteCmd(DocumentFolderCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(DocumentFolderCmd); err != nil {
 		return err
 	}
 

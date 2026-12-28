@@ -11,8 +11,8 @@ import (
 func InitToolRoot(parent *cobra.Command) error {
 	var ToolCmd = &cobra.Command{
 		Use:   "tool",
-		Short: "Manage the tools an agent and its playbooks use",
-		Long:  "Manage the tools an agent and its playbooks use",
+		Short: "Regen probe group help",
+		Long:  "Regen probe group help",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if usage.UsageRequested(cmd) {
 				return usage.EmitSchema(cmd, cmd.OutOrStdout())
@@ -42,6 +42,10 @@ func InitToolRoot(parent *cobra.Command) error {
 	}
 
 	if err := initMoveCmd(ToolCmd); err != nil {
+		return err
+	}
+
+	if err := initRegenProbeCmd(ToolCmd); err != nil {
 		return err
 	}
 
