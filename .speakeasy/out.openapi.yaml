@@ -6913,7 +6913,7 @@ paths:
             WHAT — Send the saved request once. Your inputs fill its {input_name} placeholders in the URL, headers, query and body. Returns the status, headers and body, with no compile and no conversation. The request stops at the tool's timeout or at 18 seconds, whichever is shorter, even where a conversation would wait longer.
             USE WHEN — Checking an endpoint answers, and seeing the body a captureResponse path will read.
             BEFORE — voiceflow_api_tool.get_schema for the input names. Every declared input needs a value.
-            DO NOT — Paste a credential into inputs. Write {secret_name} in the value, for example "Bearer {stripe_key}"; the server fills it in, and it reads [secret] in the result. Do not send a POST, PUT, PATCH or DELETE to a live system without asking the user first. The request is real.
+            DO NOT — Paste a credential into inputs. Write {secret_name} in the value, for example "Bearer {stripe_key}"; the server fills it in, and it reads [secret] in the result. Using a secret needs the vf.secret:READ permission. Do not send a POST, PUT, PATCH or DELETE to a live system without asking the user first. The request is real.
         cli:
           command: "api-tool execute"
       x-speakeasy-group: "api-tool"
@@ -8283,7 +8283,7 @@ paths:
             WHAT — Run one function once with the inputs you give. Returns its output variables, its exit path and its traces. It runs the saved draft of this environment directly: no compile, no conversation, and nothing is saved. A run stops at the function's timeout or at 18 seconds, whichever is shorter, even where a conversation would wait longer.
             USE WHEN — Checking that a new or edited function works before you attach it or test the agent, or reproducing a failure with specific inputs.
             BEFORE — voiceflow_function.get_schema for the input names. Every declared input needs a value.
-            DO NOT — Paste a credential into inputs. Write {secret_name} in the value instead, for example "Bearer {stripe_key}"; the server fills in the secret, and it reads [secret] wherever it appears in the result. Do not write a variable token such as {customer_id}: a run has no conversation to read it from, so it is refused; pass the value itself. Do not run code that changes anything outside Voiceflow without asking the user first. The call is real.
+            DO NOT — Paste a credential into inputs. Write {secret_name} in the value instead, for example "Bearer {stripe_key}"; the server fills in the secret, and it reads [secret] wherever it appears in the result. Using a secret needs the vf.secret:READ permission. Do not write a variable token such as {customer_id}: a run has no conversation to read it from, so it is refused; pass the value itself. Do not run code that changes anything outside Voiceflow without asking the user first. The call is real.
         cli:
           command: "function execute"
       x-speakeasy-group: "function"
@@ -10971,7 +10971,7 @@ paths:
             Successor: read the tools with get_schema, add the one you need with add_tool, run one with execute to check the connection works, then attach it to a playbook or to the agent with its integrationToolID.
           operation: "execute"
           operationDescription: |-
-            WHAT — Run one integration tool, named by its catalog toolName, once with the inputs you give and the project's stored connection. Returns what the tool returned. A top-level string input may hold {secret_name}, which the server fills in; it reads [secret] in the result. Inside a nested object or array, {secret_name} is sent as written and no secret is filled in.
+            WHAT — Run one integration tool, named by its catalog toolName, once with the inputs you give and the project's stored connection. Returns what the tool returned. A top-level string input may hold {secret_name}, which the server fills in; it reads [secret] in the result, and using one needs the vf.secret:READ permission. Inside a nested object or array, {secret_name} is sent as written and no secret is filled in.
             USE WHEN — Checking that a connection works and a tool returns what you expect.
             BEFORE — voiceflow_integration.get_schema for the tool names and their inputs.
             DO NOT — Run a tool that changes anything outside Voiceflow, such as sending an email or updating a ticket, without asking the user first. The call acts on the real account. On missing or expired credentials, offer the connection card instead of retrying.
@@ -11075,7 +11075,7 @@ paths:
           operationDescription: |-
             WHAT — Register a new MCP server endpoint with URL + auth headers + optional custom instructions for the LLM.
             USE WHEN — Connecting a new upstream MCP service.
-            BEFORE — Every header value must reference a secret by name instead of carrying the credential: create an EMPTY secret with voiceflow_secret.create, then send its name as a token in the header value (`{stripe_key}`, or `Bearer {stripe_key}` when the scheme prefix is needed) and tell the user to fill that secret in.
+            BEFORE — Every header value must reference a secret by name instead of carrying the credential: create an EMPTY secret with voiceflow_secret.create, then send its name as a token in the header value (`{stripe_key}`, or `Bearer {stripe_key}` when the scheme prefix is needed) and tell the user to fill that secret in. Referencing a secret needs the vf.secret:READ permission.
             AFTER — voiceflow_mcp_server.sync to pull the server's tool catalog.
             DO NOT — Send a header value that is literal text, even when the user pasted the credential into the conversation. Such a request is refused and no server is created. The same refusal covers a header that is not a credential at all (`Content-Type`, a tenant ID) — ask the user to add those in the Voiceflow UI (Agent settings → MCP servers). A `{name}` token that matches no secret, variable or entity is different — that is never refused; it is kept as literal text and reported in unresolvedReferences.
             DO NOT — Put a credential in the URL either. Reference a secret there the same way: a token written into a path segment or a query parameter is stored verbatim and is never redacted on read.
@@ -11184,6 +11184,7 @@ paths:
           operationDescription: |-
             WHAT — Patch an MCP server's config. Partial PATCH.
             USE WHEN — Renaming a server, moving its endpoint, or pointing a header at a different secret.
+            BEFORE — Setting the URL or headers of a server that would then reference a secret needs the vf.secret:READ permission.
             DO NOT — Send back the `[redacted]` header values a read returns: they are placeholders, not the stored values, and are refused; leave `headers` out to keep the stored headers, since a `headers` array replaces all of them.
             DO NOT — Send a header value that is literal text; the refusal described on voiceflow_mcp_server.create applies here too. Rotating a credential is a change to the secret's value, not to the header: leave the header referencing the secret by name and tell the user to update it in the Voiceflow UI (Agent settings → Secrets), with the Voiceflow CLI, or through the Voiceflow REST API. A `{name}` token that matches no secret, variable or entity is not refused; it is kept as literal text and reported in unresolvedReferences, the same as on create.
         cli:
@@ -11494,7 +11495,7 @@ paths:
             WHAT — Call one MCP tool once on its server, with the arguments you give and the server's saved URL, headers and authorization. Returns what the server returned.
             USE WHEN — Checking the server answers and the tool returns what you expect before you attach it.
             BEFORE — voiceflow_mcp_tool.get_schema; argument names and types come from the tool's JSON Schema.
-            DO NOT — Paste a credential into an argument. A top-level string argument may hold {secret_name}, which the server fills in; it reads [secret] in the result. Inside a nested object or array, {secret_name} is sent as written and no secret is filled in. Do not call a tool that changes data outside Voiceflow without asking the user first.
+            DO NOT — Paste a credential into an argument. A top-level string argument may hold {secret_name}, which the server fills in; it reads [secret] in the result, and using one needs the vf.secret:READ permission. Inside a nested object or array, {secret_name} is sent as written and no secret is filled in. Do not call a tool that changes data outside Voiceflow without asking the user first.
         cli:
           command: "mcp-tool execute"
       x-speakeasy-group: "mcp-tool"
